@@ -1,0 +1,64 @@
+#ifndef CHESS_H
+#define CHESS_H
+
+#include <stdint.h>
+
+#define WHITE 0
+#define BLACK 1
+
+enum { EMPTY = 0, PAWN = 1, KNIGHT = 2, BISHOP = 3, ROOK = 4, QUEEN = 5, KING = 6 };
+
+#define PC(t, c) ((t) | ((c) << 3))
+#define PT(p) ((p) & 7)
+#define PCCOL(p) ((p) >> 3)
+
+#define FLAG_NONE 0
+#define FLAG_CAP 1
+#define FLAG_EP 2
+#define FLAG_CASTLE 4
+#define FLAG_DOUBLE 8
+
+#define MAX_MOVES 256
+
+typedef struct {
+    int from, to, promo, flags;
+} Move;
+
+typedef struct {
+    int board[64];
+    int side;
+    int castling; /* 1 WK, 2 WQ, 4 BK, 8 BQ */
+    int ep;       /* -1 or target square */
+    int halfmove;
+    int fullmove;
+    int king[2];
+} Position;
+
+typedef struct {
+    int captured;
+    int castling;
+    int ep;
+    int halfmove;
+    int king[2];
+} Undo;
+
+void pos_init(Position *p);
+int pos_set_fen(Position *p, const char *fen);
+void pos_print(const Position *p);
+int square_attacked(const Position *p, int sq, int by);
+int in_check(const Position *p, int color);
+
+void make_move(Position *p, const Move *m, Undo *u);
+void unmake_move(Position *p, const Move *m, const Undo *u);
+
+int gen_moves(const Position *p, Move *list);
+int gen_legal(const Position *p, Move *list);
+
+uint64_t perft(Position *p, int depth);
+
+void move_to_str(const Move *m, char *buf);
+int parse_move(const Position *p, const char *s, Move *out);
+
+#define START_FEN "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+
+#endif

@@ -1,0 +1,161 @@
+#include "chess.h"
+#include <stddef.h>
+
+static const int knightOff[8][2] = {{1,2},{2,1},{2,-1},{1,-2},{-1,-2},{-2,-1},{-2,1},{-1,2}};
+static const int kingOff[8][2]   = {{1,0},{1,1},{0,1},{-1,1},{-1,0},{-1,-1},{0,-1},{1,-1}};
+static const int bishopDir[4][2] = {{1,1},{1,-1},{-1,1},{-1,-1}};
+static const int rookDir[4][2]   = {{1,0},{-1,0},{0,1},{0,-1}};
+
+static int on_board(int f, int r) { return f >= 0 && f < 8 && r >= 0 && r < 8; }
+
+static void add(Move *list, int *n, int from, int to, int promo, int flags) {
+    list[*n].from = from; list[*n].to = to;
+    list[*n].promo = promo; list[*n].flags = flags;
+    (*n)++;
+}
+
+static void add_pawn_move(Move *list, int *n, int from, int to, int flags, int promoRank, int rank) {
+    if (rank == promoRank) {
+        add(list, n, from, to, QUEEN, flags);
+        add(list, n, from, to, ROOK, flags);
+        add(list, n, from, to, BISHOP, flags);
+        add(list, n, from, to, KNIGHT, flags);
+    } else {
+        add(list, n, from, to, 0, flags);
+    }
+}
+
+int gen_moves(const Position *p, Move *list) {
+    int n = 0;
+    int side = p->side, opp = side ^ 1;
+
+    for (int sq = 0; sq < 64; sq++) {
+        int pc = p->board[sq];
+        if (!pc || PCCOL(pc) != side) continue;
+        int t = PT(pc), f = sq & 7, r = sq >> 3;
+
+        if (t == PAWN) {
+            int dir = (side == WHITE) ? 8 : -8;
+            int startRank = (side == WHITE) ? 1 : 6;
+            int promoRank = (side == WHITE) ? 6 : 1;
+            int one = sq + dir;
+            if (on_board(f, r + (side == WHITE ? 1 : -1)) && p->board[one] == EMPTY) {
+                add_pawn_move(list, &n, sq, one, FLAG_NONE, promoRank, r);
+                if (r == startRank) {
+                    int two = sq + 2 * dir;
+                    if (p->board[two] == EMPTY) add(list, &n, sq, two, 0, FLAG_DOUBLE);
+                }
+            }
+            for (int df = -1; df <= 1; df += 2) {
+                int nf = f + df, nr = r + (side == WHITE ? 1 : -1);
+                if (!on_board(nf, nr)) continue;
+                int to = nr * 8 + nf;
+                int cap = p->board[to];
+                if (cap && PCCOL(cap) == opp) {
+                    add_pawn_move(list, &n, sq, to, FLAG_CAP, promoRank, r);
+                } else if (cap == EMPTY && to == p->ep && p->ep >= 0) {
+                    add(list, &n, sq, to, 0, FLAG_EP | FLAG_CAP);
+                }
+            }
+        } else if (t == KNIGHT || t == KING) {
+            const int (*offs)[2] = (t == KNIGHT) ? knightOff : kingOff;
+            for (int i = 0; i < 8; i++) {
+                int nf = f + offs[i][0], nr = r + offs[i][1];
+                if (!on_board(nf, nr)) continue;
+                int to = nr * 8 + nf;
+                int cap = p->board[to];
+                if (cap && PCCOL(cap) == side) continue;
+                add(list, &n, sq, to, 0, cap ? FLAG_CAP : FLAG_NONE);
+            }
+        } else {
+            const int (*dirs)[2] = (t == BISHOP) ? bishopDir : (t == ROOK) ? rookDir : NULL;
+            if (dirs) {
+                for (int i = 0; i < 4; i++) {
+                    int nf = f, nr = r;
+                    for (;;) {
+                        nf += dirs[i][0]; nr += dirs[i][1];
+                        if (!on_board(nf, nr)) break;
+                        int to = nr * 8 + nf;
+                        int cap = p->board[to];
+                        if (cap) {
+                            if (PCCOL(cap) != side) add(list, &n, sq, to, 0, FLAG_CAP);
+                            break;
+                        }
+                        add(list, &n, sq, to, 0, FLAG_NONE);
+                    }
+                }
+            } else { /* queen: both directions */
+                for (int pass = 0; pass < 2; pass++) {
+                    const int (*ds)[2] = pass == 0 ? bishopDir : rookDir;
+                    for (int i = 0; i < 4; i++) {
+                        int nf = f, nr = r;
+                        for (;;) {
+                            nf += ds[i][0]; nr += ds[i][1];
+                            if (!on_board(nf, nr)) break;
+                            int to = nr * 8 + nf;
+                            int cap = p->board[to];
+                            if (cap) {
+                                if (PCCOL(cap) != side) add(list, &n, sq, to, 0, FLAG_CAP);
+                                break;
+                            }
+                            add(list, &n, sq, to, 0, FLAG_NONE);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /* castling */
+    if (side == WHITE) {
+        if ((p->castling & 1) && p->board[4] == PC(KING, WHITE) && p->board[7] == PC(ROOK, WHITE) &&
+            p->board[5] == EMPTY && p->board[6] == EMPTY &&
+            !square_attacked(p, 4, BLACK) && !square_attacked(p, 5, BLACK) && !square_attacked(p, 6, BLACK))
+            add(list, &n, 4, 6, 0, FLAG_CASTLE);
+        if ((p->castling & 2) && p->board[4] == PC(KING, WHITE) && p->board[0] == PC(ROOK, WHITE) &&
+            p->board[1] == EMPTY && p->board[2] == EMPTY && p->board[3] == EMPTY &&
+            !square_attacked(p, 4, BLACK) && !square_attacked(p, 3, BLACK) && !square_attacked(p, 2, BLACK))
+            add(list, &n, 4, 2, 0, FLAG_CASTLE);
+    } else {
+        if ((p->castling & 4) && p->board[60] == PC(KING, BLACK) && p->board[63] == PC(ROOK, BLACK) &&
+            p->board[61] == EMPTY && p->board[62] == EMPTY &&
+            !square_attacked(p, 60, WHITE) && !square_attacked(p, 61, WHITE) && !square_attacked(p, 62, WHITE))
+            add(list, &n, 60, 62, 0, FLAG_CASTLE);
+        if ((p->castling & 8) && p->board[60] == PC(KING, BLACK) && p->board[56] == PC(ROOK, BLACK) &&
+            p->board[57] == EMPTY && p->board[58] == EMPTY && p->board[59] == EMPTY &&
+            !square_attacked(p, 60, WHITE) && !square_attacked(p, 59, WHITE) && !square_attacked(p, 58, WHITE))
+            add(list, &n, 60, 58, 0, FLAG_CASTLE);
+    }
+    return n;
+}
+
+int gen_legal(const Position *p, Move *list) {
+    Move pseudo[MAX_MOVES];
+    Undo u;
+    Position *mp = (Position *)p;
+    int np = gen_moves(p, pseudo);
+    int n = 0, side = p->side;
+    for (int i = 0; i < np; i++) {
+        make_move(mp, &pseudo[i], &u);
+        if (!in_check(p, side)) list[n++] = pseudo[i];
+        unmake_move(mp, &pseudo[i], &u);
+    }
+    return n;
+}
+
+uint64_t perft(Position *p, int depth) {
+    if (depth == 0) return 1;
+    Move list[MAX_MOVES];
+    Undo u;
+    int side = p->side;
+    int n = gen_moves(p, list);
+    uint64_t nodes = 0;
+    for (int i = 0; i < n; i++) {
+        make_move(p, &list[i], &u);
+        if (!in_check(p, side)) {
+            nodes += (depth == 1) ? 1 : perft(p, depth - 1);
+        }
+        unmake_move(p, &list[i], &u);
+    }
+    return nodes;
+}
