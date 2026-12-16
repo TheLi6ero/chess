@@ -19,6 +19,7 @@ enum { EMPTY = 0, PAWN = 1, KNIGHT = 2, BISHOP = 3, ROOK = 4, QUEEN = 5, KING = 
 #define FLAG_DOUBLE 8
 
 #define MAX_MOVES 256
+#define MAX_PLY 128
 
 typedef struct {
     int from, to, promo, flags;
@@ -32,6 +33,7 @@ typedef struct {
     int halfmove;
     int fullmove;
     int king[2];
+    uint64_t key;
 } Position;
 
 typedef struct {
@@ -40,6 +42,7 @@ typedef struct {
     int ep;
     int halfmove;
     int king[2];
+    uint64_t key;
 } Undo;
 
 void pos_init(Position *p);
@@ -50,6 +53,8 @@ int in_check(const Position *p, int color);
 
 void make_move(Position *p, const Move *m, Undo *u);
 void unmake_move(Position *p, const Move *m, const Undo *u);
+void make_null(Position *p, Undo *u);
+void unmake_null(Position *p, Undo *u);
 
 int gen_moves(const Position *p, Move *list);
 int gen_legal(const Position *p, Move *list);
@@ -60,5 +65,33 @@ void move_to_str(const Move *m, char *buf);
 int parse_move(const Position *p, const char *s, Move *out);
 
 #define START_FEN "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+
+/* hashing */
+extern uint64_t zob_piece[16][64];
+extern uint64_t zob_side;
+extern uint64_t zob_castle[16];
+extern uint64_t zob_ep[9];
+void hash_init(void);
+uint64_t pos_key(const Position *p);
+
+/* search */
+void search_init(void);
+void search_go(Position *p, uint64_t nodes, double movetime, int depth);
+void search_stop(void);
+int search_is_stopped(void);
+void eval_init(void);
+void tt_init(int mb);
+void tt_clear(void);
+void tt_new_search(void);
+int tt_probe(uint64_t key, int *score, int *depth, int *flag, uint16_t *move);
+void tt_store(uint64_t key, int score, int depth, int flag, uint16_t move);
+uint16_t pack_move(const Move *m);
+Move unpack_move(uint16_t v);
+int tt_hash_mb(void);
+int evaluate(const Position *p);
+int mcts_search(Position *root, uint64_t nodeLimit, double timeLimit, int maxdepth, Move *bestOut, uint64_t *nodesOut);
+void mcts_use_handcrafted(void);
+void mcts_stop(void);
+const char *mcts_evaluator_name(void);
 
 #endif

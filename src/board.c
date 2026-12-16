@@ -43,6 +43,7 @@ int pos_set_fen(Position *p, const char *fen) {
     char buf[256];
     static int mask_ready = 0;
     if (!mask_ready) { init_castle_mask(); mask_ready = 1; }
+    hash_init();
     if (!fen) return 0;
     strncpy(buf, fen, sizeof(buf) - 1);
     buf[sizeof(buf) - 1] = '\0';
@@ -89,6 +90,7 @@ int pos_set_fen(Position *p, const char *fen) {
     }
     if (hm) p->halfmove = atoi(hm);
     if (fm) p->fullmove = atoi(fm);
+    p->key = pos_key(p);
     return p->king[WHITE] >= 0 && p->king[BLACK] >= 0;
 }
 
@@ -164,6 +166,11 @@ void make_move(Position *p, const Move *m, Undo *u) {
     u->halfmove = p->halfmove;
     u->king[0] = p->king[0];
     u->king[1] = p->king[1];
+    u->key = p->key;
+
+    uint64_t k = p->key;
+    k ^= zob_castle[p->castling];
+    if (p->ep >= 0) k ^= zob_ep[p->ep & 7];
 
     int pc = p->board[m->from];
     int t = PT(pc);
@@ -171,18 +178,30 @@ void make_move(Position *p, const Move *m, Undo *u) {
     if (m->flags & FLAG_EP) capSq = (side == WHITE) ? m->to - 8 : m->to + 8;
     int cap = p->board[capSq];
     u->captured = cap;
-    if (cap) p->board[capSq] = EMPTY;
+    if (cap) {
+        p->board[capSq] = EMPTY;
+        k ^= zob_piece[cap][capSq];
+    }
 
-    p->board[m->to] = m->promo ? PC(m->promo, side) : pc;
+    int newpc = m->promo ? PC(m->promo, side) : pc;
+    p->board[m->to] = newpc;
     p->board[m->from] = EMPTY;
+    k ^= zob_piece[pc][m->from];
+    k ^= zob_piece[newpc][m->to];
 
     if (m->flags & FLAG_CASTLE) {
+        int rookFrom = 0, rookTo = 0;
         switch (m->to) {
-            case 6:  p->board[5]  = p->board[7];  p->board[7]  = EMPTY; break;
-            case 2:  p->board[3]  = p->board[0];  p->board[0]  = EMPTY; break;
-            case 62: p->board[61] = p->board[63]; p->board[63] = EMPTY; break;
-            case 58: p->board[59] = p->board[56]; p->board[56] = EMPTY; break;
+            case 6:  rookFrom = 7;  rookTo = 5;  break;
+            case 2:  rookFrom = 0;  rookTo = 3;  break;
+            case 62: rookFrom = 63; rookTo = 61; break;
+            case 58: rookFrom = 56; rookTo = 59; break;
         }
+        int rook = p->board[rookFrom];
+        p->board[rookTo] = rook;
+        p->board[rookFrom] = EMPTY;
+        k ^= zob_piece[rook][rookFrom];
+        k ^= zob_piece[rook][rookTo];
     }
     if (t == KING) p->king[side] = m->to;
 
@@ -192,6 +211,11 @@ void make_move(Position *p, const Move *m, Undo *u) {
     if (t == PAWN || cap) p->halfmove = 0; else p->halfmove++;
     if (side == BLACK) p->fullmove++;
     p->side ^= 1;
+
+    k ^= zob_castle[p->castling];
+    if (p->ep >= 0) k ^= zob_ep[p->ep & 7];
+    k ^= zob_side;
+    p->key = k;
 }
 
 void unmake_move(Position *p, const Move *m, const Undo *u) {
@@ -203,6 +227,7 @@ void unmake_move(Position *p, const Move *m, const Undo *u) {
     p->halfmove = u->halfmove;
     p->king[0] = u->king[0];
     p->king[1] = u->king[1];
+    p->key = u->key;
 
     int pc = p->board[m->to];
     if (m->promo) pc = PC(PAWN, side);
@@ -222,6 +247,30 @@ void unmake_move(Position *p, const Move *m, const Undo *u) {
         if (m->flags & FLAG_EP) capSq = (side == WHITE) ? m->to - 8 : m->to + 8;
         p->board[capSq] = u->captured;
     }
+}
+
+void make_null(Position *p, Undo *u) {
+    u->captured = 0;
+    u->castling = p->castling;
+    u->ep = p->ep;
+    u->halfmove = p->halfmove;
+    u->king[0] = p->king[0];
+    u->king[1] = p->king[1];
+    u->key = p->key;
+    uint64_t k = p->key;
+    if (p->ep >= 0) k ^= zob_ep[p->ep & 7];
+    p->ep = -1;
+    p->halfmove++;
+    p->side ^= 1;
+    k ^= zob_side;
+    p->key = k;
+}
+
+void unmake_null(Position *p, Undo *u) {
+    p->side ^= 1;
+    p->ep = u->ep;
+    p->halfmove = u->halfmove;
+    p->key = u->key;
 }
 
 void move_to_str(const Move *m, char *buf) {

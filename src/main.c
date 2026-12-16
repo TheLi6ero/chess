@@ -3,6 +3,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <time.h>
+#include <strings.h>
 
 static double now_sec(void) {
     struct timespec ts;
@@ -69,6 +70,7 @@ static int run_suite(int only) {
 
 static void uci_loop(void) {
     Position pos;
+    int use_mcts = 0;
     pos_init(&pos);
     char line[4096];
     setvbuf(stdout, NULL, _IOLBF, 0);
@@ -81,14 +83,34 @@ static void uci_loop(void) {
         if (!tok) continue;
 
         if (!strcmp(tok, "uci")) {
-            printf("id name Baseline 0.1\n");
+            printf("id name Baseline 0.2\n");
             printf("id author Instinct\n");
-            printf("option name Hash type spin default 16 min 1 max 1024\n");
+            printf("option name Hash type spin default 16 min 1 max 512\n");
+            printf("option name SearchType type combo default alpha-beta var alpha-beta var mcts\n");
             printf("uciok\n");
         } else if (!strcmp(tok, "isready")) {
             printf("readyok\n");
         } else if (!strcmp(tok, "ucinewgame")) {
             pos_init(&pos);
+            tt_clear();
+        } else if (!strcmp(tok, "setoption")) {
+            char *t;
+            char name[64] = "", val[64] = "";
+            while ((t = strtok_r(NULL, " ", &save))) {
+                if (!strcmp(t, "name")) {
+                    char *v = strtok_r(NULL, " ", &save);
+                    if (v) snprintf(name, sizeof(name), "%s", v);
+                } else if (!strcmp(t, "value")) {
+                    char *v = strtok_r(NULL, " ", &save);
+                    if (v) snprintf(val, sizeof(val), "%s", v);
+                }
+            }
+            if (!strcasecmp(name, "Hash")) {
+                int mb = atoi(val);
+                if (mb >= 1 && mb <= 512) tt_init(mb);
+            } else if (!strcasecmp(name, "SearchType")) {
+                use_mcts = !strcasecmp(val, "mcts");
+            }
         } else if (!strcmp(tok, "position")) {
             char *kind = strtok_r(NULL, " ", &save);
             char fen[512] = "";
@@ -114,30 +136,58 @@ static void uci_loop(void) {
                 }
             }
         } else if (!strcmp(tok, "go")) {
-            int depth = 1;
+            uint64_t nodes = 0;
+            double movetime = 0.0;
+            int maxdepth = 0;
+            long wtime = 0, btime = 0, winc = 0, binc = 0;
+            int movestogo = 0, infinite = 0;
             char *t;
             while ((t = strtok_r(NULL, " ", &save))) {
-                if (!strcmp(t, "depth")) {
-                    char *v = strtok_r(NULL, " ", &save);
-                    if (v) depth = atoi(v);
-                } else if (!strcmp(t, "perft")) {
-                    char *v = strtok_r(NULL, " ", &save);
-                    int d = v ? atoi(v) : 1;
+                char *v = strtok_r(NULL, " ", &save);
+                if (!strcmp(t, "depth") && v) maxdepth = atoi(v);
+                else if (!strcmp(t, "nodes") && v) nodes = strtoull(v, NULL, 10);
+                else if (!strcmp(t, "movetime") && v) movetime = atof(v) / 1000.0;
+                else if (!strcmp(t, "wtime") && v) wtime = atol(v);
+                else if (!strcmp(t, "btime") && v) btime = atol(v);
+                else if (!strcmp(t, "winc") && v) winc = atol(v);
+                else if (!strcmp(t, "binc") && v) binc = atol(v);
+                else if (!strcmp(t, "movestogo") && v) movestogo = atoi(v);
+                else if (!strcmp(t, "infinite")) { infinite = 1; }
+                else if (!strcmp(t, "perft") && v) {
+                    int d = atoi(v);
                     double t0 = now_sec();
-                    uint64_t nodes = perft(&pos, d);
+                    uint64_t cnt = perft(&pos, d);
                     printf("info string perft depth %d nodes %llu time %.3f\n", d,
-                           (unsigned long long)nodes, now_sec() - t0);
+                           (unsigned long long)cnt, now_sec() - t0);
                 }
             }
-            Move list[MAX_MOVES];
-            int n = gen_legal(&pos, list);
-            if (n == 0) {
-                printf("bestmove 0000\n");
+            if (movetime <= 0 && (wtime > 0 || btime > 0)) {
+                long left = (pos.side == WHITE) ? wtime : btime;
+                long inc = (pos.side == WHITE) ? winc : binc;
+                int mtg = movestogo > 0 ? movestogo : 30;
+                double t_alloc = (double)left / (double)mtg + inc * 0.8;
+                if (t_alloc > left / 2.0) t_alloc = left / 2.0;
+                if (t_alloc < 20) t_alloc = 20;
+                movetime = t_alloc / 1000.0;
+            }
+            if (infinite) { nodes = 5000000; }
+            if (use_mcts) {
+                Move best;
+                uint64_t sims = 0;
+                memset(&best, 0, sizeof(best));
+                if (mcts_search(&pos, nodes, movetime, maxdepth, &best, &sims)) {
+                    char b[8];
+                    move_to_str(&best, b);
+                    printf("bestmove %s\n", b);
+                } else {
+                    Move list[MAX_MOVES];
+                    int n = gen_legal(&pos, list);
+                    if (n > 0) { char b[8]; move_to_str(&list[0], b); printf("bestmove %s\n", b); }
+                    else printf("bestmove 0000\n");
+                }
+                fflush(stdout);
             } else {
-                char buf[8];
-                move_to_str(&list[0], buf);
-                printf("info depth %d nodes 0\n", depth);
-                printf("bestmove %s\n", buf);
+                search_go(&pos, nodes, movetime, maxdepth);
             }
         } else if (!strcmp(tok, "perft")) {
             char *v = strtok_r(NULL, " ", &save);
@@ -145,6 +195,26 @@ static void uci_loop(void) {
             double t0 = now_sec();
             uint64_t nodes = perft(&pos, d);
             printf("perft %d nodes %llu time %.3f\n", d, (unsigned long long)nodes, now_sec() - t0);
+        } else if (!strcmp(tok, "fen")) {
+            char f[128];
+            static const char *sym = ".PNBRQK..pnbrqk";
+            char *w = f;
+            for (int r = 7; r >= 0; r--) {
+                int empty = 0;
+                for (int fl = 0; fl < 8; fl++) {
+                    int pc = pos.board[r * 8 + fl];
+                    if (!pc) { empty++; continue; }
+                    if (empty) { *w++ = '0' + empty; empty = 0; }
+                    *w++ = sym[pc];
+                }
+                if (empty) *w++ = '0' + empty;
+                if (r) *w++ = '/';
+            }
+            *w = 0;
+            printf("info string fen %s %c %s %s %d %d\n", f, pos.side == WHITE ? 'w' : 'b',
+                   pos.castling == 0 ? "-" : "KQkq", pos.ep >= 0 ? "e3" : "-", pos.halfmove, pos.fullmove);
+        } else if (!strcmp(tok, "eval")) {
+            printf("info string eval %d side %s\n", evaluate(&pos), pos.side == WHITE ? "white" : "black");
         } else if (!strcmp(tok, "d")) {
             pos_print(&pos);
         } else if (!strcmp(tok, "quit")) {
@@ -155,6 +225,7 @@ static void uci_loop(void) {
 }
 
 int main(int argc, char **argv) {
+    search_init();
     if (argc > 1 && !strcmp(argv[1], "perft")) {
         int only = -1;
         if (argc > 2) {
@@ -208,6 +279,72 @@ int main(int argc, char **argv) {
         double t0 = now_sec();
         uint64_t nodes = perft(&p, d);
         printf("%llu %.3f\n", (unsigned long long)nodes, now_sec() - t0);
+        return 0;
+    }
+    if (argc > 1 && !strcmp(argv[1], "mcts")) {
+        Position p;
+        pos_init(&p);
+        char line[4096];
+        setvbuf(stdout, NULL, _IOLBF, 0);
+        while (fgets(line, sizeof(line), stdin)) {
+            char *nl = strchr(line, '\n');
+            if (nl) *nl = 0;
+            char *save = NULL;
+            char *tok = strtok_r(line, " ", &save);
+            if (!tok) continue;
+            if (!strcmp(tok, "uci")) {
+                printf("id name Baseline-MCTS 0.1\nid author Instinct\n");
+                printf("option name SearchType type combo default mcts var alpha-beta var mcts\n");
+                printf("option name Hash type spin default 16 min 1 max 512\n");
+                printf("uciok\n");
+            } else if (!strcmp(tok, "isready")) {
+                printf("readyok\n");
+            } else if (!strcmp(tok, "ucinewgame")) {
+                pos_init(&p);
+            } else if (!strcmp(tok, "position")) {
+                char *kind = strtok_r(NULL, " ", &save);
+                char fen[512] = "";
+                if (kind && !strcmp(kind, "startpos")) {
+                    pos_init(&p);
+                    strtok_r(NULL, " ", &save);
+                } else if (kind && !strcmp(kind, "fen")) {
+                    char *t;
+                    while ((t = strtok_r(NULL, " ", &save)) && strcmp(t, "moves")) {
+                        strncat(fen, t, sizeof(fen) - strlen(fen) - 2);
+                        strncat(fen, " ", sizeof(fen) - strlen(fen) - 2);
+                    }
+                    if (!pos_set_fen(&p, fen)) printf("info string bad fen\n");
+                }
+                char *t;
+                while ((t = strtok_r(NULL, " ", &save))) {
+                    Move mv;
+                    if (parse_move(&p, t, &mv)) { Undo u; make_move(&p, &mv, &u); }
+                }
+            } else if (!strcmp(tok, "go")) {
+                uint64_t nodes = 0;
+                double movetime = 0.0;
+                int maxdepth = 0;
+                char *t;
+                while ((t = strtok_r(NULL, " ", &save))) {
+                    char *v = strtok_r(NULL, " ", &save);
+                    if (!strcmp(t, "depth") && v) maxdepth = atoi(v);
+                    else if (!strcmp(t, "nodes") && v) nodes = strtoull(v, NULL, 10);
+                    else if (!strcmp(t, "movetime") && v) movetime = atof(v) / 1000.0;
+                }
+                if (!nodes && movetime <= 0) nodes = 100000;
+                Move best;
+                uint64_t sims = 0;
+                if (mcts_search(&p, nodes, movetime, maxdepth, &best, &sims)) {
+                    char b[8];
+                    move_to_str(&best, b);
+                    printf("bestmove %s\n", b);
+                } else printf("bestmove 0000\n");
+                fflush(stdout);
+            } else if (!strcmp(tok, "quit")) {
+                break;
+            }
+            fflush(stdout);
+        }
         return 0;
     }
     uci_loop();
