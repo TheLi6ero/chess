@@ -1,8 +1,10 @@
 #include "chess.h"
 #include <stdlib.h>
+#include <math.h>
+#include <stdio.h>
 
-/* Hand-written evaluation: material, piece-square tables, mobility,
-   pawn structure, king safety. No learning, no network. */
+/* Hand-written evaluation, written as a linear model over named features so the
+   weights can be tuned (Texel style) without touching the feature set. */
 
 static const int VAL[7] = {0, 100, 320, 330, 500, 900, 0};
 
@@ -28,20 +30,20 @@ void eval_init(void) {
         pst[ROOK][sq] = (r == 6 ? 14 : 0) + (r == 3 ? 4 : 0) - (r == 0 ? 2 : 0);
         pst[QUEEN][sq] = 6 - cd(sq);
         pst[KING][sq] = -6 * r - 4 * abs(2 * f - 7);
-        if (sq == 6 || sq == 2) pst[KING][sq] += 22;   /* castled squares */
+        if (sq == 6 || sq == 2) pst[KING][sq] += 22;
         if (sq == 62 || sq == 58) pst[KING][sq] += 22;
         pst_king_eg[sq] = 22 - 4 * cd(sq);
     }
     pst[KING][4] = 0;
 }
 
+static const int PASSED[8] = {0, 8, 14, 24, 40, 60, 85, 0};
 static const int knOff[8][2] = {{1,2},{2,1},{2,-1},{1,-2},{-1,-2},{-2,-1},{-2,1},{-1,2}};
 static const int biDir[4][2] = {{1,1},{1,-1},{-1,1},{-1,-1}};
 static const int rkDir[4][2] = {{1,0},{-1,0},{0,1},{0,-1}};
 
 static int onb(int f, int r) { return f >= 0 && f < 8 && r >= 0 && r < 8; }
 
-/* mobility: number of squares this piece could move to (empty or enemy) */
 static int mobility(const Position *p, int sq, int t, int side) {
     int f = sq_file(sq), r = sq_rank(sq), n = 0;
     if (t == KNIGHT) {
@@ -73,87 +75,111 @@ static int mobility(const Position *p, int sq, int t, int side) {
     return n;
 }
 
-static const int MOBW[7] = {0, 0, 3, 3, 2, 1, 0};
-static const int PASSED[8] = {0, 8, 14, 24, 40, 60, 85, 0};
+/* feature indices */
+enum {
+    F_MAT_P = 0, F_MAT_N, F_MAT_B, F_MAT_R, F_MAT_Q,
+    F_PST_P, F_PST_N, F_PST_B, F_PST_R, F_PST_Q, F_PST_KMG, F_PST_KEG,
+    F_MOB_N, F_MOB_B, F_MOB_R, F_MOB_Q,
+    F_DOUBLED, F_ISOLATED, F_PASSED, F_BISHOPPAIR, F_SHIELD, F_TEMPO,
+    NFEAT
+};
 
-int evaluate(const Position *p) {
-    int score = 0;
+/* Default weights: the hand-written values these features stood for. */
+double eval_w[NFEAT] = {
+    100, 320, 330, 500, 900,          /* material */
+    1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, /* piece-square tables (already in cp) */
+    3, 3, 2, 1,                       /* mobility per square */
+    -12, -15, 1.0, 30, 1.0, 10        /* doubled, isolated, passed scale, bishop pair, shield scale, tempo */
+};
+
+int eval_nfeatures(void) { return NFEAT; }
+const char *eval_feature_name(int i) {
+    static const char *n[NFEAT] = {"mat_p","mat_n","mat_b","mat_r","mat_q",
+        "pst_p","pst_n","pst_b","pst_r","pst_q","pst_kmg","pst_keg",
+        "mob_n","mob_b","mob_r","mob_q","doubled","isolated","passed","bishoppair","shield","tempo"};
+    return (i >= 0 && i < NFEAT) ? n[i] : "?";
+}
+
+/* Fills f[] with white-minus-black feature differences. */
+void eval_features(const Position *p, double *f) {
+    for (int i = 0; i < NFEAT; i++) f[i] = 0.0;
+
     int pawnCnt[2][8] = {{0}};
-    int maxRank[2][8];
-    int minRank[2][8];
-    int npm = 0, bishops[2] = {0, 0};
-    int kingSq[2] = {-1, -1};
-    int phase;
+    int maxRank[2][8], minRank[2][8];
+    int bishops[2] = {0, 0}, kingSq[2] = {-1, -1};
+    int npm = 0, phase;
 
-    for (int f = 0; f < 8; f++) {
-        maxRank[WHITE][f] = -1; minRank[WHITE][f] = 8;
-        maxRank[BLACK][f] = -1; minRank[BLACK][f] = 8;
-    }
+    for (int i = 0; i < 2; i++)
+        for (int fl = 0; fl < 8; fl++) { maxRank[i][fl] = -1; minRank[i][fl] = 8; }
 
     for (int sq = 0; sq < 64; sq++) {
         int pc = p->board[sq];
         if (!pc) continue;
         int t = PT(pc), c = PCCOL(pc);
-        int sgn = (c == WHITE) ? 1 : -1;
+        double sgn = (c == WHITE) ? 1.0 : -1.0;
         int rel = (c == WHITE) ? sq : (sq ^ 56);
 
-        score += sgn * VAL[t];
-        if (t != KING) score += sgn * pst[t][rel];
+        if (t == PAWN) f[F_MAT_P] += sgn;
+        else if (t == KNIGHT) f[F_MAT_N] += sgn;
+        else if (t == BISHOP) f[F_MAT_B] += sgn;
+        else if (t == ROOK) f[F_MAT_R] += sgn;
+        else if (t == QUEEN) f[F_MAT_Q] += sgn;
+
+        if (t == PAWN) f[F_PST_P] += sgn * pst[PAWN][rel];
+        else if (t == KNIGHT) f[F_PST_N] += sgn * pst[KNIGHT][rel];
+        else if (t == BISHOP) f[F_PST_B] += sgn * pst[BISHOP][rel];
+        else if (t == ROOK) f[F_PST_R] += sgn * pst[ROOK][rel];
+        else if (t == QUEEN) f[F_PST_Q] += sgn * pst[QUEEN][rel];
         else kingSq[c] = sq;
 
         if (t == PAWN) {
-            int f = sq_file(sq), r = sq_rank(sq);
-            pawnCnt[c][f]++;
-            if (r > maxRank[c][f]) maxRank[c][f] = r;
-            if (r < minRank[c][f]) minRank[c][f] = r;
+            int fl = sq_file(sq), r = sq_rank(sq);
+            pawnCnt[c][fl]++;
+            if (r > maxRank[c][fl]) maxRank[c][fl] = r;
+            if (r < minRank[c][fl]) minRank[c][fl] = r;
         } else if (t == BISHOP) {
             bishops[c]++;
         }
         if (t != PAWN && t != KING) npm += VAL[t];
 
         int m = mobility(p, sq, t, c);
-        score += sgn * m * MOBW[t];
+        if (t == KNIGHT) f[F_MOB_N] += sgn * m;
+        else if (t == BISHOP) f[F_MOB_B] += sgn * m;
+        else if (t == ROOK) f[F_MOB_R] += sgn * m;
+        else if (t == QUEEN) f[F_MOB_Q] += sgn * m;
     }
 
-    /* bishop pair */
-    if (bishops[WHITE] >= 2) score += 30;
-    if (bishops[BLACK] >= 2) score -= 30;
+    if (bishops[WHITE] >= 2) f[F_BISHOPPAIR] += 1;
+    if (bishops[BLACK] >= 2) f[F_BISHOPPAIR] -= 1;
 
-    /* pawn structure */
     for (int c = 0; c < 2; c++) {
-        int sgn = (c == WHITE) ? 1 : -1;
-        for (int f = 0; f < 8; f++) {
-            if (pawnCnt[c][f] > 1) score -= sgn * 12 * (pawnCnt[c][f] - 1);
-            if (pawnCnt[c][f] && !(f > 0 && pawnCnt[c][f - 1]) && !(f < 7 && pawnCnt[c][f + 1]))
-                score -= sgn * 15;
+        double sgn = (c == WHITE) ? 1.0 : -1.0;
+        for (int fl = 0; fl < 8; fl++) {
+            if (pawnCnt[c][fl] > 1) f[F_DOUBLED] += sgn * (pawnCnt[c][fl] - 1);
+            if (pawnCnt[c][fl] && !(fl > 0 && pawnCnt[c][fl - 1]) && !(fl < 7 && pawnCnt[c][fl + 1]))
+                f[F_ISOLATED] += sgn;
         }
-        
         for (int sq = 0; sq < 64; sq++) {
             int pc = p->board[sq];
             if (PT(pc) != PAWN || PCCOL(pc) != c) continue;
-            int f = sq_file(sq), r = sq_rank(sq);
+            int fl = sq_file(sq), r = sq_rank(sq);
             int passed = 1;
             for (int df = -1; df <= 1; df++) {
-                int nf = f + df;
+                int nf = fl + df;
                 if (nf < 0 || nf > 7) continue;
                 if (c == WHITE) { if (maxRank[BLACK][nf] > r) passed = 0; }
                 else            { if (minRank[WHITE][nf] < r) passed = 0; }
             }
-            if (passed) {
-                int adv = (c == WHITE) ? r : 7 - r;
-                score += sgn * PASSED[adv];
-            }
+            if (passed) f[F_PASSED] += sgn * PASSED[(c == WHITE) ? r : 7 - r];
         }
     }
 
-    /* king safety: pawn shield and open files near the king */
     for (int c = 0; c < 2; c++) {
-        int sgn = (c == WHITE) ? 1 : -1;
+        double sgn = (c == WHITE) ? 1.0 : -1.0;
         int ksq = kingSq[c];
         if (ksq < 0) continue;
         int kf = sq_file(ksq), kr = sq_rank(ksq);
         int fwd = (c == WHITE) ? 1 : -1;
-        int shield = 0;
         for (int df = -1; df <= 1; df++) {
             int nf = kf + df;
             if (nf < 0 || nf > 7) continue;
@@ -163,23 +189,40 @@ int evaluate(const Position *p) {
                 if (!onb(nf, nr)) continue;
                 if (p->board[nr * 8 + nf] == PC(PAWN, c)) { found = 1; break; }
             }
-            if (found) shield += 12;
-            else shield -= 14;
+            f[F_SHIELD] += sgn * (found ? 12 : -14);
         }
-        score += sgn * shield;
     }
 
-    /* king placement: midgame table blended with endgame table */
     phase = npm * 256 / 6000;
     if (phase > 256) phase = 256;
     for (int c = 0; c < 2; c++) {
-        int sgn = (c == WHITE) ? 1 : -1;
+        double sgn = (c == WHITE) ? 1.0 : -1.0;
         int ksq = kingSq[c];
         if (ksq < 0) continue;
         int rel = (c == WHITE) ? ksq : (ksq ^ 56);
-        score += sgn * ((pst[KING][rel] * phase + pst_king_eg[rel] * (256 - phase)) / 256);
+        f[F_PST_KMG] += sgn * pst[KING][rel] * (phase / 256.0);
+        f[F_PST_KEG] += sgn * pst_king_eg[rel] * ((256 - phase) / 256.0);
     }
 
-    score += (p->side == WHITE) ? 10 : -10; /* tempo */
+    f[F_TEMPO] = (p->side == WHITE) ? 1.0 : -1.0;
+}
+
+int evaluate(const Position *p) {
+    double f[NFEAT], s = 0.0;
+    eval_features(p, f);
+    for (int i = 0; i < NFEAT; i++) s += f[i] * eval_w[i];
+    int score = (int)(s >= 0 ? s + 0.5 : s - 0.5);
     return (p->side == WHITE) ? score : -score;
+}
+
+int eval_load_weights(const char *path) {
+    FILE *fp = fopen(path, "r");
+    if (!fp) return 0;
+    for (int i = 0; i < NFEAT; i++) {
+        double v;
+        if (fscanf(fp, "%lf", &v) != 1) { fclose(fp); return 0; }
+        eval_w[i] = v;
+    }
+    fclose(fp);
+    return 1;
 }

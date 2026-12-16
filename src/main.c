@@ -235,6 +235,32 @@ int main(int argc, char **argv) {
         }
         return run_suite(only);
     }
+    if (argc > 3 && !strcmp(argv[1], "dumpfeatures")) {
+        FILE *in = fopen(argv[2], "r");
+        FILE *out = fopen(argv[3], "w");
+        if (!in || !out) { printf("cannot open files\n"); return 2; }
+        char line[512];
+        int nf = eval_nfeatures();
+        double f[64];
+        long n = 0;
+        while (fgets(line, sizeof(line), in)) {
+            char *nl = strchr(line, '\n');
+            if (nl) *nl = 0;
+            char *sp = strrchr(line, ' ');
+            if (!sp) continue;
+            *sp = 0;
+            double res = atof(sp + 1);
+            Position p;
+            if (!pos_set_fen(&p, line)) continue;
+            eval_features(&p, f);
+            for (int i = 0; i < nf; i++) fprintf(out, "%.6f ", f[i]);
+            fprintf(out, "%.3f\n", res);
+            n++;
+        }
+        fclose(in); fclose(out);
+        printf("wrote %ld rows\n", n);
+        return 0;
+    }
     if (argc > 3 && !strcmp(argv[1], "dbg")) {
         Position p;
         if (!pos_set_fen(&p, argv[2])) { printf("bad fen\n"); return 2; }
@@ -279,6 +305,11 @@ int main(int argc, char **argv) {
         double t0 = now_sec();
         uint64_t nodes = perft(&p, d);
         printf("%llu %.3f\n", (unsigned long long)nodes, now_sec() - t0);
+        return 0;
+    }
+    if (argc > 2 && !strcmp(argv[1], "weights")) {
+        if (!eval_load_weights(argv[2])) { printf("info string failed to load weights\n"); }
+        uci_loop();
         return 0;
     }
     if (argc > 1 && !strcmp(argv[1], "mcts")) {
