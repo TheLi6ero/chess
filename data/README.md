@@ -8,3 +8,10 @@ selfplay.txt - self-play positions for distillation.
 
 gen5.py / gen7.py  - generator (gen7 = persistent dedupe + opening variation)
 tune2.py/tune3.py  - Texel tuner used in stage 1 (result: no improvement, weights kept)
+
+Stage 3 notes:
+  selfplay.txt is relabelled with the teacher's static evaluation (correct positions).
+  The generator originally paired the search score of position P with the FEN of P+1 (one ply off);
+  ./engine relabel <in> <out> rewrites the label column with the static eval, which is what the
+  shipped net was trained on.
+  train_ev.py (768-64-64-1, 20 epochs), export_nn3.py (int8 quantisation -> src/nnue_weights.h).

@@ -208,6 +208,7 @@ void eval_features(const Position *p, double *f) {
 }
 
 int evaluate(const Position *p) {
+    if (g_use_nnue) return evaluate_nnue(p);
     double f[NFEAT], s = 0.0;
     eval_features(p, f);
     for (int i = 0; i < NFEAT; i++) s += f[i] * eval_w[i];
