@@ -7,7 +7,7 @@
    int8 weights, int32 accumulation. Inference is a sum over the ~32 occupied
    squares for layer 1 (the NNUE trick), then two small dense layers. */
 
-#include "nnue_rl.h"
+#include "nnue_sf.h"
 
 int g_use_nnue = 0;
 
