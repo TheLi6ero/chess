@@ -15,3 +15,12 @@ Stage 3 notes:
   ./engine relabel <in> <out> rewrites the label column with the static eval, which is what the
   shipped net was trained on.
   train_ev.py (768-64-64-1, 20 epochs), export_nn3.py (int8 quantisation -> src/nnue_weights.h).
+
+Deep-label iteration (night 2):
+  q_labels.txt   - label = quiescence-corrected static eval, all 798k positions (15 s to produce)
+  deep_labels.txt- label = search score at 50,000 nodes/position (28 ms each), partial set
+  Label types tried, same net shape, 16-game match at 20k nodes vs hand-written:
+    static eval labels (selfplay.txt)  4-4-2, 6 capped   <- shipped, parity, 1.4x cheaper eval
+    qsearch labels (q_labels.txt)      1-9-5, 1 capped
+    deep search labels (deep_labels.txt) 0-10-5, 1 capped
+    game-result labels                 0-16-0

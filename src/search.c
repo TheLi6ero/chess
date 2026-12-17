@@ -173,6 +173,15 @@ static int quiesce(Position *p, int alpha, int beta, int ply) {
 
 static int negamax(Position *p, int depth, int alpha, int beta, int ply);
 
+int quiesce_score(Position *p) {
+    S.nodes = 0;
+    S.node_limit = 0;
+    S.time_limit = 0.0;
+    S.stopped = 0;
+    S.keyCount = 0;
+    return quiesce(p, -INF, INF, 0);
+}
+
 static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
     if ((S.nodes & 1023) == 0 && check_limits()) S.stopped = 1;
     if (S.stopped) return 0;

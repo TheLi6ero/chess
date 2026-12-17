@@ -238,6 +238,44 @@ int main(int argc, char **argv) {
         }
         return run_suite(only);
     }
+    if (argc > 3 && !strcmp(argv[1], "labelq")) {
+        FILE *in = fopen(argv[2], "r");
+        FILE *out = fopen(argv[3], "a");
+        if (!in || !out) { printf("cannot open\n"); return 2; }
+        double budget = argc > 4 ? atof(argv[4]) : 1e9;
+        char line[512];
+        long done = 0, wrote = 0;
+        {
+            FILE *prev = fopen(argv[3], "r");
+            if (prev) { char buf[512]; while (fgets(buf, sizeof(buf), prev)) done++; fclose(prev); }
+        }
+        for (long k = 0; k < done; k++) if (!fgets(line, sizeof(line), in)) break;
+        double t0 = now_sec();
+        while (fgets(line, sizeof(line), in)) {
+            if (now_sec() - t0 > budget) break;
+            char *nl = strchr(line, '\n');
+            if (nl) *nl = 0;
+            char *sp = strrchr(line, ' ');
+            if (!sp) continue;
+            *sp = 0;
+            char *sp2 = strrchr(line, ' ');
+            if (!sp2) continue;
+            *sp2 = 0;
+            double res = atof(sp + 1);
+            Position p;
+            if (!pos_set_fen(&p, line)) continue;
+            int cp = quiesce_score(&p);
+            if (p.side == BLACK) cp = -cp;
+            if (cp > 1500) cp = 1500;
+            if (cp < -1500) cp = -1500;
+            fprintf(out, "%s %d %.1f\n", line, cp, res);
+            wrote++;
+            if ((wrote % 500) == 0) fflush(out);
+        }
+        fflush(out); fclose(in); fclose(out);
+        printf("labelled %ld in %.1fs\n", wrote, now_sec()-t0);
+        return 0;
+    }
     if (argc > 4 && !strcmp(argv[1], "labelsearch")) {
         FILE *in = fopen(argv[2], "r");
         FILE *out = fopen(argv[3], "a");

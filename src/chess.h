@@ -81,6 +81,7 @@ void search_stop(void);
 int search_is_stopped(void);
 void search_set_quiet(int q);
 int search_last_score(void);
+int quiesce_score(Position *p);
 void eval_init(void);
 void tt_init(int mb);
 void tt_clear(void);
