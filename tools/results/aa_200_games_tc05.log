@@ -1,0 +1,13 @@
+games    20  W   10 D    4 L    6  score  60.0%  elo  +70.4 +/- 79.3  LLR   +0.07  capped 0  1559 g/h
+games    40  W   16 D   13 L   11  score  56.2%  elo  +43.7 +/- 55.4  LLR   +0.10  capped 0  1482 g/h
+games    60  W   22 D   19 L   19  score  52.5%  elo  +17.4 +/- 44.9  LLR   +0.05  capped 0  1523 g/h
+games    80  W   27 D   26 L   27  score  50.0%  elo   -0.0 +/- 38.8  LLR   -0.01  capped 0  1522 g/h
+games   100  W   32 D   34 L   34  score  49.0%  elo   -6.9 +/- 34.8  LLR   -0.06  capped 0  1570 g/h
+games   120  W   39 D   44 L   37  score  50.8%  elo   +5.8 +/- 31.7  LLR   +0.03  capped 0  1555 g/h
+games   140  W   43 D   54 L   43  score  50.0%  elo   -0.0 +/- 29.4  LLR   -0.02  capped 0  1532 g/h
+games   160  W   48 D   62 L   50  score  49.4%  elo   -4.3 +/- 27.5  LLR   -0.07  capped 0  1516 g/h
+games   180  W   54 D   71 L   55  score  49.7%  elo   -1.9 +/- 25.9  LLR   -0.05  capped 0  1532 g/h
+games   200  W   60 D   78 L   62  score  49.5%  elo   -3.5 +/- 24.6  LLR   -0.08  capped 0  1533 g/h
+FINAL games 200 W 60 D 78 L 62 score 49.5% elo -3.5 +/- 24.6 LLR -0.08 decision continue capped 0
+bounds: upper +2.944 lower -2.944  (alpha 0.05 beta 0.05, H0 elo +0.0, H1 elo +5.0)
+elapsed 470 s, 1533 games/hour, 2.35 s/game

@@ -90,3 +90,60 @@ real opponent and we lose every game, mostly by getting mated in the middlegame.
 - data/sf_tools/: the position generation and scoring pipeline.
 - Large data files (selfplay positions, label sets, network weight blobs) are
   not part of this package; they are regenerable with the scripts above.
+
+## SPRT harness (tools/sprt.py)
+
+Engine-against-engine testing with a sequential probability ratio test, built
+for one core.
+
+    ./tools/sprt.py --a ./engine --b ./engine_new \
+        --book tools/book/2moves_v1.epd --nodes 150000 \
+        --elo0 0 --elo1 5 --max-games 6000 --out tools/results/sprt_1.jsonl
+
+What it does:
+
+- Both engines are UCI, one process each per game (fresh processes, so a clean
+  transposition table every game), same Hash, the hand-written evaluation, the
+  network off.
+- One shared opening book, shuffled with a fixed seed. Every opening is played
+  twice, once with each engine as white.
+- The same budget for both sides: `--nodes N` per move for reproducible runs, or
+  `--tc 0.5+0.005` for a clock. With a clock the harness keeps both clocks and
+  charges each engine its own reported think time, not the harness overhead.
+- Results are appended to the `--out` file one JSON line per game, so a run
+  killed mid-way resumes where it stopped.
+- Illegal moves, engine errors and timeouts are printed loudly and recorded in
+  the jsonl rather than being scored silently.
+- SPRT: LLR = (e1 - e0) * (S - n*(e0+e1)/2) / var, with var the empirical
+  variance of the per-game score and bounds ln((1-beta)/alpha) = +2.94 and
+  ln(beta/(1-alpha)) = -2.94 at alpha = beta = 0.05. It prints the running LLR,
+  the Elo estimate with an error bar, and the decision, and stops on a bound.
+  `--no-sprt` plays a fixed number of games and reports score only, which is
+  what the A-vs-A bias check uses.
+
+### The book
+
+`tools/book/2moves_v1.epd` is 40,457 openings from the official Stockfish books
+repository (github.com/official-stockfish/books), which is CC0-1.0. Every line
+is a position after four plies, white to move.
+
+### Bias check before trusting any result
+
+Run the same binary against itself and confirm the score comes out near 50%
+with the LLR hovering at zero:
+
+    ./tools/sprt.py --a ./engine --b ./engine --tc 0.5+0.005 \
+        --book-limit 100 --max-games 200 --no-sprt --out tools/results/aa.jsonl
+
+If A-vs-A is biased, the harness is wrong and no other measurement means
+anything.
+
+### Measured on this machine (1 core, Xeon, 2 GB)
+
+- 1.46M nodes/second at 150,000 nodes per move, averaged over ten positions
+  (about 73 ms per move).
+- A 150k-node game averages about 52 moves, so roughly 7.8M nodes and about
+  6 seconds a game: around 600 games per hour.
+- At `--tc 0.5+0.005` the engine allocates clock/30 per move, so it thinks about
+  21 ms a move and games take about 2.3 s: around 1,500 games per hour. That is
+  a harness check, not a strength measurement.
