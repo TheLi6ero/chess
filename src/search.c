@@ -24,6 +24,10 @@ typedef struct {
 } SearchState;
 
 static SearchState S;
+static int g_quiet = 0;
+static int g_lastScore = 0;
+void search_set_quiet(int q) { g_quiet = q; }
+int search_last_score(void) { return g_lastScore; }
 
 static double now_sec(void) {
     struct timespec ts;
@@ -363,11 +367,13 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
         have = 1;
         best = S.best;
         S.depth = d;
+        g_lastScore = score;
         char mv[8];
         move_to_str(&best, mv);
         double el = now_sec() - S.start;
         uint64_t nps = el > 0 ? (uint64_t)(S.nodes / el) : 0;
-        if (score > MATE - 500) printf("info depth %d seldepth %d score mate %d nodes %llu nps %llu time %d pv %s\n",
+        if (g_quiet) { /* no info output */ }
+        else if (score > MATE - 500) printf("info depth %d seldepth %d score mate %d nodes %llu nps %llu time %d pv %s\n",
                                        d, S.seldepth, (MATE - score + 1) / 2, (unsigned long long)S.nodes,
                                        (unsigned long long)nps, (int)(el * 1000), mv);
         else if (score < -MATE + 500) printf("info depth %d seldepth %d score mate -%d nodes %llu nps %llu time %d pv %s\n",
@@ -383,6 +389,7 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
     }
 
     char mv[8];
+    if (g_quiet) return;
     if (have) {
         move_to_str(&best, mv);
         printf("bestmove %s\n", mv);

@@ -238,6 +238,53 @@ int main(int argc, char **argv) {
         }
         return run_suite(only);
     }
+    if (argc > 4 && !strcmp(argv[1], "labelsearch")) {
+        FILE *in = fopen(argv[2], "r");
+        FILE *out = fopen(argv[3], "a");
+        if (!in || !out) { printf("cannot open\n"); return 2; }
+        uint64_t nodes = strtoull(argv[4], NULL, 10);
+        double budget = argc > 5 ? atof(argv[5]) : 1e9;
+        char line[512];
+        long done = 0, wrote = 0;
+        /* resume: skip the lines already present in the output file */
+        {
+            FILE *prev = fopen(argv[3], "r");
+            if (prev) {
+                char buf[512];
+                while (fgets(buf, sizeof(buf), prev)) done++;
+                fclose(prev);
+            }
+        }
+        for (long k = 0; k < done; k++) if (!fgets(line, sizeof(line), in)) break;
+        double t0 = now_sec();
+        search_set_quiet(1);
+        while (fgets(line, sizeof(line), in)) {
+            if (now_sec() - t0 > budget) break;
+            char *nl = strchr(line, '\n');
+            if (nl) *nl = 0;
+            char *sp = strrchr(line, ' ');
+            if (!sp) continue;
+            *sp = 0;
+            char *sp2 = strrchr(line, ' ');
+            if (!sp2) continue;
+            *sp2 = 0;
+            double res = atof(sp + 1);
+            Position p;
+            if (!pos_set_fen(&p, line)) continue;
+            search_go(&p, nodes, 0.0, 0);
+            int cp = search_last_score();
+            if (p.side == BLACK) cp = -cp;
+            if (cp > 1500) cp = 1500;
+            if (cp < -1500) cp = -1500;
+            fprintf(out, "%s %d %.1f\n", line, cp, res);
+            wrote++;
+            if ((wrote % 200) == 0) fflush(out);
+        }
+        fflush(out);
+        fclose(in); fclose(out);
+        printf("labelled %ld positions in %.1f s (%.1f ms/pos)\n", wrote, now_sec() - t0, 1000.0*(now_sec()-t0)/ (wrote?wrote:1));
+        return 0;
+    }
     if (argc > 3 && !strcmp(argv[1], "relabel")) {
         FILE *in = fopen(argv[2], "r");
         FILE *out = fopen(argv[3], "w");

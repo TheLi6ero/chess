@@ -79,6 +79,8 @@ void search_init(void);
 void search_go(Position *p, uint64_t nodes, double movetime, int depth);
 void search_stop(void);
 int search_is_stopped(void);
+void search_set_quiet(int q);
+int search_last_score(void);
 void eval_init(void);
 void tt_init(int mb);
 void tt_clear(void);
