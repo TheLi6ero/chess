@@ -5,9 +5,9 @@ Run stopped on request at 15:00. Nothing is running.
 ## What exists
 
 - `data/sf_labels.txt` - 152,481 positions, Stockfish 19 at 3,000 nodes, strength limiting off (this morning's set, used for the 237 cp net).
-- `data/sf_chunks/chunk_001..003.txt.gz` - 1,314,952 further positions, same teacher settings, produced in this run.
+- `data/sf_chunks/chunk_000..003.txt.gz` - 1,658,499 further positions, same teacher settings, produced in this run.
 - `data/sf_queue_tail.txt.gz` - 200,861 generated positions that were queued but not yet scored.
-- Total scored, consistent teacher settings: **1,467,433 positions**.
+- Total scored, consistent teacher settings: **1,810,980 positions**.
 
 Label format (frozen): `<fen> <cp>` on one line, cp from Stockfish's point of view (side to move), clipped to +/-1500, mate scores mapped to +/-3000-v*10 before clipping.
 Note: the scoring tool wrote whatever FEN text it was given. Positions from the generated queue carry the full 6-field FEN; positions reused from earlier sets were written as bare 4-field FENs (board, side, castling, en passant) because that is what the queue held. Both score identically in Stockfish. The prep scripts accept either.
