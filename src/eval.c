@@ -10,6 +10,7 @@ static const int VAL[7] = {0, 100, 320, 330, 500, 900, 0};
 
 static int pst[7][64];      /* midgame tables, white's view */
 static int pst_king_eg[64];
+static int npm_start = 1;   /* non-pawn material at the start position, from VAL */
 
 static int sq_file(int sq) { return sq & 7; }
 static int sq_rank(int sq) { return sq >> 3; }
@@ -31,10 +32,21 @@ void eval_init(void) {
         pst[QUEEN][sq] = 6 - cd(sq);
         pst[KING][sq] = -6 * r - 4 * abs(2 * f - 7);
         if (sq == 6 || sq == 2) pst[KING][sq] += 22;
-        if (sq == 62 || sq == 58) pst[KING][sq] += 22;
         pst_king_eg[sq] = 22 - 4 * cd(sq);
     }
+    /* The two castled squares must score the same: the raw edge term leaves c1 at
+       +10 and g1 at +2, an 8cp gap with no justification. Set both to their mean. */
+    {
+        int castled = (pst[KING][2] + pst[KING][6]) / 2;
+        pst[KING][2] = castled;
+        pst[KING][6] = castled;
+    }
     pst[KING][4] = 0;
+    /* Phase normalisation: npm counts non-pawn material, so its value at the start
+       position is 2*(2N + 2B + 2R + Q). Using a hand-picked divisor below that left
+       the phase pinned at 256 until a whole piece was gone, so the endgame king
+       table never engaged in normal play. */
+    npm_start = 2 * (2 * VAL[KNIGHT] + 2 * VAL[BISHOP] + 2 * VAL[ROOK] + VAL[QUEEN]);
 }
 
 static const int PASSED[8] = {0, 8, 14, 24, 40, 60, 85, 0};
@@ -193,7 +205,7 @@ void eval_features(const Position *p, double *f) {
         }
     }
 
-    phase = npm * 256 / 6000;
+    phase = npm * 256 / (npm_start > 0 ? npm_start : 1);
     if (phase > 256) phase = 256;
     for (int c = 0; c < 2; c++) {
         double sgn = (c == WHITE) ? 1.0 : -1.0;
