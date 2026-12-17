@@ -80,6 +80,7 @@ void search_go(Position *p, uint64_t nodes, double movetime, int depth);
 void search_stop(void);
 int search_is_stopped(void);
 void search_set_quiet(int q);
+void search_set_multipv(int n);
 int search_last_score(void);
 int quiesce_score(Position *p);
 void eval_init(void);

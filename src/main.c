@@ -88,6 +88,7 @@ static void uci_loop(void) {
             printf("option name Hash type spin default 16 min 1 max 512\n");
             printf("option name SearchType type combo default alpha-beta var alpha-beta var mcts\n");
             printf("option name Eval type combo default handcrafted var handcrafted var nnue\n");
+            printf("option name MultiPV type spin default 1 min 1 max 8\n");
             printf("uciok\n");
         } else if (!strcmp(tok, "isready")) {
             printf("readyok\n");
@@ -109,6 +110,8 @@ static void uci_loop(void) {
             if (!strcasecmp(name, "Hash")) {
                 int mb = atoi(val);
                 if (mb >= 1 && mb <= 512) tt_init(mb);
+            } else if (!strcasecmp(name, "MultiPV")) {
+                search_set_multipv(atoi(val));
             } else if (!strcasecmp(name, "Eval")) {
                 g_use_nnue = !strcasecmp(val, "nnue");
             } else if (!strcasecmp(name, "SearchType")) {

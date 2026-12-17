@@ -25,6 +25,8 @@ typedef struct {
 
 static SearchState S;
 static int g_quiet = 0;
+static int g_multipv = 1;
+void search_set_multipv(int n) { g_multipv = n < 1 ? 1 : n; }
 static int g_lastScore = 0;
 void search_set_quiet(int q) { g_quiet = q; }
 int search_last_score(void) { return g_lastScore; }
@@ -301,7 +303,7 @@ static int negamax(Position *p, int depth, int alpha, int beta, int ply) {
     return r;
 }
 
-static int root_search(Position *p, int depth, int *outScore) {
+static int root_search_multi(Position *p, int depth, int *outScore, Move *bestOut, const Move *excl, int nexcl) {
     Move list[MAX_MOVES];
     int scores[MAX_MOVES];
     uint16_t ttMove = 0;
@@ -321,6 +323,10 @@ static int root_search(Position *p, int depth, int *outScore) {
     memset(&bestMove, 0, sizeof(bestMove));
 
     for (int i = 0; i < n; i++) {
+        int skip = 0;
+        for (int e = 0; e < nexcl; e++)
+            if (list[i].from == excl[e].from && list[i].to == excl[e].to && list[i].promo == excl[e].promo) { skip = 1; break; }
+        if (skip) continue;
         Undo u;
         make_move(p, &list[i], &u);
         if (in_check(p, p->side ^ 1)) { unmake_move(p, &list[i], &u); continue; }
@@ -344,8 +350,38 @@ static int root_search(Position *p, int depth, int *outScore) {
     }
     S.best = bestMove;
     *outScore = best;
+    if (bestOut) *bestOut = bestMove;
     tt_store(p->key, best, depth, 1, pack_move(&bestMove));
     return 1;
+}
+
+static int root_search(Position *p, int depth, int *outScore) {
+    return root_search_multi(p, depth, outScore, NULL, NULL, 0);
+}
+
+/* walk the transposition table to recover a line for display */
+static void build_pv(const Position *root, char *out, size_t cap) {
+    Position tmp = *root;
+    out[0] = 0;
+    for (int i = 0; i < 14; i++) {
+        int sc, dp, fl;
+        uint16_t pm;
+        if (!tt_probe(tmp.key, &sc, &dp, &fl, &pm) || pm == 0) break;
+        Move cand = unpack_move(pm);
+        Move list[MAX_MOVES];
+        int nl = gen_legal(&tmp, list), ok = 0;
+        Move legal;
+        for (int k = 0; k < nl; k++)
+            if (list[k].from == cand.from && list[k].to == cand.to && list[k].promo == cand.promo) { ok = 1; legal = list[k]; break; }
+        if (!ok) break;
+        char b[8];
+        move_to_str(&legal, b);
+        if (strlen(out) + 6 >= cap) break;
+        strncat(out, b, cap - strlen(out) - 1);
+        strncat(out, " ", cap - strlen(out) - 1);
+        Undo u;
+        make_move(&tmp, &legal, &u);
+    }
 }
 
 void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
@@ -361,49 +397,64 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
     memset(S.history, 0, sizeof(S.history));
     tt_new_search();
 
+    int nmulti = g_multipv > 1 ? g_multipv : 1;
+    if (nmulti > 8) nmulti = 8;
+
     Move best = {0};
-    int score = 0;
-    int have = 0;
+    int score = 0, have = 0;
     int limit = (maxdepth > 0) ? maxdepth : MAX_PLY - 8;
+    Move chosen[8];
 
     for (int d = 1; d <= limit; d++) {
-        S.keyCount = 0;
-        int sc = 0;
-        int ok = root_search(p, d, &sc);
-        if (S.stopped) break;
-        if (!ok) { score = sc; have = 1; break; }
-        score = sc;
-        have = 1;
-        best = S.best;
+        int nchosen = 0, allDone = 1;
+        for (int k = 0; k < nmulti; k++) {
+            int sc = 0;
+            Move bm;
+            memset(&bm, 0, sizeof(bm));
+            int ok = root_search_multi(p, d, &sc, &bm, chosen, nchosen);
+            if (S.stopped) { allDone = 0; break; }
+            if (!ok) {
+                if (k == 0) { score = sc; have = 1; }
+                allDone = 0;
+                break;
+            }
+            chosen[nchosen++] = bm;
+            if (k == 0) { S.best = bm; score = sc; }
+            char pvline[160];
+            build_pv(p, pvline, sizeof(pvline));
+            double el = now_sec() - S.start;
+            uint64_t nps = el > 0 ? (uint64_t)(S.nodes / el) : 0;
+            if (!g_quiet) {
+                if (score > MATE - 500)
+                    printf("info depth %d multipv %d seldepth %d score mate %d nodes %llu nps %llu time %d pv %s\n",
+                           d, k + 1, S.seldepth, (MATE - score + 1) / 2, (unsigned long long)S.nodes,
+                           (unsigned long long)nps, (int)(el * 1000), pvline);
+                else if (score < -MATE + 500)
+                    printf("info depth %d multipv %d seldepth %d score mate -%d nodes %llu nps %llu time %d pv %s\n",
+                           d, k + 1, S.seldepth, (MATE + score + 1) / 2, (unsigned long long)S.nodes,
+                           (unsigned long long)nps, (int)(el * 1000), pvline);
+                else
+                    printf("info depth %d multipv %d seldepth %d score cp %d nodes %llu nps %llu time %d pv %s\n",
+                           d, k + 1, S.seldepth, score, (unsigned long long)S.nodes,
+                           (unsigned long long)nps, (int)(el * 1000), pvline);
+                fflush(stdout);
+            }
+        }
+        if (S.stopped || !allDone) break;
         S.depth = d;
-        g_lastScore = score;
-        char mv[8];
-        move_to_str(&best, mv);
-        double el = now_sec() - S.start;
-        uint64_t nps = el > 0 ? (uint64_t)(S.nodes / el) : 0;
-        if (g_quiet) { /* no info output */ }
-        else if (score > MATE - 500) printf("info depth %d seldepth %d score mate %d nodes %llu nps %llu time %d pv %s\n",
-                                       d, S.seldepth, (MATE - score + 1) / 2, (unsigned long long)S.nodes,
-                                       (unsigned long long)nps, (int)(el * 1000), mv);
-        else if (score < -MATE + 500) printf("info depth %d seldepth %d score mate -%d nodes %llu nps %llu time %d pv %s\n",
-                                             d, S.seldepth, (MATE + score + 1) / 2, (unsigned long long)S.nodes,
-                                             (unsigned long long)nps, (int)(el * 1000), mv);
-        else printf("info depth %d seldepth %d score cp %d nodes %llu nps %llu time %d pv %s\n",
-                    d, S.seldepth, score, (unsigned long long)S.nodes,
-                    (unsigned long long)nps, (int)(el * 1000), mv);
-        fflush(stdout);
+        best = chosen[0];
+        have = 1;
         if (score > MATE - 500 || score < -MATE + 500) break;
         if (S.time_limit > 0 && now_sec() - S.start > 0.55 * S.time_limit) break;
         if (S.node_limit && S.nodes >= S.node_limit) break;
     }
 
-    char mv[8];
     if (g_quiet) return;
+    char mv[8];
     if (have) {
         move_to_str(&best, mv);
         printf("bestmove %s\n", mv);
     } else {
-        /* stopped before the first completed iteration: fall back to first legal move */
         Move list[MAX_MOVES];
         int n = gen_legal(p, list);
         if (n > 0) { move_to_str(&list[0], mv); printf("bestmove %s\n", mv); }
