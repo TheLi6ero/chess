@@ -36,6 +36,7 @@ typedef struct {
     uint64_t c_cut_tt, c_cut_killer, c_cut_cap, c_cut_quiet;
     uint64_t c_cut_total;
     uint64_t c_qnodes, c_mnodes;
+    uint64_t c_delta_skip, c_delta_skip_see_neg, c_see_skip, c_see_calls;
 #endif
 } SearchState;
 
@@ -72,8 +73,9 @@ void search_counters(uint64_t *v) {
     v[11]=S.depth; v[12]=S.seldepth; v[13]=S.nodes;
     v[14]=ts; v[15]=tr; v[16]=tk;
     v[17]=S.c_qnodes; v[18]=S.c_mnodes;
+    v[19]=S.c_delta_skip; v[20]=S.c_delta_skip_see_neg; v[21]=S.c_see_skip; v[22]=S.c_see_calls;
 #else
-    for (int i = 0; i < 19; i++) v[i] = 0;
+    for (int i = 0; i < 23; i++) v[i] = 0;
 #endif
 }
 void search_stop(void) { S.stopped = 1; }
@@ -172,8 +174,30 @@ static int quiesce(Position *p, int alpha, int beta, int ply) {
         if (!inChk && isCap) {
             int victim = p->board[list[i].to];
             int vv = victim ? CVAL[PT(victim)] : CVAL[PAWN];
-            if (best + vv + 200 < alpha) continue; /* delta pruning */
+            if (best + vv + 200 < alpha) {
+                CINC(S.c_delta_skip); /* delta pruning */
+#ifdef INSTRUMENT
+                CINC(S.c_see_calls);
+                if (see(p, list[i].to) < 0) CINC(S.c_delta_skip_see_neg);
+#endif
+                continue;
+            }
         }
+#ifdef SEE_PRUNE
+        /* Only ask SEE when MVV-LVA does not already answer it: a capture of a
+           piece worth at least as much as the capturer cannot come out negative
+           from the first exchange, so it is kept without a SEE call. */
+        if (!inChk && isCap) {
+            int victim = p->board[list[i].to];
+            int attacker = p->board[list[i].from];
+            int vv = victim ? CVAL[PT(victim)] : CVAL[PAWN];
+            int av = CVAL[PT(attacker)];
+            if (vv < av) {
+                CINC(S.c_see_calls);
+                if (see(p, list[i].to) < 0) { CINC(S.c_see_skip); continue; }
+            }
+        }
+#endif
         caps[cnt] = list[i];
         scores[cnt] = 0;
         if (isCap) {
@@ -453,6 +477,7 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
     S.c_killer_try = S.c_killer_cut = 0;
     S.c_cut_tt = S.c_cut_killer = S.c_cut_cap = S.c_cut_quiet = S.c_cut_total = 0;
     S.c_qnodes = S.c_mnodes = 0;
+    S.c_delta_skip = S.c_delta_skip_see_neg = S.c_see_skip = S.c_see_calls = 0;
 #endif
     memset(S.killers, 0, sizeof(S.killers));
     memset(S.history, 0, sizeof(S.history));

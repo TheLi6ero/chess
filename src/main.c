@@ -220,7 +220,7 @@ static void uci_loop(void) {
             printf("info string fen %s %c %s %s %d %d\n", f, pos.side == WHITE ? 'w' : 'b',
                    pos.castling == 0 ? "-" : "KQkq", pos.ep >= 0 ? "e3" : "-", pos.halfmove, pos.fullmove);
         } else if (!strcmp(tok, "counters")) {
-            uint64_t v[19];
+            uint64_t v[23];
             search_counters(v);
 #ifdef INSTRUMENT
             printf("info string counters tt_probe %llu tt_hit %llu tt_cut %llu tt_order %llu killer_try %llu killer_cut %llu cut_total %llu cut_tt %llu cut_killer %llu cut_cap %llu cut_quiet %llu depth %llu seldepth %llu nodes %llu tt_stores %llu tt_replaces %llu tt_skips %llu\n",
@@ -230,6 +230,8 @@ static void uci_loop(void) {
                    (unsigned long long)v[12],(unsigned long long)v[13],(unsigned long long)v[14],(unsigned long long)v[15],
                    (unsigned long long)v[16]);
             printf("info string qsplit quiesce %llu main %llu\n", (unsigned long long)v[17], (unsigned long long)v[18]);
+            printf("info string see delta_skip %llu delta_skip_see_neg %llu see_skip %llu see_calls %llu\n",
+                   (unsigned long long)v[19], (unsigned long long)v[20], (unsigned long long)v[21], (unsigned long long)v[22]);
 #else
             printf("info string counters not instrumented (build with -DINSTRUMENT)\n");
 #endif
@@ -400,6 +402,26 @@ int main(int argc, char **argv) {
         if (!pos_set_fen(&p, argv[2])) { printf("bad fen\n"); return 2; }
         int to = atoi(argv[3]);
         printf("%d\n", see(&p, to));
+        return 0;
+    }
+    if (argc > 2 && !strcmp(argv[1], "seecheck")) {
+        Position p;
+        if (!pos_set_fen(&p, argv[2])) { printf("bad fen\n"); return 2; }
+        Move list[MAX_MOVES];
+        int n = gen_moves(&p, list);
+        for (int i = 0; i < n; i++) {
+            if (!(list[i].flags & FLAG_CAP)) continue;
+            Position a = p, b = p;
+            int fast = see(&a, list[i].to);
+            int slow = see_slow(&b, list[i].to);
+            printf("%d-%d %d %d\n", list[i].from, list[i].to, fast, slow);
+        }
+        return 0;
+    }
+    if (argc > 3 && !strcmp(argv[1], "seeslow")) {
+        Position p;
+        if (!pos_set_fen(&p, argv[2])) { printf("bad fen\n"); return 2; }
+        printf("%d\n", see_slow(&p, atoi(argv[3])));
         return 0;
     }
     if (argc > 3 && !strcmp(argv[1], "dbg")) {
