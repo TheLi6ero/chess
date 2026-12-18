@@ -6,6 +6,12 @@
    A weak CPU is cache-starved, so a bigger table mostly adds misses; 16 MB
    keeps the working set close to L3 on small machines. */
 
+#ifdef INSTRUMENT
+#define CINC(x) ((x)++)
+#else
+#define CINC(x) ((void)0)
+#endif
+
 #define TT_EXACT 1
 #define TT_LOWER 2
 #define TT_UPPER 3
@@ -49,7 +55,11 @@ int tt_hash_mb(void) { return tt_mb; }
 void tt_new_search(void) { cur_age++; }
 
 void tt_counters(uint64_t *stores, uint64_t *replaces, uint64_t *skips) {
+#ifdef INSTRUMENT
     *stores = c_stores; *replaces = c_replaces; *skips = c_skips;
+#else
+    *stores = 0; *replaces = 0; *skips = 0;
+#endif
 }
 
 int tt_probe(uint64_t key, int *score, int *depth, int *flag, uint16_t *move) {
@@ -65,11 +75,11 @@ int tt_probe(uint64_t key, int *score, int *depth, int *flag, uint16_t *move) {
 
 void tt_store(uint64_t key, int score, int depth, int flag, uint16_t move) {
     if (!table) return;
-    c_stores++;
+    CINC(c_stores);
     TTEntry *e = &table[key & (entries - 1)];
-    if (e->flag != 0 && e->key == key && depth < e->depth - 2 && e->age == cur_age) { c_skips++; return; }
-    if (e->flag != 0 && e->key != key && e->age == cur_age && e->depth > depth + 2) { c_skips++; return; }
-    if (e->flag != 0 && e->key != key) c_replaces++;
+    if (e->flag != 0 && e->key == key && depth < e->depth - 2 && e->age == cur_age) { CINC(c_skips); return; }
+    if (e->flag != 0 && e->key != key && e->age == cur_age && e->depth > depth + 2) { CINC(c_skips); return; }
+    if (e->flag != 0 && e->key != key) CINC(c_replaces);
     e->key = key;
     e->score = (int16_t)score;
     e->move = move;

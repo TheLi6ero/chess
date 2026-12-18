@@ -222,6 +222,7 @@ static void uci_loop(void) {
         } else if (!strcmp(tok, "counters")) {
             uint64_t v[19];
             search_counters(v);
+#ifdef INSTRUMENT
             printf("info string counters tt_probe %llu tt_hit %llu tt_cut %llu tt_order %llu killer_try %llu killer_cut %llu cut_total %llu cut_tt %llu cut_killer %llu cut_cap %llu cut_quiet %llu depth %llu seldepth %llu nodes %llu tt_stores %llu tt_replaces %llu tt_skips %llu\n",
                    (unsigned long long)v[0],(unsigned long long)v[1],(unsigned long long)v[2],(unsigned long long)v[3],
                    (unsigned long long)v[4],(unsigned long long)v[5],(unsigned long long)v[6],(unsigned long long)v[7],
@@ -229,6 +230,9 @@ static void uci_loop(void) {
                    (unsigned long long)v[12],(unsigned long long)v[13],(unsigned long long)v[14],(unsigned long long)v[15],
                    (unsigned long long)v[16]);
             printf("info string qsplit quiesce %llu main %llu\n", (unsigned long long)v[17], (unsigned long long)v[18]);
+#else
+            printf("info string counters not instrumented (build with -DINSTRUMENT)\n");
+#endif
         } else if (!strcmp(tok, "eval")) {
             printf("info string eval %d side %s\n", evaluate(&pos), pos.side == WHITE ? "white" : "black");
         } else if (!strcmp(tok, "d")) {
