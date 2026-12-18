@@ -48,3 +48,21 @@ it was in fact the 184-game SPRT(0,5) run, now kept as kingsafety_sprt05_184game
 numbers that came from that log, 442 games an hour and 8.15 s a game, belong to the 184-game run and
 not to the 1000-game record. Measured in-game speed is 1.42M nodes/s, 92.4k nodes a move on average,
 0.066 s a ply.
+
+## Correction: the SPRT decision line above is void, the data is not
+
+The match harness scored every game from white's point of view and recorded it as
+engine A's. With each opening played from both colours, the mean of that mixture is
+0.5 + (A_as_white - A_as_black)/2, the colour asymmetry between the two paired games,
+not A against B. Fixed in tools/sprt.py and tools/depthgate.py at e38f1e7, with a
+regression test in tools/test_scoring.py.
+
+So the "accept H0, LLR -2.96" line is not evidence: its LLR was computed on the
+white-POV score, whose mean was 49.95%, 0.06 sigma from 50%, and it drifted on noise.
+
+Recomputed from the same 3779 games, scoring from the baseline's side: the baseline
+scored 50.34% against king safety stage one, which is +2.4 Elo in the baseline's
+favour with a 1-sigma of 5.7, draw rate 43.3%. The substantive conclusion holds and
+is if anything slightly stronger: stage one does not measurably improve strength at
+150,000 nodes, and on this data it is about 2 Elo worse. The 1000-game quick-check
+sample, recomputed the same way, has the baseline at 52.25%, +15.6 +/- 11.0.
