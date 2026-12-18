@@ -57,6 +57,7 @@ void make_null(Position *p, Undo *u);
 void unmake_null(Position *p, Undo *u);
 
 int gen_moves(const Position *p, Move *list);
+int see(const Position *p, int to);
 int gen_legal(const Position *p, Move *list);
 
 uint64_t perft(Position *p, int depth);

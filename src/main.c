@@ -395,6 +395,13 @@ int main(int argc, char **argv) {
         printf("wrote %ld rows\n", n);
         return 0;
     }
+    if (argc > 3 && !strcmp(argv[1], "see")) {
+        Position p;
+        if (!pos_set_fen(&p, argv[2])) { printf("bad fen\n"); return 2; }
+        int to = atoi(argv[3]);
+        printf("%d\n", see(&p, to));
+        return 0;
+    }
     if (argc > 3 && !strcmp(argv[1], "dbg")) {
         Position p;
         if (!pos_set_fen(&p, argv[2])) { printf("bad fen\n"); return 2; }
