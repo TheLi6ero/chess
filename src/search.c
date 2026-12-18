@@ -379,11 +379,13 @@ static int root_search_multi(Position *p, int depth, int *outScore, Move *bestOu
         make_move(p, &list[i], &u);
         if (in_check(p, p->side ^ 1)) { unmake_move(p, &list[i], &u); continue; }
         legal++;
+#ifdef INSTRUMENT
         int isKiller = 0;
         for (int kk = 0; kk < 2; kk++)
             if (S.killers[0][kk].from == list[i].from && S.killers[0][kk].to == list[i].to &&
                 S.killers[0][kk].promo == list[i].promo) isKiller = 1;
         CADD(S.c_killer_try, (uint64_t)isKiller);
+#endif
         int sc;
         if (legal == 1) {
             sc = -negamax(p, depth - 1, -beta, -alpha, 1);
