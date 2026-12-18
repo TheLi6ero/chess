@@ -21,6 +21,12 @@ typedef struct {
     Move killers[MAX_PLY][2];
     int history[2][64][64];
     int hash_mb;
+    /* instrumentation only: plain increments, never read by the search */
+    uint64_t c_tt_probe, c_tt_hit, c_tt_cut, c_tt_order;
+    uint64_t c_killer_try, c_killer_cut;
+    uint64_t c_cut_tt, c_cut_killer, c_cut_cap, c_cut_quiet;
+    uint64_t c_cut_total;
+    uint64_t c_qnodes, c_mnodes, c_qdepth;
 } SearchState;
 
 static SearchState S;
@@ -45,6 +51,17 @@ void search_init(void) {
 }
 
 int search_is_stopped(void) { return S.stopped; }
+
+void search_counters(uint64_t *v) {
+    uint64_t ts, tr, tk;
+    tt_counters(&ts, &tr, &tk);
+    v[0]=S.c_tt_probe; v[1]=S.c_tt_hit; v[2]=S.c_tt_cut; v[3]=S.c_tt_order;
+    v[4]=S.c_killer_try; v[5]=S.c_killer_cut;
+    v[6]=S.c_cut_total; v[7]=S.c_cut_tt; v[8]=S.c_cut_killer; v[9]=S.c_cut_cap; v[10]=S.c_cut_quiet;
+    v[11]=S.depth; v[12]=S.seldepth; v[13]=S.nodes;
+    v[14]=ts; v[15]=tr; v[16]=tk;
+    v[17]=S.c_qnodes; v[18]=S.c_mnodes;
+}
 void search_stop(void) { S.stopped = 1; }
 
 static int check_limits(void) {
@@ -114,6 +131,7 @@ static int quiesce(Position *p, int alpha, int beta, int ply) {
     if ((S.nodes & 1023) == 0 && check_limits()) S.stopped = 1;
     if (S.stopped) return 0;
     S.nodes++;
+    S.c_qnodes++;
     if (ply > S.seldepth) S.seldepth = ply;
     if (ply >= MAX_PLY - 2) return evaluate(p);
 
@@ -207,18 +225,24 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
     if (depth <= 0) return quiesce(p, alpha, beta, ply);
 
     S.nodes++;
+    S.c_mnodes++;
     if (ply > S.seldepth) S.seldepth = ply;
 
     int ttScore = 0, ttDepth = 0, ttFlag = 0;
     uint16_t ttMove = 0;
     int ttHit = tt_probe(p->key, &ttScore, &ttDepth, &ttFlag, &ttMove);
+    S.c_tt_probe++;
     if (ttHit) {
+        S.c_tt_hit++;
         if (ttScore > MATE - 500) ttScore -= ply;
         else if (ttScore < -MATE + 500) ttScore += ply;
         if (ply > 0 && ttDepth >= depth) {
-            if (ttFlag == 1 || (ttFlag == 2 && ttScore >= beta) || (ttFlag == 3 && ttScore <= alpha))
+            if (ttFlag == 1 || (ttFlag == 2 && ttScore >= beta) || (ttFlag == 3 && ttScore <= alpha)) {
+                S.c_tt_cut++;
                 return ttScore;
+            }
         }
+        S.c_tt_order++;
     }
 
     /* null move pruning */
@@ -247,6 +271,11 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
         make_move(p, &list[i], &u);
         if (in_check(p, p->side ^ 1)) { unmake_move(p, &list[i], &u); continue; }
         legal++;
+        int isKiller = 0;
+        for (int kk = 0; kk < 2; kk++)
+            if (S.killers[ply][kk].from == list[i].from && S.killers[ply][kk].to == list[i].to &&
+                S.killers[ply][kk].promo == list[i].promo) isKiller = 1;
+        S.c_killer_try += (uint64_t)isKiller;
         int sc;
         if (legal == 1) {
             sc = -negamax(p, depth - 1, -beta, -alpha, ply + 1);
@@ -266,6 +295,11 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
         if (sc > alpha) {
             alpha = sc;
             if (alpha >= beta) {
+                S.c_cut_total++;
+                if (ttMove && pack_move(&list[i]) == ttMove) S.c_cut_tt++;
+                else if (isKiller) { S.c_killer_cut++; S.c_cut_killer++; }
+                else if (list[i].flags & FLAG_CAP) S.c_cut_cap++;
+                else S.c_cut_quiet++;
                 if (!(list[i].flags & FLAG_CAP)) {
                     if (!(S.killers[ply][0].from == list[i].from && S.killers[ply][0].to == list[i].to))
                     {
@@ -331,6 +365,11 @@ static int root_search_multi(Position *p, int depth, int *outScore, Move *bestOu
         make_move(p, &list[i], &u);
         if (in_check(p, p->side ^ 1)) { unmake_move(p, &list[i], &u); continue; }
         legal++;
+        int isKiller = 0;
+        for (int kk = 0; kk < 2; kk++)
+            if (S.killers[0][kk].from == list[i].from && S.killers[0][kk].to == list[i].to &&
+                S.killers[0][kk].promo == list[i].promo) isKiller = 1;
+        S.c_killer_try += (uint64_t)isKiller;
         int sc;
         if (legal == 1) {
             sc = -negamax(p, depth - 1, -beta, -alpha, 1);
@@ -393,6 +432,10 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
     S.depth = 0;
     S.start = now_sec();
     S.keyCount = 0;
+    S.c_tt_probe = S.c_tt_hit = S.c_tt_cut = S.c_tt_order = 0;
+    S.c_killer_try = S.c_killer_cut = 0;
+    S.c_cut_tt = S.c_cut_killer = S.c_cut_cap = S.c_cut_quiet = S.c_cut_total = 0;
+    S.c_qnodes = S.c_mnodes = 0;
     memset(S.killers, 0, sizeof(S.killers));
     memset(S.history, 0, sizeof(S.history));
     tt_new_search();

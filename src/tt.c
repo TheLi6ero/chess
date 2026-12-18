@@ -20,6 +20,7 @@ typedef struct {
     uint8_t pad;
 } TTEntry;
 
+static uint64_t c_stores = 0, c_replaces = 0, c_skips = 0;
 static TTEntry *table = NULL;
 static uint64_t entries = 0;
 static uint8_t cur_age = 0;
@@ -40,11 +41,16 @@ void tt_init(int mb) {
 void tt_clear(void) {
     if (table) memset(table, 0, entries * sizeof(TTEntry));
     cur_age = 0;
+    c_stores = c_replaces = c_skips = 0;
 }
 
 int tt_hash_mb(void) { return tt_mb; }
 
 void tt_new_search(void) { cur_age++; }
+
+void tt_counters(uint64_t *stores, uint64_t *replaces, uint64_t *skips) {
+    *stores = c_stores; *replaces = c_replaces; *skips = c_skips;
+}
 
 int tt_probe(uint64_t key, int *score, int *depth, int *flag, uint16_t *move) {
     if (!table) return 0;
@@ -59,9 +65,11 @@ int tt_probe(uint64_t key, int *score, int *depth, int *flag, uint16_t *move) {
 
 void tt_store(uint64_t key, int score, int depth, int flag, uint16_t move) {
     if (!table) return;
+    c_stores++;
     TTEntry *e = &table[key & (entries - 1)];
-    if (e->flag != 0 && e->key == key && depth < e->depth - 2 && e->age == cur_age) return;
-    if (e->flag != 0 && e->key != key && e->age == cur_age && e->depth > depth + 2) return;
+    if (e->flag != 0 && e->key == key && depth < e->depth - 2 && e->age == cur_age) { c_skips++; return; }
+    if (e->flag != 0 && e->key != key && e->age == cur_age && e->depth > depth + 2) { c_skips++; return; }
+    if (e->flag != 0 && e->key != key) c_replaces++;
     e->key = key;
     e->score = (int16_t)score;
     e->move = move;
