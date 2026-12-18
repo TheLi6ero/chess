@@ -1,0 +1,291 @@
+#!/usr/bin/env python3
+"""SPRT harness: engine vs engine on one core.
+
+Both engines are UCI, get the same Hash, one thread each, the hand-written
+evaluation with the network off, and the same per-move budget (node limit or
+clock). Openings come from one shared book and every opening is played twice,
+once with each engine as white.
+
+The statistical test is the standard sequential probability ratio test with a
+normal approximation on the score of engine A:
+
+    H0: score = e0 (elo0)      H1: score = e1 (elo1)
+    LLR += (e1 - e0) * (S - n*(e0+e1)/2) / var
+
+with var taken as s*(1-s) from the running score, which is the Bernoulli
+approximation cutechess-cli and fishtest use for individual game results.
+Bounds are ln((1-beta)/alpha) and ln(beta/(1-alpha)): 2.94 and -2.94 at
+alpha = beta = 0.05.
+
+Example:
+  ./tools/sprt.py --a ./engine --b ./engine_new \
+      --book tools/book/2moves_v1.epd --nodes 20000 \
+      --elo0 0 --elo1 5 --max-games 4000 --out tools/results/sprt_1.jsonl
+"""
+
+import argparse
+import json
+import math
+import os
+import random
+import sys
+import time
+
+import chess
+import chess.engine
+
+DEFAULT_OPTIONS = {"Hash": 128, "Eval": "handcrafted", "SearchType": "alpha-beta"}
+
+
+def load_book(path, limit, seed):
+    fens = []
+    with open(path) as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            tok = line.split()
+            if len(tok) >= 6:
+                fens.append(" ".join(tok[:6]))
+            elif len(tok) == 4:
+                fens.append(" ".join(tok) + " 0 1")
+    if not fens:
+        sys.exit("empty book: " + path)
+    random.Random(seed).shuffle(fens)
+    return fens[:limit] if limit else fens
+
+
+def open_engine(cmd, options):
+    eng = chess.engine.SimpleEngine.popen_uci(cmd)
+    if options:
+        eng.configure(options)
+    return eng
+
+
+def play_game(white, black, fen, limit_w, limit_b, maxply, base=0.0, inc=0.0):
+    """Play one game. With a node limit, both sides get that many nodes per move.
+    With a time control, the harness keeps both clocks and the engines get
+    wtime/btime/winc/binc, so each manages its own time. Returns
+    (score for white-side engine A perspective is handled by the caller,
+     plies, how, detail)."""
+    board = chess.Board(fen)
+    plies = 0
+    wt = bt = base
+    while plies < maxply:
+        if board.is_game_over(claim_draw=False):
+            break
+        eng = white if board.turn == chess.WHITE else black
+        limit = limit_w if board.turn == chess.WHITE else limit_b
+        t0 = time.time()
+        try:
+            # analyse() rather than play(): it hands back the info dict, so the
+            # engine's own reported think time can be charged to its clock
+            # instead of the harness overhead.
+            if limit is not None:
+                info = eng.analyse(board, limit)
+            else:
+                info = eng.analyse(board, chess.engine.Limit(
+                    white_clock=max(wt, 0.001), black_clock=max(bt, 0.001),
+                    white_inc=inc, black_inc=inc))
+        except chess.engine.EngineError as ex:
+            return None, plies, "engine-error", repr(ex)
+        # Charge the engine's own reported think time when it gives one, so the
+        # harness overhead (process start, pipe traffic) is not billed to the
+        # engine. Falls back to wall time.
+        if limit is None:
+            # Clock accounting only when the game is played on a clock; with a
+            # node limit there is no time to lose.
+            own = info.get("time")
+            dt = (own / 1000.0) if own else (time.time() - t0)
+            if board.turn == chess.WHITE:
+                wt += inc - dt
+                if wt <= 0:
+                    return 0.0, plies, "timeout-white", "%.3f" % wt
+            else:
+                bt += inc - dt
+                if bt <= 0:
+                    return 1.0, plies, "timeout-black", "%.3f" % bt
+        pv = info.get("pv") or []
+        mv = pv[0] if pv else None
+        if mv is None or mv not in board.legal_moves:
+            return None, plies, "illegal-move", str(mv)
+        board.push(mv)
+        plies += 1
+    if not board.is_game_over(claim_draw=False):
+        return 0.5, plies, "capped", ""
+    r = board.outcome().result()
+    if r == "1/2-1/2":
+        return 0.5, plies, "draw", ""
+    return (1.0 if r == "1-0" else 0.0), plies, "mate", ""
+
+
+def elo_of(score):
+    if score <= 0.0:
+        return -999.0
+    if score >= 1.0:
+        return 999.0
+    return -400.0 * math.log10(1.0 / score - 1.0)
+
+
+class Sprt:
+    def __init__(self, elo0, elo1, alpha, beta):
+        self.e0 = 1.0 / (1.0 + 10.0 ** (-elo0 / 400.0))
+        self.e1 = 1.0 / (1.0 + 10.0 ** (-elo1 / 400.0))
+        self.upper = math.log((1.0 - beta) / alpha)
+        self.lower = math.log(beta / (1.0 - alpha))
+        self.n = 0
+        self.s = 0.0
+        self.s2 = 0.0
+        self.w = self.d = self.l = 0
+        self.llr = 0.0
+
+    def update(self, score):
+        self.n += 1
+        self.s += score
+        self.s2 += score * score
+        if score == 1.0:
+            self.w += 1
+        elif score == 0.0:
+            self.l += 1
+        else:
+            self.d += 1
+        mean = self.s / self.n
+        var = self.s2 / self.n - mean * mean   # empirical variance of the per-game score
+        # With a one-sided early sample (all wins or all losses) the variance
+        # estimate is zero and the LLR would jump to infinity on a single game.
+        # cutechess-cli guards this by adding nothing until the sample has spread;
+        # we do the same and leave the LLR where it was.
+        if var >= 1e-4:
+            self.llr = (self.e1 - self.e0) * (self.s - self.n * (self.e0 + self.e1) / 2.0) / var
+        return self.llr
+
+    def decision(self):
+        if self.llr >= self.upper:
+            return "accept-H1"
+        if self.llr <= self.lower:
+            return "accept-H0"
+        return "continue"
+
+    def report(self):
+        mean = self.s / self.n if self.n else 0.5
+        elo = elo_of(mean)
+        err = (400.0 / math.log(10)) / math.sqrt(self.n * mean * (1 - mean)) if self.n and 0 < mean < 1 else float("nan")
+        return (self.n, self.w, self.d, self.l, 100.0 * mean, elo, err, self.llr)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--a", required=True, help="engine A command (baseline)")
+    ap.add_argument("--b", required=True, help="engine B command (candidate)")
+    ap.add_argument("--book", default=os.path.join(os.path.dirname(__file__), "book/2moves_v1.epd"))
+    ap.add_argument("--book-limit", type=int, default=0, help="use only the first N shuffled openings")
+    ap.add_argument("--nodes-a", type=int, default=0, help="node limit per move for engine A")
+    ap.add_argument("--nodes-b", type=int, default=0, help="node limit per move for engine B")
+    ap.add_argument("--tc", default="", help="time control base+inc in seconds, e.g. 0.5+0.005; used when --nodes is 0")
+    ap.add_argument("--no-sprt", action="store_true", help="play the games and report score/elo only, no early stop")
+    ap.add_argument("--replay", action="store_true", help="feed the games already in --out through the LLR before playing more")
+    ap.add_argument("--hash", type=int, default=128)
+    ap.add_argument("--maxply", type=int, default=300)
+    ap.add_argument("--elo0", type=float, default=0.0)
+    ap.add_argument("--elo1", type=float, default=5.0)
+    ap.add_argument("--alpha", type=float, default=0.05)
+    ap.add_argument("--beta", type=float, default=0.05)
+    ap.add_argument("--max-games", type=int, default=4000)
+    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--out", default="")
+    ap.add_argument("--quiet", action="store_true")
+    args = ap.parse_args()
+
+    if not (args.nodes_a and args.nodes_b) and not args.tc:
+        sys.exit("need --nodes-a and --nodes-b, or --tc")
+    base = inc = 0.0
+    if not (args.nodes_a and args.nodes_b):
+        try:
+            b, i = args.tc.split("+")
+            base, inc = float(b), float(i)
+        except ValueError:
+            sys.exit("--tc must look like 0.5+0.005")
+    lim_a = chess.engine.Limit(nodes=args.nodes_a) if args.nodes_a else None
+    lim_b = chess.engine.Limit(nodes=args.nodes_b) if args.nodes_b else None
+    opts = dict(DEFAULT_OPTIONS)
+    opts["Hash"] = args.hash
+
+    book = load_book(args.book, args.book_limit, args.seed)
+    test = Sprt(args.elo0, args.elo1, args.alpha, args.beta)
+    done = set()
+    replayed = 0
+    if args.out and os.path.exists(args.out):
+        with open(args.out) as f:
+            for line in f:
+                try:
+                    d = json.loads(line)
+                    done.add((d["opening"], d["a_colour"]))
+                    if args.replay:
+                        test.update(d["score"])
+                        replayed += 1
+                except Exception:
+                    pass
+    if replayed:
+        n, w, d_, l, pct, elo, err, llr = test.report()
+        print("replayed %d games: W %d D %d L %d score %.1f%% elo %+.1f LLR %+.2f"
+              % (n, w, d_, l, pct, elo, llr), flush=True)
+    out = open(args.out, "a") if args.out else None
+
+    t0 = time.time()
+    capped = 0
+    try:
+        for oi, fen in enumerate(book):
+            for a_colour in ("white", "black"):
+                if (oi, a_colour) in done:
+                    continue
+                # Fresh processes for every game: a clean transposition table and
+                # no state carried over, which is what ucinewgame is for.
+                ea = open_engine(args.a.split(), opts)
+                eb = open_engine(args.b.split(), opts)
+                white, black = (ea, eb) if a_colour == "white" else (eb, ea)
+                lw, lb = (lim_a, lim_b) if a_colour == "white" else (lim_b, lim_a)
+                try:
+                    score, plies, how, detail = play_game(white, black, fen, lw, lb, args.maxply, base, inc)
+                finally:
+                    ea.quit()
+                    eb.quit()
+                if score is None:
+                    print("ERROR opening %d %s: %s %s" % (oi, a_colour, how, detail), flush=True)
+                    continue
+                # play_game returns white's score. Convert to engine A's score, or the
+                # match measures the colour asymmetry between the two paired games
+                # instead of A against B.
+                if a_colour == "black":
+                    score = 1.0 - score
+                if how in ("timeout-white", "timeout-black"):
+                    print("TIMEOUT opening %d %s: %s remaining %s" % (oi, a_colour, how, detail), flush=True)
+                if how == "capped":
+                    capped += 1
+                llr = test.update(score)
+                if out:
+                    out.write(json.dumps({"opening": oi, "a_colour": a_colour, "fen": fen,
+                                          "score": score, "plies": plies, "how": how,
+                                          "detail": detail, "llr": llr}) + "\n")
+                    out.flush()
+                if not args.quiet and test.n % 20 == 0:
+                    n, w, d, l, pct, elo, err, llr = test.report()
+                    print("games %5d  W %4d D %4d L %4d  score %5.1f%%  elo %+6.1f +/- %4.1f  LLR %+7.2f  capped %d  %.0f g/h"
+                          % (n, w, d, l, pct, elo, err, llr, capped, n / max(time.time() - t0, 1e-9) * 3600), flush=True)
+                if (not args.no_sprt and test.decision() != "continue") or test.n >= args.max_games:
+                    raise StopIteration
+    except StopIteration:
+        pass
+    finally:
+        if out:
+            out.close()
+    n, w, d, l, pct, elo, err, llr = test.report()
+    secs = time.time() - t0
+    print("FINAL games %d W %d D %d L %d score %.1f%% elo %+.1f +/- %.1f LLR %+.2f decision %s capped %d"
+          % (n, w, d, l, pct, elo, err, llr, test.decision(), capped))
+    print("bounds: upper %+.3f lower %+.3f  (alpha %.2f beta %.2f, H0 elo %+.1f, H1 elo %+.1f)"
+          % (test.upper, test.lower, args.alpha, args.beta, args.elo0, args.elo1))
+    print("elapsed %.0f s, %.0f games/hour, %.2f s/game" % (secs, (n / secs * 3600) if secs > 1 else 0, (secs / n) if n else 0))
+
+
+if __name__ == "__main__":
+    main()

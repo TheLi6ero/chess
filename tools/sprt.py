@@ -91,16 +91,19 @@ def play_game(white, black, fen, limit, maxply, base=0.0, inc=0.0):
         # Charge the engine's own reported think time when it gives one, so the
         # harness overhead (process start, pipe traffic) is not billed to the
         # engine. Falls back to wall time.
-        own = info.get("time")
-        dt = (own / 1000.0) if own else (time.time() - t0)
-        if board.turn == chess.WHITE:
-            wt += inc - dt
-            if wt <= 0:
-                return 0.0, plies, "timeout-white", "%.3f" % wt
-        else:
-            bt += inc - dt
-            if bt <= 0:
-                return 1.0, plies, "timeout-black", "%.3f" % bt
+        if limit is None:
+            # Clock accounting only when the game is played on a clock; with a
+            # node limit there is no time to lose.
+            own = info.get("time")
+            dt = (own / 1000.0) if own else (time.time() - t0)
+            if board.turn == chess.WHITE:
+                wt += inc - dt
+                if wt <= 0:
+                    return 0.0, plies, "timeout-white", "%.3f" % wt
+            else:
+                bt += inc - dt
+                if bt <= 0:
+                    return 1.0, plies, "timeout-black", "%.3f" % bt
         pv = info.get("pv") or []
         mv = pv[0] if pv else None
         if mv is None or mv not in board.legal_moves:
@@ -178,6 +181,7 @@ def main():
     ap.add_argument("--nodes", type=int, default=0, help="node limit per move")
     ap.add_argument("--tc", default="", help="time control base+inc in seconds, e.g. 0.5+0.005; used when --nodes is 0")
     ap.add_argument("--no-sprt", action="store_true", help="play the games and report score/elo only, no early stop")
+    ap.add_argument("--replay", action="store_true", help="feed the games already in --out through the LLR before playing more")
     ap.add_argument("--hash", type=int, default=128)
     ap.add_argument("--maxply", type=int, default=300)
     ap.add_argument("--elo0", type=float, default=0.0)
@@ -206,14 +210,22 @@ def main():
     book = load_book(args.book, args.book_limit, args.seed)
     test = Sprt(args.elo0, args.elo1, args.alpha, args.beta)
     done = set()
+    replayed = 0
     if args.out and os.path.exists(args.out):
         with open(args.out) as f:
             for line in f:
                 try:
                     d = json.loads(line)
                     done.add((d["opening"], d["a_colour"]))
+                    if args.replay:
+                        test.update(d["score"])
+                        replayed += 1
                 except Exception:
                     pass
+    if replayed:
+        n, w, d_, l, pct, elo, err, llr = test.report()
+        print("replayed %d games: W %d D %d L %d score %.1f%% elo %+.1f LLR %+.2f"
+              % (n, w, d_, l, pct, elo, llr), flush=True)
     out = open(args.out, "a") if args.out else None
 
     t0 = time.time()
@@ -236,6 +248,11 @@ def main():
                 if score is None:
                     print("ERROR opening %d %s: %s %s" % (oi, a_colour, how, detail), flush=True)
                     continue
+                # play_game returns white's score. Convert to engine A's score, or the
+                # match measures the colour asymmetry between the two paired games
+                # instead of A against B.
+                if a_colour == "black":
+                    score = 1.0 - score
                 if how in ("timeout-white", "timeout-black"):
                     print("TIMEOUT opening %d %s: %s remaining %s" % (oi, a_colour, how, detail), flush=True)
                 if how == "capped":
@@ -263,7 +280,7 @@ def main():
           % (n, w, d, l, pct, elo, err, llr, test.decision(), capped))
     print("bounds: upper %+.3f lower %+.3f  (alpha %.2f beta %.2f, H0 elo %+.1f, H1 elo %+.1f)"
           % (test.upper, test.lower, args.alpha, args.beta, args.elo0, args.elo1))
-    print("elapsed %.0f s, %.0f games/hour, %.2f s/game" % (secs, n / max(secs, 1e-9) * 3600, secs / max(n, 1)))
+    print("elapsed %.0f s, %.0f games/hour, %.2f s/game" % (secs, (n / secs * 3600) if secs > 1 else 0, (secs / n) if n else 0))
 
 
 if __name__ == "__main__":
