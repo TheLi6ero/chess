@@ -1,0 +1,21 @@
+[Event "baseline vs Stockfish full strength (replay)"]
+[Site "local"]
+[Date "????.??.??"]
+[Round "?"]
+[White "our engine (engine_baseline)"]
+[Black "Stockfish full strength"]
+[Result "0-1"]
+[FEN "rnbqkb1r/ppp2ppp/3p1n2/4p3/3PP3/5N2/PPP2PPP/RNBQKB1R w KQkq - 0 4"]
+[SetUp "1"]
+[OpeningIndex "2"]
+[OpeningFEN "rnbqkb1r/ppp2ppp/3p1n2/4p3/3PP3/5N2/PPP2PPP/RNBQKB1R w KQkq - 0 4"]
+[TimeControl "0.4s per move"]
+
+4. dxe5 Nxe4 5. Bd3 Nc5 6. O-O Nxd3 7. Qxd3 Nc6 8. Bg5 Nxe5 9. Re1 Be7 10. Nxe5
+dxe5 11. Qxd8+ Kxd8 12. Bxe7+ Kxe7 13. Rxe5+ Be6 14. Nc3 Rhd8 15. Nb5 Rd7 16.
+c3 Kf6 17. Rh5 g6 18. Rxh7 c5 19. h3 a6 20. Na3 Rad8 21. b4 Rd1+ 22. Rxd1 Rxd1+
+23. Kh2 Rc1 24. bxc5 Rxc3 25. Nb1 Rc2 26. Rh4 Bxa2 27. Na3 Rxc5 28. Rd4 a5 29.
+g4 b5 30. Rd2 Be6 31. f4 b4 32. Nc2 b3 33. Nd4 a4 34. Kg3 a3 35. g5+ Ke7 36.
+Nxb3 Bxb3 37. Re2+ Be6 38. Re1 a2 39. h4 Rb5 40. Rc1 Rb1 41. Rc7+ Kd6 42. Ra7
+a1=Q 43. Rxa1 Rxa1 44. Kf3 Kd5 45. f5 Bxf5 46. Ke2 Kd4 47. Kf2 Ke4 48. Kg2 Kf4
+49. h5 Ra2+ 50. Kf1 Bd3+ 51. Ke1 Ke3 52. h6 Ra1# 0-1
