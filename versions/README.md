@@ -66,3 +66,15 @@ favour with a 1-sigma of 5.7, draw rate 43.3%. The substantive conclusion holds 
 is if anything slightly stronger: stage one does not measurably improve strength at
 150,000 nodes, and on this data it is about 2 Elo worse. The 1000-game quick-check
 sample, recomputed the same way, has the baseline at 52.25%, +15.6 +/- 11.0.
+
+Corrected W/D/L, scored from our engine's own side rather than white's, from the same
+3779 games (tools/results/kingsafety_sprt010_150k.jsonl):
+
+| side | W | D | L | score |
+| --- | --- | --- | --- | --- |
+| baseline (master eaf3f98) | 1084 | 1637 | 1058 | 50.34% |
+| king safety stage one (f8b02e0) | 1058 | 1637 | 1084 | 49.66% |
+
+So the stage-one build lost 1084 and won 1058 of the 2142 decisive games, 49.4% of
+the decisive ones. In the 1000-game quick check the same correction gives the
+baseline 295 wins, 455 draws, 250 losses, 52.25%, i.e. stage one 250-455-295.
