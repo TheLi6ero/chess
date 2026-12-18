@@ -78,3 +78,21 @@ Corrected W/D/L, scored from our engine's own side rather than white's, from the
 So the stage-one build lost 1084 and won 1058 of the 2142 decisive games, 49.4% of
 the decisive ones. In the 1000-game quick check the same correction gives the
 baseline 295 wins, 455 draws, 250 losses, 52.25%, i.e. stage one 250-455-295.
+
+## Depth value: 150,000 nodes against 40,000 nodes a move
+
+The baseline against itself, node limits on both sides, book 2moves_v1, every opening
+from both colours. This measures what depth is worth to this engine, not a feature.
+
+511 games: the deeper side scored 78.67%, which is +227 Elo with a 1-sigma of 19 and a
+95% interval of +190 to +263. Draw rate 27.4%. In the 371 decisive games the deeper
+side won 332, 89.5%. No capped games, no time losses.
+
+The estimate was stable well before 511: +230 after 100 games, +241 after 200, +232
+after 300, +220 after 400, +227 at 511, so the run was stopped there rather than
+extended to 1000.
+
+3.75x the nodes is 1.9 doublings, so this engine converts a doubling into about 120
+Elo, above the 70-90 a simple engine usually gets. Record in
+tools/results/depthgate_150k_vs_40k.jsonl. This is a node-limited result and must not
+be compared with anything measured at a different limit or on a clock.
