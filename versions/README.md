@@ -96,3 +96,47 @@ extended to 1000.
 Elo, above the 70-90 a simple engine usually gets. Record in
 tools/results/depthgate_150k_vs_40k.jsonl. This is a node-limited result and must not
 be compared with anything measured at a different limit or on a clock.
+
+## SEE pruning in quiescence: node-limited SPRT and clock confirmation
+
+Two builds, one change apart. A is the baseline (master eaf3f98, tools/engine_baseline).
+B is master plus SEE pruning in quiescence behind -DSEE_PRUNE: a delta guard first, then
+a prune when the static exchange evaluation of the capture is below zero, gated by an
+MVV-LVA check that skips the SEE call entirely when MVV-LVA is already below the
+threshold. B is the optimized SEE build (make/unmake instead of copying the board, early
+termination in the swap sequence, MVV-LVA gate), verified value-for-value identical to
+the board-copy implementation on the nine unit tests and 956 random captures.
+
+### Node-limited SPRT, 150,000 nodes a move
+
+SPRT(0,10) in the direction "the SEE build is at least +10 Elo" (A's score fed with
+elo1 = -10), alpha = beta = 0.05, book 2moves_v1, every opening from both colours.
+
+926 games, decision accept-H1, LLR +2.97 against an upper bound of +2.944.
+
+| side | score | Elo | 1 sigma | 95% |
+| --- | --- | --- | --- | --- |
+| baseline | 46.17% | - | - | - |
+| SEE prune | 53.83% | +26.7 | 11.4 | +4.3 to +49.1 |
+
+Draw rate 43.5%, mean game length 110.6 plies, no capped games. Record in
+tools/results/see_sprt010_150k.jsonl. This is a node-limited result.
+
+### Clock confirmation, 0.1 s a move
+
+Same two builds, same book, 250 openings from both colours, chess.engine.Limit(time=0.1)
+per move for both sides, 300-ply cap.
+
+500 games: baseline 52.50%, SEE prune 47.50%, which is -17.4 Elo for the SEE build with a
+1-sigma of 15.6 and a 95% interval of -47.9 to +13.1. Draw rate 49.8%, mean game length
+111.1 plies, no capped games. Record in tools/results/see_clock_500_100ms.jsonl.
+
+### Reading the two together
+
+The pruning gains 26.7 Elo at equal nodes and loses 17.4 at equal time. The 95% interval
+of the clock result includes zero, so 500 games do not prove a loss either, but the point
+estimate sits on the negative side and the direction matches the measured cost: the SEE
+build runs at 1,337,606 nodes a second against 1,791,385 for the baseline, 25.3% slower,
+which at this engine's own node scaling is worth roughly 20 to 25 Elo. The pruning is
+sound; the implementation is too slow to keep the node-limited gain on a clock. A faster
+SEE is the next step, not dropping the idea, and it has not been started.
