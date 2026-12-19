@@ -12,6 +12,25 @@
 #define CADD(x, v) ((void)0)
 #endif
 
+/* Aspiration windows. Off by default: measured on ten positions at a fixed
+   depth, a narrow window changed the score on 6 of 10 and raised the node count
+   by 5% (delta 50) and 4% (delta 150), and only became neutral at delta 400,
+   where it saves nothing. The machinery is correct - a window wide enough never
+   to narrow reproduces the full-window build exactly - so the loss comes from
+   the search being window-dependent: the LMR re-search condition tests beta, and
+   a narrow window makes the transposition table hold bounds instead of exact
+   scores. Build with -DASP_ENABLE to turn it back on. */
+#ifndef ASP_ENABLE
+#define ASP_ON 0
+#else
+#define ASP_ON 1
+#endif
+/* keeping the root move order across iterations costs another 14.5% of nodes
+   with a narrow window, so it is off too; -DROOT_PERSIST turns it on */
+#ifndef ROOT_PERSIST
+#define NO_ROOTPERSIST 1
+#endif
+
 #define MATE 32000
 #define INF 32001
 #define MAX_HIST 2048
@@ -390,6 +409,9 @@ static int root_search_multi(Position *p, int depth, int winAlpha, int winBeta, 
     S.keyCount = 0;
     S.keys[S.keyCount++] = p->key;
 
+#ifdef NO_ROOTPERSIST
+    S.rvalid = 0; /* rebuild the root list every iteration, as the full-window build does */
+#endif
     if (!S.rvalid) {
         int n0 = gen_moves(p, list);
         score_moves(p, list, scores, n0, ttMove, 0);
@@ -524,7 +546,7 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
                Only for a single PV: with several lines the later lines are
                deliberately searched outside the first line's window. A mate
                score, or no previous score, gets the full window. */
-            if (nmulti == 1 && k == 0 && havePrev && d >= 4 &&
+            if (ASP_ON && nmulti == 1 && k == 0 && havePrev && d >= 4 &&
                 prevScore > -MATE + 500 && prevScore < MATE - 500) {
                 int delta = 50;
                 int a = prevScore - delta, b = prevScore + delta;
@@ -532,6 +554,9 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
                 if (b > INF - 1) b = INF - 1;
                 for (;;) {
                     ok = root_search_multi(p, d, a, b, &sc, &bm, chosen, nchosen);
+#ifdef ASP_DEBUG
+                    fprintf(stderr, "depth %d window [%d,%d] -> score %d nodes %llu\n", d, a, b, sc, (unsigned long long)S.nodes);
+#endif
                     if (S.stopped || !ok) break;
                     if (sc <= a) {                 /* failed low: widen down */
                         b = (a + b) / 2;

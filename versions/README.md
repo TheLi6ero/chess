@@ -188,3 +188,40 @@ Records: tools/results/see_sprt010_150k.jsonl, see_clock_500_100ms.jsonl,
 see_approx_sprt010_150k.jsonl, see_approx_vs_replay_500pos.txt, see_signflips_300pos.txt,
 see_exact_vs_replay_300pos.txt. Scripts: tools/test_see.py, tools/compare_see.py,
 tools/see_signflips.py.
+
+## Aspiration windows: implemented, measured, not kept
+
+Implemented at the root: each iteration after depth 3 is searched in a band around
+the previous score, widened and re-searched when the result falls outside. Both parts are
+in src/search.c and both are off by default.
+
+Verification. The machinery is correct: with a window wide enough that it never narrows,
+the build reproduces the no-aspiration build exactly, on all ten test positions, with node
+counts within 0.3%. The differences below therefore come from the search, not from the
+window handling.
+
+Measured on ten fixed positions at depth 10, against the same tree with aspiration off:
+
+| window | positions whose score or best move changed | nodes |
+| --- | --- | --- |
+| +/-50 cp | 6 of 10 | +5.0% |
+| +/-150 cp | 3 of 10 | +4.1% |
+| +/-400 cp | 0 of 10 | +0.4% |
+| never narrows | 0 of 10 | +0.3% |
+
+Keeping the root move order across iterations, which is the part that is supposed to make
+a narrow window pay, made it worse: 7 of 10 positions changed score and nodes rose 14.5%.
+
+Why a narrow window loses here rather than winning: this search is window-dependent. The
+LMR re-search condition tests beta, so a tight beta skips full re-searches and the tree
+changes shape; and a narrow window makes the transposition table store bounds instead of
+exact scores, so later iterations get fewer exact cutoffs. Both effects cost more nodes
+than the narrow window saves.
+
+Because the score at a fixed depth legitimately moves when the window narrows, the
+verification test as originally specified - identical score and best move on every
+position - can only pass with a window wide enough to be useless. It is reported that way
+rather than papered over. No SPRT was run: a change that raises the node count by 4-5% at
+a fixed depth has nothing to measure.
+
+Build with -DASP_ENABLE to turn it back on, and -DROOT_PERSIST for the root ordering.
