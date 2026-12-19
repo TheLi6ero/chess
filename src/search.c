@@ -344,6 +344,31 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
         if (sc >= beta) return beta;
     }
 
+    /* Futility and razoring. Both need a static score, and both are only sound
+       near the horizon: never when the side to move is in check, and never when
+       alpha is a mate score, because a mate score is not comparable with a
+       static evaluation. */
+    int staticEval = 0, haveEval = 0;
+#ifdef FUTILITY
+    if (!inChk && ply > 0 && depth <= 3 && alpha > -MATE + 500 && alpha < MATE - 500) {
+        staticEval = evaluate(p);
+        haveEval = 1;
+#ifndef NO_RAZOR
+        if (depth <= 2) {
+            /* razoring: the static score is so far below alpha that no quiet
+               move is likely to reach it. Confirm with a quiescence search and
+               return that score if it also fails low. */
+            int razor = staticEval + 300 + 200 * depth;
+            if (razor <= alpha) {
+                int q = quiesce(p, alpha, beta, ply);
+                if (S.stopped) return 0;
+                if (q <= alpha) return q;
+            }
+        }
+#endif
+    }
+#endif
+
     Move list[MAX_MOVES];
     int scores[MAX_MOVES];
     int n = gen_moves(p, list);
@@ -355,6 +380,18 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
     memset(&bestMove, 0, sizeof(bestMove));
 
     for (int i = 0; i < n; i++) {
+#ifdef FUTILITY
+        /* futility: at a shallow node whose static score is far below alpha a
+           quiet move cannot realistically lift it, so it is not searched. Tested
+           before the move is made, and only once a legal move has already been
+           searched, so the node always keeps a best move. */
+#ifndef NO_FUT
+        if (haveEval && legal >= 1 && !(list[i].flags & FLAG_CAP) && !list[i].promo) {
+            int margin = 100 + 120 * depth;
+            if (staticEval + margin <= alpha) continue;
+        }
+#endif
+#endif
         Undo u;
         make_move(p, &list[i], &u);
         if (in_check(p, p->side ^ 1)) { unmake_move(p, &list[i], &u); continue; }

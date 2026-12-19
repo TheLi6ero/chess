@@ -281,3 +281,27 @@ move occurs in thousands of unrelated positions, so the stored reply is arbitrar
 them, and this search is transposition-heavy at these depths. It is recorded as a measured
 negative, not as a dead end: the table costs one lookup, so if the ordering noise can be
 reduced the idea is still cheap.
+
+## Futility pruning and razoring in the main search
+
+Both are in src/search.c behind -DFUTILITY: razoring at depth 1-2 (a static score more than
+300 + 200*depth below alpha is confirmed with a quiescence search and returned if that also
+fails low), and futility for individual quiet moves at depth 1-3 (a quiet move is not searched
+when the static score plus 100 + 120*depth cannot reach alpha). Neither fires when the side to
+move is in check, and neither fires when alpha is a mate score; both need a static score,
+which is only computed at depth 3 and below.
+
+Nodes to reach the same depth on the ten fixed positions:
+
+| depth | off | on | change |
+| --- | --- | --- | --- |
+| 10 | 11,787,592 | 8,655,907 | -26.6% |
+| 11 | 20,249,597 | 14,398,546 | -28.9% |
+
+This is a pruning change, so the score at a fixed depth is expected to move: 4 of 10 positions
+differ at depth 10, by 4, 15, 7 and 2 centipawns, with one best-move change (the 15cp case).
+
+One implementation bug was caught before any measurement and is worth recording: the futility
+test was first written after the move was made, so skipping a move with `continue` left the
+board modified. The symptom was a false mate score at depth 3. It now sits before the move is
+made and only fires once a legal move has already been searched.
