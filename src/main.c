@@ -418,6 +418,19 @@ int main(int argc, char **argv) {
         }
         return 0;
     }
+    if (argc > 3 && !strcmp(argv[1], "seereplay")) {
+        Position p;
+        if (!pos_set_fen(&p, argv[2])) { printf("bad fen\n"); return 2; }
+        printf("%d\n", see_replay(&p, atoi(argv[3])));
+        return 0;
+    }
+    if (argc > 3 && !strcmp(argv[1], "see3")) {
+        Position p;
+        if (!pos_set_fen(&p, argv[2])) { printf("bad fen\n"); return 2; }
+        int to = atoi(argv[3]);
+        printf("%d %d %d\n", see(&p, to), see_replay(&p, atoi(argv[3])), see_slow(&p, to));
+        return 0;
+    }
     if (argc > 3 && !strcmp(argv[1], "seeslow")) {
         Position p;
         if (!pos_set_fen(&p, argv[2])) { printf("bad fen\n"); return 2; }

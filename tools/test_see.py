@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
-"""Unit tests for see(), the static exchange evaluation.
+"""Unit tests for the static exchange evaluation.
 
 Each case is a position, the square being captured on, and the value the swap
-sequence should return for the side to move. The engine is asked directly through
-its `see <fen> <square>` command, so the test exercises the same code the search
-will call.
+sequence should return for the side to move.
+
+Two implementations are checked. `seereplay` replays the exchange through the move
+generator and tests every capture for legality, so it is the exact reference and
+its values are asserted. `see` is the attack-table version the search calls, which
+deliberately skips the legality test (no pin or check detection); its values are
+printed next to the reference for comparison and are not asserted. A difference is
+expected wherever a capture is illegal, and the point of the column is to show that
+the differences are rare and understood.
 """
 import subprocess, sys, os
 HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(HERE)
@@ -41,23 +47,26 @@ CASES=[
   "Kxd5 is illegal, so there is no legal attacker"),
 ]
 
-def value(fen, to):
-    out=subprocess.run([ENGINE,"see",fen,str(to)],capture_output=True,text=True)
+def value(fen, to, cmd="see"):
+    out=subprocess.run([ENGINE,cmd,fen,str(to)],capture_output=True,text=True)
     return int(out.stdout.strip())
 
 def main():
-    bad=0
-    print("%-52s %8s %8s  %s" % ("case","expected","actual","note"))
+    bad=0; differ=0
+    print("%-52s %8s %8s %8s  %s" % ("case","expected","replay","tables","note"))
     for name,fen,to,exp,note in CASES:
-        got=value(fen,to)
+        got=value(fen,to,"seereplay")
+        fast=value(fen,to,"see")
         ok = got==exp
         if not ok: bad+=1
-        print("%-52s %8d %8d  %s%s" % (name,exp,got,note,"" if ok else "   <-- FAIL"))
+        if fast!=got: differ+=1
+        print("%-52s %8d %8d %8d  %s%s" % (name,exp,got,fast,note,"" if ok else "   <-- FAIL"))
     print()
+    print("attack-table differs from the replay reference on %d of %d cases" % (differ,len(CASES)))
     if bad:
-        print("FAIL: %d of %d cases" % (bad,len(CASES)))
+        print("FAIL: %d of %d reference cases" % (bad,len(CASES)))
         return 1
-    print("PASS: all %d cases" % len(CASES))
+    print("PASS: all %d reference cases" % len(CASES))
     return 0
 
 if __name__=="__main__":

@@ -57,7 +57,8 @@ void make_null(Position *p, Undo *u);
 void unmake_null(Position *p, Undo *u);
 
 int gen_moves(const Position *p, Move *list);
-int see(Position *p, int to);
+int see(Position *p, int to);         /* attack-table, approximate: no pin test */
+int see_replay(Position *p, int to);  /* replay through the move generator, exact */
 int see_slow(const Position *p, int to);
 int gen_legal(const Position *p, Move *list);
 

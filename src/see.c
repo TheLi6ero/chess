@@ -87,10 +87,13 @@ int see_slow(const Position *p, int to) {
 }
 
 /* ------------------------------------------------------------------------- */
-/* Fast version. Same answer as see_slow(), reached without copying the board
- * and without generating every move: it looks for the attackers of the square
- * directly, makes and unmakes on the real position, and stops the sequence as
- * soon as neither side can improve on what is already secured.
+/* Replay version. Same answer as see_slow(), reached without copying the board
+ * but still by generating every move: it looks for the attackers of the square
+ * through the move generator, makes and unmakes on the real position to test
+ * legality, and stops the sequence as soon as neither side can improve on what
+ * is already secured.
+ *
+ * This is the implementation the attack-table version below is measured against.
  */
 
 static int file_of(int sq) { return sq & 7; }
@@ -158,7 +161,7 @@ static int least_attacker(Position *p, int to, int side, Move *out) {
     return -1;
 }
 
-int see(Position *p, int to) {
+int see_replay(Position *p, int to) {
     if (to < 0 || to > 63) return 0;
     if (!p->board[to]) return 0; /* not a capture */
 
@@ -199,6 +202,9 @@ int see(Position *p, int to) {
         }
         first = 0;
         if (n >= 30) break;
+#ifdef SEE_TRACE
+        fprintf(stderr, "  replay take from %d side %d\n", list[best].from, p->side);
+#endif
         int mover = p->board[list[best].from];
         int promo = list[best].promo;
         make_move(p, &list[best], &undos[nmade]);
@@ -209,6 +215,159 @@ int see(Position *p, int to) {
     }
     for (int k = nmade - 1; k >= 0; k--) unmake_move(p, &made[k], &undos[k]);
     n--;
+
+    int s = 0;
+    for (int k = n; k >= 1; k--) {
+        s = seq[k] - s;
+        if (s < 0) s = 0;
+    }
+    return seq[0] - s;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Attack-table version. This is what the search calls.
+ *
+ * Instead of generating moves, it asks the position directly which pieces
+ * attack `to`: pawn, knight and king sources are fixed offsets, sliders are
+ * found by walking the eight rays out of the square until the first piece that
+ * has not already been used in the exchange. Squares already used are treated
+ * as empty, and so is `to` itself, which is what reveals x-ray attackers behind
+ * the piece that was just captured.
+ *
+ * Approximation, chosen deliberately: there is no pin detection. An attacker
+ * that is pinned to its own king is counted as a real attacker, and a king is
+ * allowed to capture into an attacked square. Both errors make the evaluation
+ * think an exchange continues when it legally would not. That is a heuristic
+ * error, not a soundness one: a rare false positive makes the search examine a
+ * capture it could have pruned, which costs nodes, not correctness. The cost of
+ * the alternative is a legality test (make, test for check, unmake) on every
+ * attacker at every ply of every exchange, which is most of what made the
+ * replay version expensive.
+ *
+ * Conventions kept identical to see_replay() and see_slow():
+ *   - the first capture is forced, every later one may be declined;
+ *   - a pawn capturing to the last rank is worth the piece it promotes to;
+ *   - a king capture ends the sequence, since nothing may capture a king;
+ *   - a square with no piece on it returns 0, so en passant captures (whose
+ *     victim stands on another square) evaluate to 0 as they always have.
+ */
+
+/* first piece on each of the eight rays out of `to`, ignoring used squares, or
+ * -1. Direction index: 0 N, 1 NE, 2 E, 3 SE, 4 S, 5 SW, 6 W, 7 NW, so odd
+ * directions are diagonals and even ones are ranks and files. */
+static void see_rays(const Position *p, const unsigned char *gone, int to, int *blk) {
+    static const int df[8] = {0, 1, 1, 1, 0, -1, -1, -1};
+    static const int dr[8] = {1, 1, 0, -1, -1, -1, 0, 1};
+    int f0 = file_of(to), r0 = rank_of(to);
+    for (int d = 0; d < 8; d++) {
+        blk[d] = -1;
+        int f = f0 + df[d], r = r0 + dr[d];
+        while (f >= 0 && f < 8 && r >= 0 && r < 8) {
+            int sq = r * 8 + f;
+            if (!gone[sq] && p->board[sq]) { blk[d] = sq; break; }
+            f += df[d];
+            r += dr[d];
+        }
+    }
+}
+
+/* least valuable attacker of `to` for `side`, or -1. Sets *out_promo when the
+ * attacker is a pawn stepping onto the last rank. */
+static int see_attacker(const Position *p, const unsigned char *gone, int to, int side, int *out_promo) {
+    int f = file_of(to), r = rank_of(to);
+    *out_promo = 0;
+
+    /* pawns: a white pawn attacking `to` stands one rank below it */
+    int pr = r + (side == WHITE ? -1 : 1);
+    if (pr >= 0 && pr < 8) {
+        for (int k = -1; k <= 1; k += 2) {
+            int ff = f + k;
+            if (ff < 0 || ff > 7) continue;
+            int sq = pr * 8 + ff;
+            int pc = p->board[sq];
+            if (!pc || gone[sq] || PCCOL(pc) != side || PT(pc) != PAWN) continue;
+            if (r == (side == WHITE ? 7 : 0)) *out_promo = QUEEN;
+            return sq;
+        }
+    }
+
+    /* knights */
+    static const int ndf[8] = {1, 2, 2, 1, -1, -2, -2, -1};
+    static const int ndr[8] = {2, 1, -1, -2, -2, -1, 1, 2};
+    for (int k = 0; k < 8; k++) {
+        int ff = f + ndf[k], rr = r + ndr[k];
+        if (ff < 0 || ff > 7 || rr < 0 || rr > 7) continue;
+        int sq = rr * 8 + ff;
+        int pc = p->board[sq];
+        if (pc && !gone[sq] && PCCOL(pc) == side && PT(pc) == KNIGHT) return sq;
+    }
+
+    /* sliders, cheapest type first so the least valuable attacker wins */
+    int blk[8];
+    see_rays(p, gone, to, blk);
+    for (int t = BISHOP; t <= QUEEN; t++) {
+        for (int d = 0; d < 8; d++) {
+            int sq = blk[d];
+            if (sq < 0) continue;
+            int pc = p->board[sq];
+            if (!pc || PCCOL(pc) != side) continue;
+            int pt = PT(pc);
+            if (t == BISHOP && (pt != BISHOP || !(d & 1))) continue;
+            if (t == ROOK && (pt != ROOK || (d & 1))) continue;
+            if (t == QUEEN && pt != QUEEN) continue;
+            return sq;
+        }
+    }
+
+    /* king */
+    for (int df2 = -1; df2 <= 1; df2++) {
+        for (int dr2 = -1; dr2 <= 1; dr2++) {
+            if (!df2 && !dr2) continue;
+            int ff = f + df2, rr = r + dr2;
+            if (ff < 0 || ff > 7 || rr < 0 || rr > 7) continue;
+            int sq = rr * 8 + ff;
+            int pc = p->board[sq];
+            if (pc && !gone[sq] && PCCOL(pc) == side && PT(pc) == KING) return sq;
+        }
+    }
+    return -1;
+}
+
+int see(Position *p, int to) {
+    if (to < 0 || to > 63) return 0;
+    if (!p->board[to]) return 0; /* not a capture */
+
+    unsigned char gone[64];
+    for (int i = 0; i < 64; i++) gone[i] = 0;
+    gone[to] = 1; /* the victim has left the square */
+
+    int seq[34];
+    int n = 0;
+    seq[0] = SEEVAL[PT(p->board[to])];
+
+    int side = p->side;
+    int first = 1;
+    for (;;) {
+        int promo = 0;
+        int from = see_attacker(p, gone, to, side, &promo);
+        if (from < 0) {
+            if (first) return 0; /* no attacker at all: not a real capture */
+            break;
+        }
+        first = 0;
+        if (n >= 30) break;
+
+        int attacker = p->board[from];
+        n++;
+        seq[n] = promo ? SEEVAL[promo] : SEEVAL[PT(attacker)];
+#ifdef SEE_TRACE
+        fprintf(stderr, "  take from %d side %d val %d\n", from, side, seq[n]);
+#endif
+        gone[from] = 1;
+        side ^= 1;
+        if (PT(attacker) == KING) break; /* nothing may capture a king */
+    }
+    n--; /* the last piece placed on the square was never captured */
 
     int s = 0;
     for (int k = n; k >= 1; k--) {

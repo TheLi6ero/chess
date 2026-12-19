@@ -1,0 +1,6 @@
+captures compared: 937
+attack-table vs replay  : 1 mismatches (0.11%)
+attack-table vs slow    : 1 mismatches (0.11%)
+replay vs slow          : 0 mismatches (0.00%)
+of the attack-table differences, 1 keep the same sign as the replay version
+  DIFF fen=rn1k1bnr/ppp2ppp/4pq2/8/PPbp1PP1/2N1P2B/3P3P/R1BQK1NR b KQ - 4 7 to=c3 new=320 replay=220 slow=220
