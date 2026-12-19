@@ -93,7 +93,6 @@ enum {
     F_PST_P, F_PST_N, F_PST_B, F_PST_R, F_PST_Q, F_PST_KMG, F_PST_KEG,
     F_MOB_N, F_MOB_B, F_MOB_R, F_MOB_Q,
     F_DOUBLED, F_ISOLATED, F_PASSED, F_BISHOPPAIR, F_SHIELD, F_TEMPO,
-    F_KINGSAFETY,
     NFEAT
 };
 
@@ -102,15 +101,14 @@ double eval_w[NFEAT] = {
     100, 320, 330, 500, 900,          /* material */
     1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, /* piece-square tables (already in cp) */
     3, 3, 2, 1,                       /* mobility per square */
-    -12, -15, 1.0, 30, 1.0, 10,       /* doubled, isolated, passed scale, bishop pair, shield scale, tempo */
-    -10                               /* king safety, per unit of danger, middlegame only */
+    -12, -15, 1.0, 30, 1.0, 10        /* doubled, isolated, passed scale, bishop pair, shield scale, tempo */
 };
 
 int eval_nfeatures(void) { return NFEAT; }
 const char *eval_feature_name(int i) {
     static const char *n[NFEAT] = {"mat_p","mat_n","mat_b","mat_r","mat_q",
         "pst_p","pst_n","pst_b","pst_r","pst_q","pst_kmg","pst_keg",
-        "mob_n","mob_b","mob_r","mob_q","doubled","isolated","passed","bishoppair","shield","tempo","kingsafety"};
+        "mob_n","mob_b","mob_r","mob_q","doubled","isolated","passed","bishoppair","shield","tempo"};
     return (i >= 0 && i < NFEAT) ? n[i] : "?";
 }
 
@@ -216,41 +214,6 @@ void eval_features(const Position *p, double *f) {
         int rel = (c == WHITE) ? ksq : (ksq ^ 56);
         f[F_PST_KMG] += sgn * pst[KING][rel] * (phase / 256.0);
         f[F_PST_KEG] += sgn * pst_king_eg[rel] * ((256 - phase) / 256.0);
-    }
-
-    /* King safety, stage one. Deliberately not an attack map. Three ingredients:
-         - a file next to the king with no pawn of ours on it: open scores 2,
-           semi-open (only an enemy pawn) scores 1. Only the two files beside the
-           king are counted, because the shield term above already scores our
-           pawns on the three files in front of it, and counting the king's own
-           file here would charge the same missing pawn twice;
-         - enemy pawns in the 3x4 zone running from the king toward the enemy
-           side, which is a pawn storm, two points each;
-         - nothing else. One feature, one weight, negative, tapered to the
-           middlegame because a king is not in danger once the heavy pieces are
-           off. */
-    for (int c = 0; c < 2; c++) {
-        double sgn = (c == WHITE) ? 1.0 : -1.0;
-        int ksq = kingSq[c];
-        if (ksq < 0) continue;
-        int kf = sq_file(ksq), kr = sq_rank(ksq);
-        int fwd = (c == WHITE) ? 1 : -1;
-        double danger = 0.0;
-        for (int df = -1; df <= 1; df += 2) {
-            int nf = kf + df;
-            if (nf < 0 || nf > 7) continue;
-            if (pawnCnt[c][nf] == 0) danger += (pawnCnt[1 - c][nf] > 0) ? 1.0 : 2.0;
-        }
-        for (int df = -1; df <= 1; df++) {
-            int nf = kf + df;
-            if (nf < 0 || nf > 7) continue;
-            for (int step = 1; step <= 3; step++) {
-                int nr = kr + fwd * step;
-                if (nr < 0 || nr > 7) break;
-                if (p->board[nr * 8 + nf] == PC(PAWN, 1 - c)) danger += 2.0;
-            }
-        }
-        f[F_KINGSAFETY] += sgn * danger * (phase / 256.0);
     }
 
     f[F_TEMPO] = (p->side == WHITE) ? 1.0 : -1.0;

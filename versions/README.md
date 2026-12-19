@@ -225,3 +225,38 @@ rather than papered over. No SPRT was run: a change that raises the node count b
 a fixed depth has nothing to measure.
 
 Build with -DASP_ENABLE to turn it back on, and -DROOT_PERSIST for the root ordering.
+
+## King safety reverted
+
+The stage-one king-safety evaluation term (commit f8b02e0, a tapered open-file and pawn-storm
+feature beside the king) was rejected by its own SPRT: the baseline scored 50.34% over 3779
+games, about -2.4 Elo for the feature. It stayed in the tree afterwards, which means both SEE
+SPRTs ran with it on the B side and master on the A side: they measured master against
+master-plus-king-safety-plus-SEE, not master against master-plus-SEE.
+
+Correcting for it, SEE alone is about +29 Elo at node level rather than the +26.7 recorded
+above, since the -2.4 of king safety was carried inside the +26.7. The SEE conclusions do not
+change: the pruning is real, the per-node cost eats it, and the exact version is predicted
+near +2 on the clock either way.
+
+The term is now reverted (this commit) so that every future A/B comparison is master plus
+exactly one change. After the revert the branch build is bit-identical in behaviour to the
+master baseline: ten positions at depth 10, same scores, same best moves, identical node
+counts.
+
+## Aspiration windows and the LMR re-search condition
+
+Aspiration windows are a dead end here for the reason given above, and the LMR code was
+checked as the suspected cause. It is not a bug. The reduction block is:
+
+    sc = -negamax(p, depth - 1 - red, -alpha - 1, -alpha, ply + 1);
+    if (sc > alpha && red > 0) sc = -negamax(p, depth - 1, -alpha - 1, -alpha, ply + 1);
+    if (sc > alpha && sc < beta) sc = -negamax(p, depth - 1, -beta, -alpha, ply + 1);
+
+The first re-search is the safety condition: a reduced search that beats alpha is redone at
+full depth, and it does not test beta. The third line is the ordinary PVS full-window
+re-search, and the `sc < beta` guard on it is the conventional form, the same one Stockfish
+uses: when the null-window result already fails high, the full-window re-search would fail
+high again and only cost nodes. So the condition is deliberate and correct, and removing it
+would add nodes without changing any bound a caller relies on. The window dependence that
+makes aspiration lose is inherent to PVS rather than a defect in this condition.
