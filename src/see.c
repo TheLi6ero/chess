@@ -264,7 +264,7 @@ static void see_rays(const Position *p, const unsigned char *gone, int to, int *
         int f = f0 + df[d], r = r0 + dr[d];
         while (f >= 0 && f < 8 && r >= 0 && r < 8) {
             int sq = r * 8 + f;
-            if (!gone[sq] && p->board[sq]) { blk[d] = sq; break; }
+            if ((!gone || !gone[sq]) && p->board[sq]) { blk[d] = sq; break; }
             f += df[d];
             r += dr[d];
         }
@@ -333,7 +333,7 @@ static int see_attacker(const Position *p, const unsigned char *gone, int to, in
     return -1;
 }
 
-int see(Position *p, int to) {
+int see_approx(Position *p, int to) {
     if (to < 0 || to > 63) return 0;
     if (!p->board[to]) return 0; /* not a capture */
 
@@ -367,6 +367,161 @@ int see(Position *p, int to) {
         side ^= 1;
         if (PT(attacker) == KING) break; /* nothing may capture a king */
     }
+    n--; /* the last piece placed on the square was never captured */
+
+    int s = 0;
+    for (int k = n; k >= 1; k--) {
+        s = seq[k] - s;
+        if (s < 0) s = 0;
+    }
+    return seq[0] - s;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Exact version on attack tables. This is what the search calls.
+ *
+ * Same ray-and-offset search for attackers as see_approx(), but every candidate
+ * capture is tested for legality before it is used: the capture is made on the
+ * real position, the mover's own king is tested for check, and the move is taken
+ * back. That one test covers both of the approximations the fast version had:
+ *
+ *   - a defender pinned against its own king cannot legally recapture, so it is
+ *     rejected and the next cheapest attacker is tried instead;
+ *   - a side that is in check cannot answer with an arbitrary recapture, so a
+ *     move that leaves its king in check is rejected the same way.
+ *
+ * What is still saved against see_replay() is the move generator: this version
+ * never generates the move list, it looks only at the pieces that actually
+ * attack the square, and it pays one make/unmake plus one check test per
+ * candidate rather than a full move generation plus a legality test per
+ * candidate move that lands on the square.
+ *
+ * Slider detail: only the first piece on a ray can attack the square, so if that
+ * piece turns out to be pinned there is no attacker further along that ray - the
+ * pinned piece is still standing there and blocks it.
+ */
+
+static int see_legal(Position *p, int from, int to, int side, int promo) {
+    Move m;
+    m.from = from;
+    m.to = to;
+    m.promo = promo;
+    m.flags = FLAG_CAP;
+    Undo u;
+    make_move(p, &m, &u);
+    int legal = !in_check(p, side);
+    unmake_move(p, &m, &u);
+    return legal;
+}
+
+/* least valuable *legal* attacker of `to` for `side`, or -1; *out_move is filled
+ * in when one is found */
+static int see_attacker_legal(Position *p, int to, int side, Move *out_move) {
+    int f = file_of(to), r = rank_of(to);
+
+    /* pawns */
+    int pr = r + (side == WHITE ? -1 : 1);
+    if (pr >= 0 && pr < 8) {
+        for (int k = -1; k <= 1; k += 2) {
+            int ff = f + k;
+            if (ff < 0 || ff > 7) continue;
+            int sq = pr * 8 + ff;
+            int pc = p->board[sq];
+            if (!pc || PCCOL(pc) != side || PT(pc) != PAWN) continue;
+            int promo = (r == (side == WHITE ? 7 : 0)) ? QUEEN : 0;
+            if (!see_legal(p, sq, to, side, promo)) continue;
+            out_move->from = sq; out_move->to = to; out_move->promo = promo;
+            out_move->flags = FLAG_CAP;
+            return sq;
+        }
+    }
+
+    /* knights */
+    static const int ndf[8] = {1, 2, 2, 1, -1, -2, -2, -1};
+    static const int ndr[8] = {2, 1, -1, -2, -2, -1, 1, 2};
+    for (int k = 0; k < 8; k++) {
+        int ff = f + ndf[k], rr = r + ndr[k];
+        if (ff < 0 || ff > 7 || rr < 0 || rr > 7) continue;
+        int sq = rr * 8 + ff;
+        int pc = p->board[sq];
+        if (!pc || PCCOL(pc) != side || PT(pc) != KNIGHT) continue;
+        if (!see_legal(p, sq, to, side, 0)) continue;
+        out_move->from = sq; out_move->to = to; out_move->promo = 0;
+        out_move->flags = FLAG_CAP;
+        return sq;
+    }
+
+    /* sliders, cheapest type first */
+    int blk[8];
+    see_rays(p, NULL, to, blk); /* no used squares: the board itself is current */
+    for (int t = BISHOP; t <= QUEEN; t++) {
+        for (int d = 0; d < 8; d++) {
+            int sq = blk[d];
+            if (sq < 0) continue;
+            int pc = p->board[sq];
+            if (!pc || PCCOL(pc) != side) continue;
+            int pt = PT(pc);
+            if (t == BISHOP && (pt != BISHOP || !(d & 1))) continue;
+            if (t == ROOK && (pt != ROOK || (d & 1))) continue;
+            if (t == QUEEN && pt != QUEEN) continue;
+            if (!see_legal(p, sq, to, side, 0)) continue;
+            out_move->from = sq; out_move->to = to; out_move->promo = 0;
+            out_move->flags = FLAG_CAP;
+            return sq;
+        }
+    }
+
+    /* king */
+    for (int df2 = -1; df2 <= 1; df2++) {
+        for (int dr2 = -1; dr2 <= 1; dr2++) {
+            if (!df2 && !dr2) continue;
+            int ff = f + df2, rr = r + dr2;
+            if (ff < 0 || ff > 7 || rr < 0 || rr > 7) continue;
+            int sq = rr * 8 + ff;
+            int pc = p->board[sq];
+            if (!pc || PCCOL(pc) != side || PT(pc) != KING) continue;
+            if (!see_legal(p, sq, to, side, 0)) continue;
+            out_move->from = sq; out_move->to = to; out_move->promo = 0;
+            out_move->flags = FLAG_CAP;
+            return sq;
+        }
+    }
+    return -1;
+}
+
+int see(Position *p, int to) {
+    if (to < 0 || to > 63) return 0;
+    if (!p->board[to]) return 0; /* not a capture */
+
+    int seq[34];
+    int n = 0;
+    Move made[34];
+    Undo undos[34];
+    int nmade = 0;
+
+    seq[0] = SEEVAL[PT(p->board[to])];
+
+    int side = p->side;
+    int first = 1;
+    for (;;) {
+        Move m;
+        int from = see_attacker_legal(p, to, side, &m);
+        if (from < 0) {
+            if (first) return 0; /* no legal attacker at all: not a real capture */
+            break;
+        }
+        first = 0;
+        if (n >= 30) break;
+
+        int mover = p->board[from];
+        make_move(p, &m, &undos[nmade]);
+        made[nmade++] = m;
+        n++;
+        seq[n] = SEEVAL[PT(p->board[to])]; /* what now stands on the square */
+        side ^= 1;
+        if (PT(mover) == KING) break; /* nothing may capture a king */
+    }
+    for (int k = nmade - 1; k >= 0; k--) unmake_move(p, &made[k], &undos[k]);
     n--; /* the last piece placed on the square was never captured */
 
     int s = 0;

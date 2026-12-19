@@ -418,6 +418,47 @@ int main(int argc, char **argv) {
         }
         return 0;
     }
+    if (argc > 4 && !strcmp(argv[1], "seebench")) {
+        /* seebench <fen> <impl> <iters>: time the SEE implementations directly.
+           impl: 0 exact, 1 approx, 2 replay, 3 slow. Times every capture in the
+           position, iters times, and prints nanoseconds per call. */
+        Position p;
+        if (!pos_set_fen(&p, argv[2])) { printf("bad fen\n"); return 2; }
+        int impl = atoi(argv[3]), iters = atoi(argv[4]);
+        Move list[MAX_MOVES];
+        int nm = gen_moves(&p, list);
+        int tos[MAX_MOVES], nc = 0;
+        for (int i = 0; i < nm; i++) {
+            if (!(list[i].flags & FLAG_CAP)) continue;
+            if (p.board[list[i].to] == 0) continue; /* skip en passant, all impls return 0 */
+            tos[nc++] = list[i].to;
+        }
+        if (!nc) { printf("0\n"); return 0; }
+        struct timespec t0, t1;
+        long long sink = 0;
+        clock_gettime(CLOCK_MONOTONIC, &t0);
+        for (int it = 0; it < iters; it++) {
+            for (int i = 0; i < nc; i++) {
+                Position q = p;
+                switch (impl) {
+                case 0: sink += see(&q, tos[i]); break;
+                case 1: sink += see_approx(&q, tos[i]); break;
+                case 2: sink += see_replay(&q, tos[i]); break;
+                default: sink += see_slow(&q, tos[i]); break;
+                }
+            }
+        }
+        clock_gettime(CLOCK_MONOTONIC, &t1);
+        double ns = (t1.tv_sec - t0.tv_sec) * 1e9 + (t1.tv_nsec - t0.tv_nsec);
+        printf("%.2f %lld\n", ns / (double)(iters * nc), sink);
+        return 0;
+    }
+    if (argc > 3 && !strcmp(argv[1], "seeapprox")) {
+        Position p;
+        if (!pos_set_fen(&p, argv[2])) { printf("bad fen\n"); return 2; }
+        printf("%d\n", see_approx(&p, atoi(argv[3])));
+        return 0;
+    }
     if (argc > 3 && !strcmp(argv[1], "seereplay")) {
         Position p;
         if (!pos_set_fen(&p, argv[2])) { printf("bad fen\n"); return 2; }
@@ -428,7 +469,7 @@ int main(int argc, char **argv) {
         Position p;
         if (!pos_set_fen(&p, argv[2])) { printf("bad fen\n"); return 2; }
         int to = atoi(argv[3]);
-        printf("%d %d %d\n", see(&p, to), see_replay(&p, atoi(argv[3])), see_slow(&p, to));
+        printf("%d %d %d %d\n", see(&p, to), see_approx(&p, to), see_replay(&p, to), see_slow(&p, to));
         return 0;
     }
     if (argc > 3 && !strcmp(argv[1], "seeslow")) {

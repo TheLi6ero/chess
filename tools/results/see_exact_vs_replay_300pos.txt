@@ -1,0 +1,9 @@
+captures compared: 1540 over 300 random positions
+exact (legality-tested) vs replay reference: 0 differences (0.00%)
+approximate vs replay reference, values : 19 (1.23%)
+approximate vs replay reference, pruning decision flipped: 6 (0.390%)
+  FLIP fen=r4knr/2N2p2/1p4pp/p1p1pbN1/PnB4b/RP5P/2PP4/2BKQ3 b - - 3 26 to=c2 tables=-220 replay=100
+  FLIP fen=r4knr/2N2p2/1p4pp/p1p1pbN1/PnB4b/RP5P/2PP4/2BKQ3 b - - 3 26 to=c2 tables=-220 replay=100
+  FLIP fen=rnbq4/3p1p1r/p1pP1n2/BP3kp1/7p/1K3P1N/1PP1P2P/RN3BR1 w - - 3 22 to=g5 tables=-220 replay=100
+  FLIP fen=rnbq4/3p1p1r/p1pP1n2/BP3kp1/7p/1K3P1N/1PP1P2P/RN3BR1 w - - 3 22 to=g5 tables=-220 replay=100
+  FLIP fen=rnb4r/p1p2pb1/2kpp1p1/1p5p/3PP3/N5P1/PPP1Q3/R1B2KNB w - - 1 14 to=b5 tables=-220 replay=100

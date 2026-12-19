@@ -14,7 +14,7 @@ for line in open("tools/book/2moves_v1.epd"):
     if not line or line.startswith("#"): continue
     fens.append(" ".join(line.split()[:4])+" 0 1")
 random.shuffle(fens)
-total=0; valdiff=0; flip=0; examples=[]
+total=0; valdiff=0; flip=0; exactdiff=0; examples=[]
 for fen in fens[:300]:
     b=chess.Board(fen)
     for _ in range(random.randint(20,60)):
@@ -24,15 +24,17 @@ for fen in fens[:300]:
     for m in b.legal_moves:
         if not b.is_capture(m): continue
         out=subprocess.run([ENGINE,"see3",b.fen(),str(m.to_square)],capture_output=True,text=True).stdout.split()
-        if len(out)!=3: continue
-        fast,rep=int(out[0]),int(out[1])
+        if len(out)!=4: continue
+        exact,approx,rep=int(out[0]),int(out[1]),int(out[2])
         total+=1
-        if fast!=rep:
+        if exact!=rep: exactdiff+=1
+        if approx!=rep:
             valdiff+=1
-            if (fast<0)!=(rep<0):
+            if (approx<0)!=(rep<0):
                 flip+=1
-                if len(examples)<5: examples.append((b.fen(),chess.square_name(m.to_square),fast,rep))
+                if len(examples)<5: examples.append((b.fen(),chess.square_name(m.to_square),approx,rep))
 print("captures compared: %d over 300 random positions"%total)
-print("values differing : %d (%.2f%%)"%(valdiff,100*valdiff/total))
-print("pruning decision flipped (sign differs): %d (%.3f%%)"%(flip,100*flip/total))
+print("exact (legality-tested) vs replay reference: %d differences (%.2f%%)"%(exactdiff,100*exactdiff/total))
+print("approximate vs replay reference, values : %d (%.2f%%)"%(valdiff,100*valdiff/total))
+print("approximate vs replay reference, pruning decision flipped: %d (%.3f%%)"%(flip,100*flip/total))
 for e in examples: print("  FLIP fen=%s to=%s tables=%d replay=%d"%e)
