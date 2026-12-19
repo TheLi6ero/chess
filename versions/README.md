@@ -140,3 +140,51 @@ build runs at 1,337,606 nodes a second against 1,791,385 for the baseline, 25.3%
 which at this engine's own node scaling is worth roughly 20 to 25 Elo. The pruning is
 sound; the implementation is too slow to keep the node-limited gain on a clock. A faster
 SEE is the next step, not dropping the idea, and it has not been started.
+
+## Fast SEE, second attempt: attack tables, then attack tables with a legality test
+
+SEE pruning was closed here, unmerged. The code stays on the branch as a record.
+
+Three implementations of the same function were built and measured against each other, all
+keeping the same conventions (first capture forced, later captures declinable, a promoting
+pawn worth the piece it promotes to, a king capture ends the sequence, a square with no
+piece on it returns 0 so en passant evaluates to 0).
+
+| implementation | how it finds attackers | agreement with the reference | cost per SEE call | search cost |
+| --- | --- | --- | --- | --- |
+| see_slow | board copy, real moves | reference | 890 ns | - |
+| see_replay | move generator, legality test per candidate | 9/9 tests, 937/937 captures | 860 ns | -23.0% |
+| see_approx | attack tables, no legality test | 8/9 tests, 936/937 captures, 0.39% of pruning decisions flip | 140 ns | -9.5% |
+| see (exact) | attack tables, legality test per candidate | 9/9 tests, 1540/1540 captures | 225 ns | -15.4% |
+
+Costs are wall-clock at a fixed 1,000,000-node search, three positions and three repeats,
+all builds interleaved, with the baseline binary run twice as a control; the control came
+back at +0.9%, so the noise floor is about one point. Per-call cost is a direct
+microbenchmark over the captures of four positions.
+
+What each measured, at 150,000 nodes a move, book 2moves_v1, both colours:
+
+- see_replay: SPRT(0,10) 926 games, accept-H1, +26.7 Elo (1 sigma 11.4, 95% +4.3 to +49.1),
+  draw 43.5%. On the clock at 0.1 s a move: 500 games, -17.4 Elo (1 sigma 15.6, 95% -47.9 to
+  +13.1), draw 49.8%.
+- see_approx: SPRT(0,10) stopped at 703 games for the record, -2.5 Elo (1 sigma 13.1, 95%
+  -28.2 to +23.2), draw 47.5%, LLR -0.83 and heading to accept-H0. Its 0.39% of flipped
+  pruning decisions all prune what the reference keeps, because it counts an illegal
+  recapture, so it cuts sound captures and gives back the node gain.
+- see (exact): not taken to a match. It is value-for-value identical to see_replay, so its
+  node-level gain would be the same +26.7, and its measured 15.4% throughput cost is 0.206
+  doublings at this engine's 119 Elo per doubling, about 24.5 Elo. Predicted clock result
+  about +2, with an interval of about +/-15 even over 2000 games.
+
+Conclusion, recorded so it is not attempted again: SEE pruning does not pay for this engine.
+The pruning itself is real - at a fixed node count it is worth about +26.7 Elo - but any
+per-node cost is too expensive at 119 Elo per doubling. Even the exact version, at 15.4%,
+hands back 24.5 Elo of its 26.7, and the cheap approximate version gives up the node gain
+instead. The next work is pruning that costs almost nothing per node: aspiration windows,
+countermove ordering, futility and razoring, internal iterative deepening, and a proper LMR
+table.
+
+Records: tools/results/see_sprt010_150k.jsonl, see_clock_500_100ms.jsonl,
+see_approx_sprt010_150k.jsonl, see_approx_vs_replay_500pos.txt, see_signflips_300pos.txt,
+see_exact_vs_replay_300pos.txt. Scripts: tools/test_see.py, tools/compare_see.py,
+tools/see_signflips.py.

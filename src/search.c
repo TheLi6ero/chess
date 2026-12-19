@@ -29,6 +29,10 @@ typedef struct {
     Move killers[MAX_PLY][2];
     int history[2][64][64];
     int hash_mb;
+    Move rlist[MAX_MOVES];
+    int rscore[MAX_MOVES];
+    int rn;
+    int rvalid;
 #ifdef INSTRUMENT
     /* instrumentation only: plain increments, never read by the search */
     uint64_t c_tt_probe, c_tt_hit, c_tt_cut, c_tt_order;
@@ -375,9 +379,9 @@ static int negamax(Position *p, int depth, int alpha, int beta, int ply) {
     return r;
 }
 
-static int root_search_multi(Position *p, int depth, int *outScore, Move *bestOut, const Move *excl, int nexcl) {
-    Move list[MAX_MOVES];
-    int scores[MAX_MOVES];
+static int root_search_multi(Position *p, int depth, int winAlpha, int winBeta, int *outScore, Move *bestOut, const Move *excl, int nexcl) {
+    Move *list = S.rlist;
+    int *scores = S.rscore;
     uint16_t ttMove = 0;
     int s, d, f;
     uint16_t tm;
@@ -386,11 +390,20 @@ static int root_search_multi(Position *p, int depth, int *outScore, Move *bestOu
     S.keyCount = 0;
     S.keys[S.keyCount++] = p->key;
 
-    int n = gen_moves(p, list);
-    score_moves(p, list, scores, n, ttMove, 0);
-    sort_moves(list, scores, n);
+    if (!S.rvalid) {
+        int n0 = gen_moves(p, list);
+        score_moves(p, list, scores, n0, ttMove, 0);
+        sort_moves(list, scores, n0);
+        S.rn = n0;
+        S.rvalid = 1;
+    } else {
+        /* keep the previous iteration's order: it is the best move ordering we
+           have, and it is what makes the narrow window pay */
+        sort_moves(list, scores, S.rn);
+    }
+    int n = S.rn;
 
-    int alpha = -INF, beta = INF, best = -INF, legal = 0;
+    int alpha = winAlpha, beta = winBeta, best = -INF, legal = 0;
     Move bestMove;
     memset(&bestMove, 0, sizeof(bestMove));
 
@@ -419,6 +432,7 @@ static int root_search_multi(Position *p, int depth, int *outScore, Move *bestOu
         }
         unmake_move(p, &list[i], &u);
         if (S.stopped) return 0;
+        scores[i] = sc; /* ordering key for the next iteration */
         if (sc > best) { best = sc; bestMove = list[i]; }
         if (sc > alpha) alpha = sc;
     }
@@ -430,12 +444,17 @@ static int root_search_multi(Position *p, int depth, int *outScore, Move *bestOu
     S.best = bestMove;
     *outScore = best;
     if (bestOut) *bestOut = bestMove;
-    tt_store(p->key, best, depth, 1, pack_move(&bestMove));
+    /* A search that failed outside the window is a bound, not an exact score.
+       Storing it as exact poisons the table for every later probe, which is
+       exactly what a narrow aspiration window makes common. */
+    int flag = (best <= winAlpha) ? 3 : (best >= winBeta) ? 2 : 1;
+    tt_store(p->key, best, depth, flag, pack_move(&bestMove));
     return 1;
 }
 
 static int root_search(Position *p, int depth, int *outScore) {
-    return root_search_multi(p, depth, outScore, NULL, NULL, 0);
+    S.rvalid = 0;
+    return root_search_multi(p, depth, -INF, INF, outScore, NULL, NULL, 0);
 }
 
 /* walk the transposition table to recover a line for display */
@@ -481,6 +500,7 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
 #endif
     memset(S.killers, 0, sizeof(S.killers));
     memset(S.history, 0, sizeof(S.history));
+    S.rvalid = 0;
     tt_new_search();
 
     int nmulti = g_multipv > 1 ? g_multipv : 1;
@@ -491,13 +511,46 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
     int limit = (maxdepth > 0) ? maxdepth : MAX_PLY - 8;
     Move chosen[8];
 
+    int prevScore = 0, havePrev = 0;
     for (int d = 1; d <= limit; d++) {
         int nchosen = 0, allDone = 1;
         for (int k = 0; k < nmulti; k++) {
             int sc = 0;
             Move bm;
             memset(&bm, 0, sizeof(bm));
-            int ok = root_search_multi(p, d, &sc, &bm, chosen, nchosen);
+            int ok;
+            /* Aspiration windows: search the next iteration in a narrow band
+               around the previous score and widen only when it fails outside.
+               Only for a single PV: with several lines the later lines are
+               deliberately searched outside the first line's window. A mate
+               score, or no previous score, gets the full window. */
+            if (nmulti == 1 && k == 0 && havePrev && d >= 4 &&
+                prevScore > -MATE + 500 && prevScore < MATE - 500) {
+                int delta = 50;
+                int a = prevScore - delta, b = prevScore + delta;
+                if (a < -INF + 1) a = -INF + 1;
+                if (b > INF - 1) b = INF - 1;
+                for (;;) {
+                    ok = root_search_multi(p, d, a, b, &sc, &bm, chosen, nchosen);
+                    if (S.stopped || !ok) break;
+                    if (sc <= a) {                 /* failed low: widen down */
+                        b = (a + b) / 2;
+                        a -= delta;
+                        if (a < -INF + 1) a = -INF + 1;
+                        delta += delta / 2 + 5;
+                        continue;
+                    }
+                    if (sc >= b) {                 /* failed high: widen up */
+                        b += delta;
+                        if (b > INF - 1) b = INF - 1;
+                        delta += delta / 2 + 5;
+                        continue;
+                    }
+                    break;
+                }
+            } else {
+                ok = root_search_multi(p, d, -INF, INF, &sc, &bm, chosen, nchosen);
+            }
             if (S.stopped) { allDone = 0; break; }
             if (!ok) {
                 if (k == 0) { score = sc; have = 1; }
@@ -505,7 +558,7 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
                 break;
             }
             chosen[nchosen++] = bm;
-            if (k == 0) { S.best = bm; score = sc; }
+            if (k == 0) { S.best = bm; score = sc; prevScore = sc; havePrev = 1; }
             char pvline[160];
             build_pv(p, pvline, sizeof(pvline));
             double el = now_sec() - S.start;
