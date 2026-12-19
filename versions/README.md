@@ -305,3 +305,20 @@ One implementation bug was caught before any measurement and is worth recording:
 test was first written after the move was made, so skipping a move with `continue` left the
 board modified. The symptom was a false mate score at depth 3. It now sits before the move is
 made and only fires once a legal move has already been searched.
+
+### SPRT(0,5) result: accepted
+
+150,000 nodes per move, 4,000-position book, each opening played with colours swapped, every
+game replayed so the LLR is cumulative (a per-chunk LLR is meaningless).
+
+| build | games | score | Elo (1 sigma) | 95% interval | draw rate | mean plies |
+| --- | --- | --- | --- | --- | --- | --- |
+| futility + razoring vs. off | 1,178 | 55.1% | +35.5 (10.2) | +15.6 to +55.5 | 44.7% | 112.2 |
+
+The old build scored 44.9% (266 wins, 526 draws, 386 losses). LLR +2.95 against the +2.944
+upper bound (alpha = beta = 0.05, H0 0 Elo, H1 +5 Elo in favour of the new build): accept.
+
+This is a node-limited checkpoint, not a rating. The 26.6% and 28.9% node savings convert at a
+fixed node count, which is what the mechanism predicts. It has not been measured on a clock,
+and the change does add a static evaluation at depth 3 and below, which a node-limited test
+does not price. A clock measurement is owed before this is called a gain in playing strength.
