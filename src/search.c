@@ -48,6 +48,14 @@ typedef struct {
     Move killers[MAX_PLY][2];
     int history[2][64][64];
     int hash_mb;
+    /* countermove ordering: the reply that most often caused a cutoff against
+       the opponent's last move. Packed, so the whole table is 16 KB and stays
+       in cache. Indexed by side to move, then the from and to square of the
+       move just played. */
+#ifdef CM_ENABLE
+    uint16_t cm[2][64][64];
+    Move prev[MAX_PLY];   /* the move played to reach this ply, per ply */
+#endif
     Move rlist[MAX_MOVES];
     int rscore[MAX_MOVES];
     int rn;
@@ -146,6 +154,18 @@ static void score_moves(const Position *p, Move *list, int *scores, int n, uint1
             else if (S.killers[ply][1].from == list[i].from && S.killers[ply][1].to == list[i].to &&
                      S.killers[ply][1].promo == list[i].promo)
                 sc = (1 << 20) - 1;
+#ifdef CM_ENABLE
+            else {
+                /* countermove: the reply that has most often refuted this exact
+                   move from the opponent, just below the killers and above plain
+                   history */
+                Move pm = S.prev[ply];
+                if (pm.from || pm.to) {
+                    uint16_t c = S.cm[p->side][pm.from][pm.to];
+                    if (c && pack_move(&list[i]) == c) sc = (1 << 20) - 2;
+                }
+            }
+#endif
         }
         scores[i] = sc;
     }
@@ -309,10 +329,17 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
     /* null move pruning */
     if (!inChk && ply > 0 && depth >= 3 && beta < MATE - 500 && has_nonpawn(p, p->side)) {
         Undo u;
+#ifdef CM_ENABLE
+        Move savePrev = S.prev[ply + 1];
+        memset(&S.prev[ply + 1], 0, sizeof(Move)); /* a null move has no countermove */
+#endif
         make_null(p, &u);
         int r = 2 + depth / 6;
         int sc = -negamax(p, depth - 1 - r, -beta, -beta + 1, ply + 1);
         unmake_null(p, &u);
+#ifdef CM_ENABLE
+        S.prev[ply + 1] = savePrev;
+#endif
         if (S.stopped) return 0;
         if (sc >= beta) return beta;
     }
@@ -337,6 +364,9 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
             if (S.killers[ply][kk].from == list[i].from && S.killers[ply][kk].to == list[i].to &&
                 S.killers[ply][kk].promo == list[i].promo) isKiller = 1;
         CADD(S.c_killer_try, (uint64_t)isKiller);
+#ifdef CM_ENABLE
+        S.prev[ply + 1] = list[i];
+#endif
         int sc;
         if (legal == 1) {
             sc = -negamax(p, depth - 1, -beta, -alpha, ply + 1);
@@ -362,6 +392,12 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
                 else if (list[i].flags & FLAG_CAP) CINC(S.c_cut_cap);
                 else CINC(S.c_cut_quiet);
                 if (!(list[i].flags & FLAG_CAP)) {
+                    /* a quiet move caused a cutoff: remember it as the reply to
+                       the opponent's last move */
+#ifdef CM_ENABLE
+                    Move pm = S.prev[ply];
+                    if (ply > 0 && (pm.from || pm.to)) S.cm[p->side][pm.from][pm.to] = pack_move(&list[i]);
+#endif
                     if (!(S.killers[ply][0].from == list[i].from && S.killers[ply][0].to == list[i].to))
                     {
                         S.killers[ply][1] = S.killers[ply][0];
@@ -408,6 +444,9 @@ static int root_search_multi(Position *p, int depth, int winAlpha, int winBeta, 
 
     S.keyCount = 0;
     S.keys[S.keyCount++] = p->key;
+#ifdef CM_ENABLE
+    memset(&S.prev[0], 0, sizeof(Move));
+#endif
 
 #ifdef NO_ROOTPERSIST
     S.rvalid = 0; /* rebuild the root list every iteration, as the full-window build does */
@@ -444,6 +483,9 @@ static int root_search_multi(Position *p, int depth, int winAlpha, int winBeta, 
             if (S.killers[0][kk].from == list[i].from && S.killers[0][kk].to == list[i].to &&
                 S.killers[0][kk].promo == list[i].promo) isKiller = 1;
         CADD(S.c_killer_try, (uint64_t)isKiller);
+#endif
+#ifdef CM_ENABLE
+        S.prev[1] = list[i];
 #endif
         int sc;
         if (legal == 1) {
@@ -522,6 +564,10 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
 #endif
     memset(S.killers, 0, sizeof(S.killers));
     memset(S.history, 0, sizeof(S.history));
+#ifdef CM_ENABLE
+    memset(S.cm, 0, sizeof(S.cm));
+    memset(S.prev, 0, sizeof(S.prev));
+#endif
     S.rvalid = 0;
     tt_new_search();
 

@@ -260,3 +260,24 @@ uses: when the null-window result already fails high, the full-window re-search 
 high again and only cost nodes. So the condition is deliberate and correct, and removing it
 would add nodes without changing any bound a caller relies on. The window dependence that
 makes aspiration lose is inherent to PVS rather than a defect in this condition.
+
+## Countermove ordering: implemented, measured, off by default
+
+A packed-move table indexed by the side to move and the opponent's last move, filled when a
+quiet move causes a cutoff, and scored just below the two killers and above history. That is
+the standard scheme. It is in src/search.c behind -DCM_ENABLE and off by default, because it
+costs nodes here rather than saving them.
+
+Ten fixed positions, nodes to reach the same depth, same tree with the feature off:
+
+| depth | countermove off | countermove on | change |
+| --- | --- | --- | --- |
+| 10 | 11,787,592 | 11,941,228 | +1.3% |
+| 11 | 20,249,597 | 22,483,806 | +11.0% |
+
+Storing only cutoffs from depth 2 and above did not help: +6.6% at depth 10 and +7.2% at
+depth 11. The likely reason is that the table key is position-independent - the same opponent
+move occurs in thousands of unrelated positions, so the stored reply is arbitrary in most of
+them, and this search is transposition-heavy at these depths. It is recorded as a measured
+negative, not as a dead end: the table costs one lookup, so if the ordering noise can be
+reduced the idea is still cheap.
