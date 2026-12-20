@@ -1571,3 +1571,16 @@ fitted endgame set, which v3 removes; the middlegame fit bleeding through the fu
 which v3 keeps; and both acting together. If v3's long band lands near zero, the damage was the
 endgame set. If it lands near -10 to -20, the bleed is real and the next lever is the ramp window
 rather than the set. Recorded as a risk with its arithmetic rather than as a note.
+
+## The rule this record enforces: identity at fixed fullmove is verification, correlation is diagnostic
+
+Endgame correlation against Stockfish's static eval, stated exactly: default 0.918, v3 0.920, v1
+0.923. v3 is 0.002 above the original. That 0.002 is the middlegame fit bleeding through the
+transition zone at fullmove 40 to 60, so it is neither an improvement nor a defect, and pure endgame
+positions above fullmove 60 are the default build exactly.
+
+The rule: eval identity at fixed fullmove is verification, correlation is diagnostic and never
+verification. That is why the bit-identical checks carry the proof and the correlation table does not:
+v3 against the default build at fullmove 61 to 100 over 1,600 positions, and v3 against v1 at
+fullmove 10 to 39 over 1,200 positions. The correlation numbers can only say whether the change points
+in a sensible direction; they cannot say whether the right weights went in.
