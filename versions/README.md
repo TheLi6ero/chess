@@ -1698,3 +1698,43 @@ case our own recorded lesson says to override the gate and play the match.
 list of every game, and writes a PGN alongside the rows file. Rows written during this match before
 the change carry no move list, and a few rows written during the change carry SAN rather than UCI, so
 the PGN writer accepts both and skips what it cannot replay. Neither change affects play.
+
+## v3 verdict: accepted at 1600 games, modeled +17.2, 95% +4.6 to +29.7
+
+| metric | A | B |
+| --- | --- | --- |
+| score | 47.53% (396 W, 729 D, 475 L) | 52.47% |
+| modeled Elo | -17.2 | +17.2, 1 sigma 6.4, 95% +4.6 to +29.7 |
+| draw rate | 45.6% | |
+| mean length | 106.4 plies | |
+| nodes per move | 121,891 | 124,352 |
+| depth per move | 9.10 | 8.73 |
+
+That clears the "+15 or better accepts" tier, so the match ends at 1600 rather than extending to 2400.
+
+| split | games | A's score | modeled for B |
+| --- | --- | --- | --- |
+| 60 to 99 plies | 614 | 38.1% | +84.2 |
+| 100 plies or longer | 892 (A 308 W, B 195 W, 389 D) | 56.3% | -44.3 |
+| under 60 plies | 94 | 25.5% | +186.0 |
+| reached non-pawn material at or below 13 | 791 (49%) | 55.9% | -41.5 |
+
+Castling, all 1600 games: default castled 23.8%, kingside 20.0%, queenside 3.8%, no castling 76.2%;
+v3 castled 61.1%, kingside 47.2%, queenside 13.9%, none 38.9%.
+
+Material balance from B's side, medians, on the 366 games carrying the per-ten-fullmove series: at
+fullmove 40, B lost -230, drawn -70, B won +375; at fullmove 60, B lost -590, drawn -10, B won +460.
+MATERIAL, medians, not eval. The deficit separates outcomes at both points and is already visible at
+move 40 in the games B loses.
+
+So v3 is a real, reproducible +17 modeled with an interval clear of zero. It earns the gain in the
+middle band, where the fitted weights are in force at +84.2, and it still pays for it in long
+endgames at -44.3, which is unchanged from v1's -36.0. The endgame cost was never the fitted endgame
+set; v3 removed that and the long band did not move.
+
+The central lesson, recorded verbatim because this whole line of work is the evidence for it:
+correlation with Stockfish's static eval is not playing strength.
+
+Rows, log and PGN are in `tools/results/v3_clock_1600.jsonl`, `.log` and `.pgn`. Nothing is flipped
+and nothing is merged: the taper stays behind `-DTAPER_WEIGHTS`, master is still eaf3f98, and the
+branch is king-safety.
