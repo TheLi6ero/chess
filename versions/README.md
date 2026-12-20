@@ -492,3 +492,30 @@ move is in check are not worth reading: the static eval is meaningless there by 
 
 Raw data: tools/results/eval_phase_selfplay_4364pos.jsonl and eval_phase_stockfish_698pos.jsonl.
 No code changed; this is a diagnostic.
+
+### Addendum: sign convention and scale
+
+bias in the table above is mean(search - static), in centipawns, side-to-move perspective, so a
+positive number means the search score sits above the static evaluation. Raw means:
+
+| phase | static mean (sd) | search mean d2 / d3 / d4 | mean(search - static) |
+| --- | --- | --- | --- |
+| opening | -17.4 (97.7) | +5.9 / +4.0 / +5.1 | +23.3 / +21.4 / +22.5 |
+| middlegame | -27.2 (378.3) | +8.2 / +0.4 / +3.4 | +35.4 / +27.6 / +30.5 |
+| endgame | -23.3 (697.7) | +11.2 / -11.3 / -1.0 | +34.5 / +12.0 / +22.3 |
+
+Regression of search score on static eval, slope and intercept, with the standard deviations:
+
+| phase | slope d2 / d3 / d4 | intercept | sd search / sd static |
+| --- | --- | --- | --- |
+| opening | 0.198 / 0.182 / 0.186 | +9.3 / +7.1 / +8.3 | 0.57 / 0.61 / 0.63 |
+| middlegame | 0.955 / 0.994 / 1.019 | +34.1 / +27.4 / +31.1 | 1.05 / 1.10 / 1.14 |
+| endgame | 1.146 / 1.212 / 1.247 | +37.9 / +17.0 / +28.1 | 1.18 / 1.25 / 1.29 |
+
+Three different problems, one per phase. The endgame is a scale problem: the static eval orders
+positions well (r 0.965) but understates an advantage by about a quarter, so the fix is a scaling
+term. The middlegame has no scale problem at all, slope 1.0 within noise and matching spread; its
+only defect is the constant +30cp offset, which is tempo. The opening is neither: slope 0.186 and
+a static eval nearly twice as dispersed as the search score, so it is producing large confident
+numbers that the search then pulls back toward zero. That is a missing-term problem, not a
+calibration one.
