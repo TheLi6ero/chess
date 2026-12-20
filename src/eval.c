@@ -87,12 +87,18 @@ static int mobility(const Position *p, int sq, int t, int side) {
     return n;
 }
 
+/* Development weight, cp per minor still on its home square. Settable at compile
+   time for the sweep; 0 makes the term exactly inert. */
+#ifndef DEVELOP_W
+#define DEVELOP_W 8
+#endif
+
 /* feature indices */
 enum {
     F_MAT_P = 0, F_MAT_N, F_MAT_B, F_MAT_R, F_MAT_Q,
     F_PST_P, F_PST_N, F_PST_B, F_PST_R, F_PST_Q, F_PST_KMG, F_PST_KEG,
     F_MOB_N, F_MOB_B, F_MOB_R, F_MOB_Q,
-    F_DOUBLED, F_ISOLATED, F_PASSED, F_BISHOPPAIR, F_SHIELD, F_TEMPO,
+    F_DOUBLED, F_ISOLATED, F_PASSED, F_BISHOPPAIR, F_SHIELD, F_DEVELOP, F_TEMPO,
     NFEAT
 };
 
@@ -101,14 +107,16 @@ double eval_w[NFEAT] = {
     100, 320, 330, 500, 900,          /* material */
     1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, /* piece-square tables (already in cp) */
     3, 3, 2, 1,                       /* mobility per square */
-    -12, -15, 1.0, 30, 1.0, 10        /* doubled, isolated, passed scale, bishop pair, shield scale, tempo */
+    -12, -15, 1.0, 30, 1.0,           /* doubled, isolated, passed scale, bishop pair, shield scale */
+    DEVELOP_W,                        /* development: cp per minor still on its home square */
+    10                                /* tempo */
 };
 
 int eval_nfeatures(void) { return NFEAT; }
 const char *eval_feature_name(int i) {
     static const char *n[NFEAT] = {"mat_p","mat_n","mat_b","mat_r","mat_q",
         "pst_p","pst_n","pst_b","pst_r","pst_q","pst_kmg","pst_keg",
-        "mob_n","mob_b","mob_r","mob_q","doubled","isolated","passed","bishoppair","shield","tempo"};
+        "mob_n","mob_b","mob_r","mob_q","doubled","isolated","passed","bishoppair","shield","develop","tempo"};
     return (i >= 0 && i < NFEAT) ? n[i] : "?";
 }
 
@@ -214,6 +222,22 @@ void eval_features(const Position *p, double *f) {
         int rel = (c == WHITE) ? ksq : (ksq ^ 56);
         f[F_PST_KMG] += sgn * pst[KING][rel] * (phase / 256.0);
         f[F_PST_KEG] += sgn * pst_king_eg[rel] * ((256 - phase) / 256.0);
+    }
+
+    /* Development: minors still sitting on their home squares. Positive when the
+       opponent is the less developed side. Home squares are b1/g1/c1/f1 for white
+       and the mirrored squares for black, so one loop covers both colours. */
+    {
+        static const int home[8] = {1, 6, 2, 5, 57, 62, 58, 61}; /* b1 g1 c1 f1 b8 g8 c8 f8 */
+        int undeveloped[2] = {0, 0};
+        for (int i = 0; i < 8; i++) {
+            int pc = p->board[home[i]];
+            if (!pc) continue;
+            int t = PT(pc);
+            if (t != KNIGHT && t != BISHOP) continue;
+            undeveloped[PCCOL(pc)]++;
+        }
+        f[F_DEVELOP] = (double)(undeveloped[BLACK] - undeveloped[WHITE]);
     }
 
     f[F_TEMPO] = (p->side == WHITE) ? 1.0 : -1.0;

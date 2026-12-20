@@ -635,3 +635,46 @@ strong reference: our depth-4 puts the materially weaker side ahead in 21 (38%),
 14 does so in 20 (36%). The compensation is real, not a depth-4 artefact.
 
 Raw data: tools/results/eval_stockfish_reference_3495pos.jsonl.
+
+### Correction: the static evaluation is compressed, not over-dispersed
+
+The phase analysis earlier in this file called the opening eval "over-dispersed" because its
+standard deviation (101) exceeded that of our own depth-4 search score (62). That reading is an
+artefact of the reference. Our own search compresses the range it reports, so comparing the eval
+to it inverts the direction of the scale fix.
+
+Against Stockfish the picture is the opposite. Static evaluation standard deviations: opening ours
+92 against Stockfish's own static eval at 141; middlegame 331 against 428; endgame 546 against 507.
+And the reference that matters for a scale fix is Stockfish's static eval, since that is the same
+kind of object.
+
+So the static evaluation is compressed, not over-dispersed, in the opening and the middlegame: it
+understates the size of an advantage rather than exaggerating it. The earlier table in this file
+should be read with that correction; anyone reading it alone would draw the opposite conclusion
+about which way the scale needs to move.
+
+### Prepared, not run: development term
+
+src/eval.c carries a development feature, `F_DEVELOP`, counting minors still on their home squares
+and scoring the difference (opponent minus own) at `DEVELOP_W` centipawns each, with `DEVELOP_W` a
+compile-time define and default 8. No other eval change is in this commit.
+
+Verified inert at zero before anything else: with `-DDEVELOP_W=0` the build is behaviourally
+identical to the branch build, 0 of 10 positions differing at depth 10 and node totals identical at
+8,628,155. The feature value itself was checked directly: starting position 0, after 1.Nf3 +8.
+
+Fixed-depth cost, ten positions, depths 10 and 11, term at 0, 4, 8, 12, 16:
+
+| value | nodes d10 | nps d10 | nodes d11 | nps d11 | score/move diffs |
+| --- | --- | --- | --- | --- | --- |
+| 0 | baseline | baseline | baseline | baseline | 0/10 |
+| 4 | -9.4% | +0.3% | +6.4% | -0.7% | 6/10 and 5/10, up to 34cp |
+| 8 | +2.4% | +0.6% | +25.4% | +0.3% | 6/10, up to 34cp |
+| 12 | -6.7% | +0.7% | +5.4% | -0.8% | 5/10, up to 34cp |
+| 16 | -1.4% | -0.1% | +6.4% | +0.7% | 6/10, up to 34cp |
+
+The cost axis is what this term was chosen for and it holds: nodes per second move by less than 1%
+at every value, against the 12 to 16% that the futility family cost. The node column is not a
+screen here and should not be read as one - an eval change reshapes the tree, so fixed-depth node
+counts bounce between -9% and +25% with no trend in the value. For eval changes only the NPS cost
+and a match result mean anything.
