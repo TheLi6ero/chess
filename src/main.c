@@ -237,6 +237,12 @@ static void uci_loop(void) {
 #endif
         } else if (!strcmp(tok, "eval")) {
             printf("info string eval %d side %s\n", evaluate(&pos), pos.side == WHITE ? "white" : "black");
+        } else if (!strcmp(tok, "terms")) {
+            double tv[64];
+            int nf = eval_nfeatures();
+            eval_terms(&pos, tv);
+            for (int i = 0; i < nf; i++)
+                printf("info string term %s %.3f\n", eval_feature_name(i), tv[i]);
         } else if (!strcmp(tok, "probe")) {
             search_probe_report();
         } else if (!strcmp(tok, "d")) {

@@ -228,6 +228,15 @@ int evaluate(const Position *p) {
     return (p->side == WHITE) ? score : -score;
 }
 
+/* diagnostic only: per-feature contribution to the static score, in the same
+   side-to-move perspective as evaluate(). Never called by the search. */
+void eval_terms(const Position *p, double *out) {
+    double f[NFEAT];
+    eval_features(p, f);
+    double sgn = (p->side == WHITE) ? 1.0 : -1.0;
+    for (int i = 0; i < NFEAT; i++) out[i] = sgn * f[i] * eval_w[i];
+}
+
 int eval_load_weights(const char *path) {
     FILE *fp = fopen(path, "r");
     if (!fp) return 0;

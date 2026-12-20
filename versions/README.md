@@ -519,3 +519,53 @@ only defect is the constant +30cp offset, which is tempo. The opening is neither
 a static eval nearly twice as dispersed as the search score, so it is producing large confident
 numbers that the search then pulls back toward zero. That is a missing-term problem, not a
 calibration one.
+
+### Variance decomposition of the static evaluation by term
+
+Same 3,800 unique positions (1,299 opening, 1,408 middlegame, 1,093 endgame), measured with a
+diagnostic-only `terms` command that prints each feature's contribution `f[i] * w[i]` in the same
+side-to-move perspective as `evaluate()`. The build is behaviourally identical to the branch build
+(0 of 10 positions differ, identical node totals), so this is instrumentation and not a change.
+
+Opening, ranked by variance share of the static evaluation:
+
+| term | sd | variance share | r against depth-4 search |
+| --- | --- | --- | --- |
+| mat_b | 109.6 | 30.7% | +0.082 |
+| mat_n | 112.7 | 23.3% | +0.016 |
+| mat_q | 43.2 | 15.3% | +0.011 |
+| mat_p | 29.8 | 4.4% | +0.305 |
+| mat_r | 36.7 | 2.9% | +0.102 |
+| shield | 21.5 | -2.9% | -0.004 |
+| pst_p | 15.1 | -2.6% | +0.142 |
+| pst_n | 16.5 | -1.1% | +0.041 |
+| mob_b | 13.7 | -1.1% | +0.043 |
+| everything else | below 10 | below 1% each | below 0.3 in magnitude |
+
+The material terms carry 77% of the opening's variance and are almost uncorrelated with what the
+search concludes. Bishop and knight material alone carry 54% at correlations of +0.08 and +0.02.
+
+Removal test on the opening (static sd 101.0, search sd 61.7, slope 0.184, r 0.301):
+
+| terms removed | sd | r against depth 4 | slope |
+| --- | --- | --- | --- |
+| none | 101.0 | 0.301 | 0.184 |
+| mat_b | 125.2 | 0.172 | 0.085 |
+| mat_n | 133.7 | 0.214 | 0.099 |
+| mat_b and mat_n | 68.5 | 0.288 | 0.259 |
+| all material | 29.9 | 0.216 | 0.446 |
+
+Removing either material term alone *raises* the dispersion, because bishop and knight material
+offset each other in imbalanced positions; removing both drops the opening's static sd from 101.0
+to 68.5, which is close to the search's own 61.7. So the opening's over-dispersion is a material
+scaling problem and it is separable from the discrimination problem: the correlation barely moves
+(0.301 to 0.288) when the scale is fixed, so scaling material alone would not make the opening
+eval informative. Pawn material is the exception among material terms, correlating +0.305 in the
+opening where bishop and knight material correlate near zero.
+
+Middlegame and endgame for reference: middlegame is dominated by mat_q (48.0% share, r +0.464) and
+mat_b (14.8%, +0.201); endgame by mat_q (37.4%, +0.520), mat_r (21.0%, +0.357) and mat_p (14.4%,
++0.386), with passed pawns at 4.6% and r +0.358. Nothing in those phases is both large and
+uninformative the way bishop and knight material is in the opening.
+
+Raw data: tools/results/eval_terms_by_phase_3800pos.jsonl.

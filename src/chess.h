@@ -104,6 +104,7 @@ void eval_features(const Position *p, double *f);
 int eval_nfeatures(void);
 const char *eval_feature_name(int i);
 int eval_load_weights(const char *path);
+void eval_terms(const Position *p, double *out);
 int evaluate_nnue(const Position *p);
 double bench_nnue(const Position *p, int iterations, int which);
 extern int g_use_nnue;
