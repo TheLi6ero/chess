@@ -942,3 +942,64 @@ Default stays 0. It is not applied and no match has been run.
 Three tiers, because the cost is the match and not the measurement: a delta of 0.01 or more gets a
 full match, 0.005 to 0.01 gets a short 400 to 600 game match that continues only if clearly
 positive, and below 0.005 is skipped.
+
+## Constrained weight fit
+
+The unconstrained fit is unusable: it returns a queen value of 238 against a rook of 424, a
+negative shield weight, and minors at 210 and 254. Those are multicollinearity artefacts, not
+findings, and applying them would have the engine trading its queen for a rook. Recorded here
+because it is exactly the kind of result that looks like a win and destroys the engine.
+
+The constrained version holds material fixed at its current values, where the collinearity bites and
+where we already know the numbers are approximately right, and fits the seventeen non-material terms
+with explicit bounds: each weight is confined to between a quarter and four times its current value,
+with its sign preserved. Held-out figures are a split-half fit, with the current weights scored on
+the same half.
+
+| phase | current, held out | constrained fit | unconstrained ceiling |
+| --- | --- | --- | --- |
+| opening | 0.448 | 0.514 | 0.578 |
+| middlegame | 0.817 | 0.844 | 0.850 |
+| endgame | 0.924 | 0.925 | 0.935 |
+
+About two thirds of the opening gap survives the constraint, all of the middlegame gap, and none of
+the endgame gap. The opening is worth +0.066 of held-out correlation and costs zero nodes per
+second, because it is constants only.
+
+Fitted non-material weights, opening, ranked by movement, with several terms sitting on a bound
+which is itself informative:
+
+| term | fitted | current |
+| --- | --- | --- |
+| pst_kmg | 4.00 (bound) | 1.00 |
+| passed | 3.84 | 1.00 |
+| doubled | -32.4 | -12.0 |
+| pst_p | 1.79 | 1.00 |
+| shield | 0.25 (bound) | 1.00 |
+| pst_r, pst_q, pst_keg | 0.25 (bound) | 1.00 |
+| mob_q | 0.19 (bound) | 0.75 |
+| mob_n | 1.13 (bound) | 4.50 |
+| tempo | 15.03 | 10.0 |
+| bishoppair | 40.5 | 30.0 |
+| mob_b | 3.13 | 4.50 |
+| pst_n | 1.27 | 1.00 |
+| isolated | -16.2 | -15.0 |
+| pst_b | 0.94 | 1.00 |
+| mob_r | 1.57 | 1.50 |
+
+The middlegame and endgame fits ask for different things again - middlegame wants tempo 40, mob_r
+6.0, bishoppair 110 and pst_q 4.0, endgame wants isolated -60 and pst_keg 3.66 - so a single global
+set cannot serve all three and any adopted set needs a phase taper to be usable.
+
+Three reasons this is a candidate and not an answer: it is fitted against Stockfish's static eval,
+which is not the same as playing better; many terms sit on their bounds, so the fit wants to move
+further than the bounds allow and the numbers are bound-limited rather than converged; and the
+per-phase disagreement means the taper is a design decision, not a fitted quantity.
+
+Nothing is applied. Defaults are unchanged.
+
+King safety is shelved rather than rejected: the second formulation fixed the sign and the feature
+now correlates positively with the reference, but it costs 10% nodes per second at weight 8 for
++0.007 of correlation, which is the futility family's cost order, and the whole lesson of this work
+is that per-node cost eats the conversion. It stays in the tree at weight 0 and we return to it if
+the weight set does not pay.
