@@ -1129,3 +1129,54 @@ taper, which should return the recovered cost and nothing else. The default path
 either way, and the taper stays behind the define.
 
 Left unbuilt until the 1200-game decision so the machine stays clean for the match.
+
+## Clock match at 1200 games: stop and report
+
+The rule set before the match was: at 1200 games, B at 54% or better continues, 52.5 to 54% extends
+to 1800, 51 to 52% stops and reports, below 51% stops and reports rejected. B finished at 51.8%,
+so the match stops here and this is the report. Nothing was run alongside it and no variant was
+tried.
+
+| metric | A | B |
+| --- | --- | --- |
+| games | 1200 | 1200 |
+| score | 48.2% (319 W, 518 D, 363 L) | 51.8% |
+| modeled Elo | -12.7 | +12.7, 1 sigma 7.6, 95% -2.1 to +27.6 |
+| LLR | +0.90 | |
+| draw rate | 43.2% | |
+| mean game length | 106.8 plies | |
+| nodes per move | 108,504 | 107,555 |
+| depth per move | 9.56 | 9.27 |
+
+Colour split: A scored 48.7% as white and 47.7% as black, so the result is not a colour artefact.
+The 1 sigma of 7.6 is computed from the observed game-score variance, which accounts for the 43%
+draw rate; the plain binomial approximation that ignores draws gives 10.0, and either way the
+interval contains zero.
+
+The mechanism holds at 1200 games and is the part worth carrying forward. B searches 0.29 plies
+shallower per move, measured per game as -0.300 with a 1 sigma of 0.012, at 0.9% fewer nodes per
+move, and still scores above even. So the taper's gain is better move selection at equal depth, not
+more search, and the 2.3% NPS cost has been paid out of search depth and not yet given back.
+
+The ply-24 split sharpens it:
+
+| | value |
+| --- | --- |
+| mean eval at ply 24, A's side, A white | +23 cp |
+| mean eval at ply 24, A's side, A black | +11 cp |
+| games level at ply 24 (n = 600) | A 46.5% (147 W, 264 D, 189 L), modeled +24.4 for B |
+
+A is about 17 cp ahead at ply 24 on its own eval, on average, and B's whole edge lives in the 600
+games that were level there: 53.5% for B in those, against 48.2% overall for A. The opening was where
+held-out correlation moved most (+0.069) and it did not produce an opening gain; the gain shows up in
+the games that survive the opening level.
+
+What this does and does not establish. It does not establish that the taper is worth its cost: the
+interval spans -2.1 to +27.6 modeled Elo, so the honest reading is "positive, unresolved". It does
+establish where the effect is, and it makes the cost the obvious next thing to remove, because the
+refactor described above returns about 0.30 plies with no eval change, which is 3 to 4 modeled Elo
+at this engine's measured rate.
+
+The taper stays behind `-DTAPER_WEIGHTS` and off by default. No default is changed and nothing is
+merged. Rows and log are in `tools/results/taper_clock_1200.jsonl` and `.log`; the 600-game
+checkpoint rows are the first 603 rows of the same file.
