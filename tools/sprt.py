@@ -62,7 +62,7 @@ def open_engine(cmd, options):
     return eng
 
 
-def play_game(white, black, fen, limit, maxply, base=0.0, inc=0.0, track_nodes=False):
+def play_game(white, black, fen, limit, maxply, base=0.0, inc=0.0, track_nodes=False, extra=None):
     """Play one game. With a node limit, both sides get that many nodes per move.
     With a time control, the harness keeps both clocks and the engines get
     wtime/btime/winc/binc, so each manages its own time. Returns
@@ -132,8 +132,29 @@ def play_game(white, black, fen, limit, maxply, base=0.0, inc=0.0, track_nodes=F
         mv = pv[0] if pv else None
         if mv is None or mv not in board.legal_moves:
             return None, plies, "illegal-move", str(mv), nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black, eval24_white, eval24_black
+        # Read-only instrumentation for the report: queenside castling by each
+        # side, and the lowest non-pawn material (in pawns) either side reached,
+        # which is the marker for whether the game ever became an endgame.
+        if extra is not None:
+            if board.is_castling(mv) and mv.to_square in (chess.C1, chess.C8):
+                if board.turn == chess.WHITE:
+                    extra["qs_white"] = extra.get("qs_white", 0) + 1
+                else:
+                    extra["qs_black"] = extra.get("qs_black", 0) + 1
         board.push(mv)
         plies += 1
+        if extra is not None:
+            npm = 0
+            for pc in board.piece_map().values():
+                if pc.piece_type == chess.KNIGHT or pc.piece_type == chess.BISHOP:
+                    npm += 3
+                elif pc.piece_type == chess.ROOK:
+                    npm += 5
+                elif pc.piece_type == chess.QUEEN:
+                    npm += 9
+            if npm < extra.get("npm_min", 99):
+                extra["npm_min"] = npm
+                extra["npm_min_ply"] = plies
     if not board.is_game_over(claim_draw=False):
         return 0.5, plies, "capped", "", nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black, eval24_white, eval24_black
     r = board.outcome().result()
@@ -268,7 +289,8 @@ def main():
                 eb = open_engine(args.b.split(), opts)
                 white, black = (ea, eb) if a_colour == "white" else (eb, ea)
                 try:
-                    score, plies, how, detail, nw, nb, mw, mb, dw, db, e24w, e24b = play_game(white, black, fen, limit, args.maxply, base, inc, track_nodes=True)
+                    extra = {}
+                    score, plies, how, detail, nw, nb, mw, mb, dw, db, e24w, e24b = play_game(white, black, fen, limit, args.maxply, base, inc, track_nodes=True, extra=extra)
                 finally:
                     ea.quit()
                     eb.quit()
@@ -296,7 +318,11 @@ def main():
                                           "nodes_b": nbb, "moves_b": mbb,
                                           "depth_a": da, "depth_b": dbb,
                                           "eval24_a": (e24w if a_colour == "white" else e24b),
-                                          "eval24_b": (e24b if a_colour == "white" else e24w)}) + "\n")
+                                          "eval24_b": (e24b if a_colour == "white" else e24w),
+                                          "qs_a": (extra.get("qs_white", 0) if a_colour == "white" else extra.get("qs_black", 0)),
+                                          "qs_b": (extra.get("qs_black", 0) if a_colour == "white" else extra.get("qs_white", 0)),
+                                          "npm_min": extra.get("npm_min"),
+                                          "npm_min_ply": extra.get("npm_min_ply")}) + "\n")
                     out.flush()
                 if not args.quiet and test.n % 20 == 0:
                     n, w, d, l, pct, elo, err, llr = test.report()
