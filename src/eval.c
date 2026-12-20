@@ -349,11 +349,38 @@ void eval_features(const Position *p, double *f) {
     f[F_TEMPO] = (p->side == WHITE) ? 1.0 : -1.0;
 }
 
+
+/* Phase-tapered weight sets, fitted per phase against Stockfish's static eval
+   with material held fixed and the non-material terms bounded to 0 to 8x their
+   previous values with sign preserved. Off by default: TAPER_WEIGHTS selects the
+   tapered set, otherwise the single eval_w table above is used unchanged.
+   The taper is keyed on the fullmove number, which approximates the phase split
+   used for the fit (opening up to move 12, endgame by material) without a second
+   pass over the board. */
+#ifdef TAPER_WEIGHTS
+static const double w_open[NFEAT] = {100.0000, 320.0000, 330.0000, 500.0000, 900.0000, 1.7112, 1.4375, 0.8728, 0.0000, 0.0000, 8.0000, 0.0000, 0.0000, 2.8878, 1.2394, 0.0000, -28.5091, -17.4283, 3.7780, 33.0555, 0.0000, 0.0000, 0.0000, 15.5384};
+static const double w_mid[NFEAT]  = {100.0000, 320.0000, 330.0000, 500.0000, 900.0000, 0.6778, 1.9651, 4.7899, 0.0000, 6.1422, 3.6848, 0.6398, 9.0757, 7.6386, 7.5146, 2.8111, -0.0000, -34.2961, 0.9674, 118.3035, 0.4876, 0.0000, 0.0000, 41.6011};
+static const double w_end[NFEAT]  = {100.0000, 320.0000, 330.0000, 500.0000, 900.0000, 0.5309, 0.0000, 2.0478, 2.4767, 8.0000, 0.0000, 3.6882, 0.0000, 0.0000, 0.0000, 0.0000, -0.0000, -79.2037, 1.0736, 3.0000, 0.0000, 0.0000, 0.0000, 11.5739};
+#endif
+
 int evaluate(const Position *p) {
     if (g_use_nnue) return evaluate_nnue(p);
     double f[NFEAT], s = 0.0;
     eval_features(p, f);
+#ifdef TAPER_WEIGHTS
+    /* opening set at full strength to move 8, blended into the middlegame set by
+       move 16, then into the endgame set between moves 40 and 60 */
+    int fm = p->fullmove;
+    double g1 = (fm - 8) / 8.0;
+    if (g1 < 0) g1 = 0; if (g1 > 1) g1 = 1;
+    double e = (fm - 40) / 20.0;
+    if (e < 0) e = 0; if (e > 1) e = 1;
+    double wo = 1.0 - g1, wmi = g1 * (1.0 - e), we = g1 * e;
+    for (int i = 0; i < NFEAT; i++)
+        s += f[i] * (wo * w_open[i] + wmi * w_mid[i] + we * w_end[i]);
+#else
     for (int i = 0; i < NFEAT; i++) s += f[i] * eval_w[i];
+#endif
     int score = (int)(s >= 0 ? s + 0.5 : s - 0.5);
     return (p->side == WHITE) ? score : -score;
 }

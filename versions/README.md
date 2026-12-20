@@ -1003,3 +1003,54 @@ now correlates positively with the reference, but it costs 10% nodes per second 
 +0.007 of correlation, which is the futility family's cost order, and the whole lesson of this work
 is that per-node cost eats the conversion. It stays in the tree at weight 0 and we return to it if
 the weight set does not pay.
+
+## Bound sensitivity
+
+Same split-half held-out setup, three bound regimes on the seventeen non-material terms, material
+still held fixed:
+
+| bounds | opening | middlegame | endgame |
+| --- | --- | --- | --- |
+| current weights | 0.448 | 0.817 | 0.924 |
+| 0.25 to 4x, sign kept | 0.514 | 0.844 | 0.925 |
+| 0 to 8x, sign kept | 0.528 | 0.845 | 0.926 |
+| -8 to 8x, sign free | 0.543 | 0.845 | 0.930 |
+| unconstrained ceiling | 0.578 | 0.850 | 0.935 |
+
+The bounds cost about 0.029 of opening correlation, and freeing the sign buys another 0.015 on top.
+So the earlier set was bound-limited rather than converged. Middlegame and endgame are insensitive
+to all of it. The sign-free variant is not adopted even though it scores best, for the same reason
+the unconstrained fit was rejected: it can invert terms, and a term whose sign contradicts its
+meaning cannot be maintained by anyone reading the code later.
+
+## Phase-tapered weight set, built and measured as a binary
+
+One commit, three fitted weight sets (the 0 to 8x sign-kept variant, since it keeps every term's
+meaning), blended by fullmove number: the opening set at full strength to move 8, blended into the
+middlegame set by move 16, then into the endgame set between moves 40 and 60. Material is unchanged
+in all three sets, as in the fit. Behind `-DTAPER_WEIGHTS`, off by default.
+
+Gate 0 run on the build itself, on the held-out half, which is the number that matters because a
+taper is not the same thing as three separate fits:
+
+| phase | current | tapered build | per-phase fit in isolation |
+| --- | --- | --- | --- |
+| opening | 0.448 | 0.517 | 0.528 |
+| middlegame | 0.817 | 0.850 | 0.845 |
+| endgame | 0.924 | 0.928 | 0.926 |
+| all | 0.851 | 0.873 | - |
+
+The taper keeps essentially all of the per-phase gain: +0.069 in the opening, +0.033 in the
+middlegame, +0.004 in the endgame, +0.022 overall. Cost: nodes per second fall 2.3% at depth 10 and
+1.9% at depth 11, which is the blended weight vector costing two extra multiplies per feature; nodes
+to reach the same depth fall 9.4% and 10.8%, which is not a screening signal for an eval change and
+is recorded only for completeness.
+
+The weight findings, stated plainly because they are the first actionable eval result here: the king
+middlegame PST wants four times its current weight and sat on the bound even at 4x, passed pawns
+want 3.8 times, doubled pawns want -32 against -12, and the rook, queen and king-endgame PSTs want
+to be near zero, which suggests they carry little useful signal and may be harmful.
+
+The caveat, next to the candidate and not in a footnote: this is correlation with Stockfish's static
+eval, not playing strength. Texel tuning to game outcomes already returned nothing in this project,
+so a match is the only thing that settles whether any of it converts.
