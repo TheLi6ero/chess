@@ -1511,3 +1511,32 @@ than run to 1600.
 v3 is the corrected version and the one that should have been built: v1 with exactly one set swapped,
 `w_open` and `w_mid` fitted, and the third set the original hand-written endgame weights, blended
 exactly as v1 blends. Rows and log are in `tools/results/v2_clock_400_stopped.jsonl` and `.log`.
+
+## v3: three sets with the original endgame weights, verified and gated
+
+`TAPER_END_ORIG` keeps the taper at three sets but puts the original hand-written weights in the
+third one: `w_open` and `w_mid` fitted as before, `w_end_orig` the original defaults, blended exactly
+as v1 blends. v1's code path is untouched, so v1 and the default build are unchanged binaries.
+
+Verification, both checks exact:
+
+- At fullmove 61 to 100 the blend sits fully on the third set, and v3's eval is identical to the
+  default build on all 1,600 positions. That is the check that proves the right set went in.
+- At fullmove 10 to 39 v3's eval is identical to v1 on all 1,200 positions.
+- v3 differs from v1 on all 1,600 endgame positions, so the swap is live.
+- v1 still builds to md5 9ac426a53f152ab64fd3c56cb1f2fa6d and the default path to
+  b5935637aedb9ad3859e13f0e848ed32, both unchanged.
+
+Gate 0 against Stockfish's static eval, same 3,495 positions:
+
+| phase | default | v1 | v2 | v3 |
+| --- | --- | --- | --- | --- |
+| opening | 0.468 | 0.540 | 0.540 | 0.540 |
+| middlegame | 0.808 | 0.839 | 0.836 | 0.837 |
+| endgame | 0.918 | 0.923 | 0.920 | 0.920 |
+| all | 0.848 | 0.869 | 0.864 | 0.865 |
+
+v3 keeps the opening gain in full, gives up 0.002 of middlegame and 0.003 of endgame against v1, and
+sits 0.004 below v1 overall. The endgame figure is 0.920 rather than the default's 0.918 because
+endgame-labelled positions with a fullmove below 60 still get the middlegame blend, which is the same
+phase-and-fullmove mismatch already recorded.
