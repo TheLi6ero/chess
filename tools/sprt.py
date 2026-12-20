@@ -141,6 +141,11 @@ def play_game(white, black, fen, limit, maxply, base=0.0, inc=0.0, track_nodes=F
                     extra["qs_white"] = extra.get("qs_white", 0) + 1
                 else:
                     extra["qs_black"] = extra.get("qs_black", 0) + 1
+            elif board.is_castling(mv) and mv.to_square in (chess.G1, chess.G8):
+                if board.turn == chess.WHITE:
+                    extra["ks_white"] = extra.get("ks_white", 0) + 1
+                else:
+                    extra["ks_black"] = extra.get("ks_black", 0) + 1
         board.push(mv)
         plies += 1
         if extra is not None:
@@ -321,6 +326,8 @@ def main():
                                           "eval24_b": (e24b if a_colour == "white" else e24w),
                                           "qs_a": (extra.get("qs_white", 0) if a_colour == "white" else extra.get("qs_black", 0)),
                                           "qs_b": (extra.get("qs_black", 0) if a_colour == "white" else extra.get("qs_white", 0)),
+                                          "ks_a": (extra.get("ks_white", 0) if a_colour == "white" else extra.get("ks_black", 0)),
+                                          "ks_b": (extra.get("ks_black", 0) if a_colour == "white" else extra.get("ks_white", 0)),
                                           "npm_min": extra.get("npm_min"),
                                           "npm_min_ply": extra.get("npm_min_ply")}) + "\n")
                     out.flush()
