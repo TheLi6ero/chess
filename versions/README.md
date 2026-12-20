@@ -306,6 +306,14 @@ test was first written after the move was made, so skipping a move with `continu
 board modified. The symptom was a false mate score at depth 3. It now sits before the move is
 made and only fires once a legal move has already been searched.
 
+That is a named class of error, not a one-off. The test itself was wrong, not the engine: a
+condition was evaluated in the wrong place in the move cycle, so the action taken on it
+(`continue`) left state behind. It was caught before any measurement, by the fixed-depth check
+that compares scores and best moves rather than by any match result. The SEE comparisons that
+were void earlier in this file failed the same way - the measuring code was wrong while the
+engine was right - which is why every candidate is now checked at a fixed depth, and the
+harness is scored from engine A's result in both colours, before a match is spent on it.
+
 ### SPRT(0,5) result: accepted
 
 150,000 nodes per move, 4,000-position book, each opening played with colours swapped, every
@@ -322,6 +330,10 @@ This is a node-limited checkpoint, not a rating. The 26.6% and 28.9% node saving
 fixed node count, which is what the mechanism predicts. It has not been measured on a clock,
 and the change does add a static evaluation at depth 3 and below, which a node-limited test
 does not price. A clock measurement is owed before this is called a gain in playing strength.
+
+Read the next section before quoting the +35.5. The clock measurement that followed it is
++11.0, and +11.0 is the number for playing strength; +35.5 is what the same change is worth
+when a node limit is what stops the search.
 
 ### Clock measurement: 0.1 s a move, 1,200 games
 
