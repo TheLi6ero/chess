@@ -1,0 +1,17 @@
+False-cutoff probe, ten positions, full search to depth 10, cutoffs summed per depth.
+Probe build searches the skipped subtree instead of pruning it and records whether the
+true score reached alpha. The probe tree is therefore the unpruned tree.
+
+build (razoring off unless noted)   nodes vs plain d10/d11   d1 cutoffs/wrong   d2 cutoffs/wrong   d3 cutoffs/wrong
+a100_b120 futility only             -26.8% / -28.0%          2685393 / 0.0024%   284913 / 0.0446%   77530 / 0.0206%
+a75_b0                              -47.3% / -44.5%          3017439 / 0.0039%   490676 / 0.1826%   193349 / 0.1422%
+a100_b0                             -46.6% / -42.0%          2972430 / 0.0034%   479145 / 0.1703%   188674 / 0.1373%
+a25_b0                              -54.5% / -48.2%          3227711 / 0.0077%   530010 / 0.2479%   216227 / 0.2072%
+
+razoring alone, same run, current build: d1 55124 cutoffs / 328 wrong = 0.5950%,
+d2 3725 cutoffs / 38 wrong = 1.0201%. Razoring contributes 0.3% of node saving at depth 10
+and 0.9% at depth 11 (futility alone -26.8%, futility plus razoring -26.6%).
+
+Depth 8 run, same builds, for reference: a100_b120 futility d1 0.00064% d2 0.0452% d3 0.0205%;
+a100_b0 d1 0.0013% d2 0.1618% d3 0.2086%; a75_b0 d1 0.0023% d2 0.1771% d3 0.2126%;
+a25_b0 d1 0.0049% d2 0.2576% d3 0.2597%.

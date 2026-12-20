@@ -359,3 +359,58 @@ not.
 Decision: the flag stays off by default. `-DFUTILITY` is not in the Makefile; it has to be
 passed explicitly, and it was not flipped after this measurement. A default flip is Main's call,
 not a measurement step.
+
+## Margin sweep on futility pruning: measurements, no decision yet
+
+The accepted futility margin is `100 + 120 * depth` in src/search.c. This sweep makes both
+terms compile-time settable (`-DFUT_BASE`, `-DFUT_SLOPE`) and measures the three axes
+separately: node saving, nodes per second, and pruning accuracy. Ten fixed positions, depths 10
+and 11, plain build as the baseline. Defaults are unchanged: the parameterised source builds a
+plain binary byte-identical to `./engine` and a futility binary byte-identical to the previous
+one, and both were confirmed behaviourally identical at fixed depth before the sweep ran.
+
+Node saving against the plain build, razoring compiled out of every row (`-DNO_RAZOR`):
+
+| margin | depth 10 | depth 11 | nps vs plain |
+| --- | --- | --- | --- |
+| 25 + 0*depth | -54.5% | -48.2% | -15.8% / -15.4% |
+| 50 + 0*depth | -47.1% | -40.9% | -14.6% / -14.4% |
+| 75 + 0*depth | -47.3% | -44.5% | -14.3% / -14.7% |
+| 100 + 0*depth | -46.6% | -42.0% | -14.1% / -12.3% |
+| 150 + 0*depth | -39.1% | -38.4% | -12.8% / -13.2% |
+| 200 + 0*depth | -38.2% | -35.0% | -14.3% / -14.8% |
+| 100 + 30*depth | -40.8% | -37.9% | -12.2% / -13.0% |
+| 100 + 60*depth | -34.1% | -33.6% | -12.2% / -13.9% |
+| 100 + 120*depth (current) | -26.8% | -28.0% | -13.7% / -12.4% |
+| 200 + 120*depth | -28.7% | -22.3% | -12.5% / -12.9% |
+
+The slope is the lever, not the constant: dropping b from 120 to 0 is worth about 20 points of
+node saving at a=100, while moving a from 50 to 200 at b=0 is worth 9. Nodes per second sit 12
+to 16% below the plain build for every margin, which is the cost of the static evaluation call
+itself rather than of the pruning decisions.
+
+Pruning accuracy, measured with a `-DFUT_PROBE` build that searches each skipped subtree instead
+of pruning it and records whether the true score would have reached alpha. Ten positions, full
+search to depth 10, per-depth cutoff counts:
+
+| margin (razoring off) | depth 1 | depth 2 | depth 3 |
+| --- | --- | --- | --- |
+| 100 + 120*depth | 2,685,393 cutoffs, 0.0024% wrong | 284,913, 0.0446% | 77,530, 0.0206% |
+| 75 + 0*depth | 3,017,439, 0.0039% | 490,676, 0.1826% | 193,349, 0.1422% |
+| 100 + 0*depth | 2,972,430, 0.0034% | 479,145, 0.1703% | 188,674, 0.1373% |
+| 25 + 0*depth | 3,227,711, 0.0077% | 530,010, 0.2479% | 216,227, 0.2072% |
+
+The error is concentrated where the slope acts: depth 1 is right to within 0.008% everywhere,
+while removing the slope multiplies the depth-2 error by 3.8 and the depth-3 error by 6.7. Even
+so, every configuration is right more than 99.7% of the time at the cutoff itself, so this test
+does not by itself explain the score drift at fixed depth - a 0.2% per-node error compounds over
+a tree that is 46% smaller, and the probe cannot see that compounding.
+
+Razoring, measured the same way on the current build: 55,124 cutoffs at depth 1 with 328 wrong
+(0.595%) and 3,725 at depth 2 with 38 wrong (1.020%). It is wrong 15 to 25 times more often than
+futility at the same depth, and it contributes 0.3% of the node saving at depth 10 and 0.9% at
+depth 11. Measured, it is close to pure cost.
+
+Raw data: tools/results/margin_sweep_fixed_depth_razoring_off.jsonl,
+margin_sweep_fixed_depth_razoring_on.jsonl, margin_sweep_probe.txt. No default changed and no
+candidate accepted; the choice of margin is still open.
