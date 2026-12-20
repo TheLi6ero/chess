@@ -74,6 +74,8 @@ def play_game(white, black, fen, limit, maxply, base=0.0, inc=0.0, track_nodes=F
     nodes_white = nodes_black = moves_white = moves_black = 0
     depth_white = depth_black = 0
     eval24_white = eval24_black = None
+    e60_white = e60_black = None
+    e40_white = e40_black = None
     while plies < maxply:
         if board.is_game_over(claim_draw=False):
             break
@@ -90,7 +92,7 @@ def play_game(white, black, fen, limit, maxply, base=0.0, inc=0.0, track_nodes=F
                     white_clock=max(wt, 0.001), black_clock=max(bt, 0.001),
                     white_inc=inc, black_inc=inc))
         except chess.engine.EngineError as ex:
-            return None, plies, "engine-error", repr(ex), nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black, eval24_white, eval24_black
+            return None, plies, "engine-error", repr(ex), nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black, eval24_white, eval24_black, e60_white, e60_black, e40_white, e40_black
         # Charge the engine's own reported think time when it gives one, so the
         # harness overhead (process start, pipe traffic) is not billed to the
         # engine. Falls back to wall time.
@@ -102,11 +104,27 @@ def play_game(white, black, fen, limit, maxply, base=0.0, inc=0.0, track_nodes=F
             if board.turn == chess.WHITE:
                 wt += inc - dt
                 if wt <= 0:
-                    return 0.0, plies, "timeout-white", "%.3f" % wt, nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black, eval24_white, eval24_black
+                    return 0.0, plies, "timeout-white", "%.3f" % wt, nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black, eval24_white, eval24_black, e60_white, e60_black, e40_white, e40_black
             else:
                 bt += inc - dt
                 if bt <= 0:
-                    return 1.0, plies, "timeout-black", "%.3f" % bt, nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black, eval24_white, eval24_black
+                    return 1.0, plies, "timeout-black", "%.3f" % bt, nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black, eval24_white, eval24_black, e60_white, e60_black, e40_white, e40_black
+        if track_nodes and board.fullmove_number in (40, 41):
+            sc = info.get("score")
+            if sc is not None:
+                v = sc.pov(board.turn).score(mate_score=10000)
+                if board.turn == chess.WHITE and e40_white is None:
+                    e40_white = v
+                elif board.turn == chess.BLACK and e40_black is None:
+                    e40_black = v
+        if track_nodes and board.fullmove_number in (60, 61):
+            sc = info.get("score")
+            if sc is not None:
+                v = sc.pov(board.turn).score(mate_score=10000)
+                if board.turn == chess.WHITE and e60_white is None:
+                    e60_white = v
+                elif board.turn == chess.BLACK and e60_black is None:
+                    e60_black = v
         if track_nodes and plies in (24, 25):
             sc = info.get("score")
             if sc is not None:
@@ -131,7 +149,22 @@ def play_game(white, black, fen, limit, maxply, base=0.0, inc=0.0, track_nodes=F
         pv = info.get("pv") or []
         mv = pv[0] if pv else None
         if mv is None or mv not in board.legal_moves:
-            return None, plies, "illegal-move", str(mv), nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black, eval24_white, eval24_black
+            return None, plies, "illegal-move", str(mv), nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black, eval24_white, eval24_black, e60_white, e60_black, e40_white, e40_black
+        if extra is not None and "mat40" not in extra and board.fullmove_number >= 40:
+            val = {chess.PAWN: 100, chess.KNIGHT: 320, chess.BISHOP: 330,
+                   chess.ROOK: 500, chess.QUEEN: 900, chess.KING: 0}
+            m = 0
+            for sq, pc in board.piece_map().items():
+                m += val[pc.piece_type] * (1 if pc.color == chess.WHITE else -1)
+            extra["mat40"] = m
+        if extra is not None and "mat60" not in extra and board.fullmove_number >= 60:
+            val = {chess.PAWN: 100, chess.KNIGHT: 320, chess.BISHOP: 330,
+                   chess.ROOK: 500, chess.QUEEN: 900, chess.KING: 0}
+            m = 0
+            for sq, pc in board.piece_map().items():
+                m += val[pc.piece_type] * (1 if pc.color == chess.WHITE else -1)
+            extra["mat60"] = m
+            extra["fm60_ply"] = plies
         # Read-only instrumentation for the report: queenside castling by each
         # side, and the lowest non-pawn material (in pawns) either side reached,
         # which is the marker for whether the game ever became an endgame.
@@ -161,11 +194,11 @@ def play_game(white, black, fen, limit, maxply, base=0.0, inc=0.0, track_nodes=F
                 extra["npm_min"] = npm
                 extra["npm_min_ply"] = plies
     if not board.is_game_over(claim_draw=False):
-        return 0.5, plies, "capped", "", nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black, eval24_white, eval24_black
+        return 0.5, plies, "capped", "", nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black, eval24_white, eval24_black, e60_white, e60_black, e40_white, e40_black
     r = board.outcome().result()
     if r == "1/2-1/2":
-        return 0.5, plies, "draw", "", nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black, eval24_white, eval24_black
-    return (1.0 if r == "1-0" else 0.0), plies, "mate", "", nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black, eval24_white, eval24_black
+        return 0.5, plies, "draw", "", nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black, eval24_white, eval24_black, e60_white, e60_black, e40_white, e40_black
+    return (1.0 if r == "1-0" else 0.0), plies, "mate", "", nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black, eval24_white, eval24_black, e60_white, e60_black, e40_white, e40_black
 
 
 def elo_of(score):
@@ -295,7 +328,7 @@ def main():
                 white, black = (ea, eb) if a_colour == "white" else (eb, ea)
                 try:
                     extra = {}
-                    score, plies, how, detail, nw, nb, mw, mb, dw, db, e24w, e24b = play_game(white, black, fen, limit, args.maxply, base, inc, track_nodes=True, extra=extra)
+                    score, plies, how, detail, nw, nb, mw, mb, dw, db, e24w, e24b, e60w, e60b, e40w, e40b = play_game(white, black, fen, limit, args.maxply, base, inc, track_nodes=True, extra=extra)
                 finally:
                     ea.quit()
                     eb.quit()
@@ -329,7 +362,13 @@ def main():
                                           "ks_a": (extra.get("ks_white", 0) if a_colour == "white" else extra.get("ks_black", 0)),
                                           "ks_b": (extra.get("ks_black", 0) if a_colour == "white" else extra.get("ks_white", 0)),
                                           "npm_min": extra.get("npm_min"),
-                                          "npm_min_ply": extra.get("npm_min_ply")}) + "\n")
+                                          "npm_min_ply": extra.get("npm_min_ply"),
+                                          "mat60": extra.get("mat60"),
+                                          "mat40": extra.get("mat40"),
+                                          "eval40_a": (e40w if a_colour == "white" else e40b),
+                                          "eval40_b": (e40b if a_colour == "white" else e40w),
+                                          "eval60_a": (e60w if a_colour == "white" else e60b),
+                                          "eval60_b": (e60b if a_colour == "white" else e60w)}) + "\n")
                     out.flush()
                 if not args.quiet and test.n % 20 == 0:
                     n, w, d, l, pct, elo, err, llr = test.report()
