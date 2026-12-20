@@ -449,3 +449,46 @@ clock, and then the score itself, say anything about strength.
 Attribution note: this match compared the margin change and the razoring removal together.
 Razoring removal is its own commit (feffa4e) and stands on the accuracy evidence independently.
 The margin stays at `100 + 120*depth`, unchanged, and no default was flipped.
+
+## Where the static evaluation is least informative
+
+Static eval against the engine's own search score at depths 2, 3 and 4, on positions taken from
+games the engine actually played: 25,190 positions harvested from 232 self-play games at 20,000
+nodes a move, sampled to 1,500 per phase (4,335 after dropping mate scores), plus 688 positions
+from the ten games against full-strength Stockfish. Same build as the branch, futility on,
+razoring off.
+
+Correlation, mean absolute error and bias of static eval against the search score:
+
+| phase | depth 2 | depth 3 | depth 4 | sign wrong at depth 4 |
+| --- | --- | --- | --- | --- |
+| opening | r 0.346, mae 38.7, bias +23.3 | r 0.298, mae 43.4, bias +21.4 | r 0.297, mae 44.4, bias +22.5 | 19.5% |
+| middlegame | r 0.906, mae 87.1, bias +35.4 | r 0.902, mae 97.6, bias +27.6 | r 0.898, mae 104.4, bias +30.5 | 9.8% |
+| endgame | r 0.972, mae 111.5, bias +34.5 | r 0.967, mae 146.8, bias +12.0 | r 0.965, mae 168.8, bias +22.3 | 2.5% |
+
+By ply, which is where the shape of the problem shows:
+
+| plies | depth-4 correlation | sign wrong |
+| --- | --- | --- |
+| 1-12 | 0.257 | 18.2% |
+| 13-24 | 0.329 | 19.8% |
+| 25-40 | 0.525 | 13.9% |
+| 41-70 | 0.859 | 8.3% |
+
+The ten Stockfish games show the same shape on their own: opening r 0.44 to 0.51 with 11 to 18%
+sign errors, middlegame r 0.87 to 0.89, endgame r 0.98 with none. Their bias is larger, +51
+overall and +61 in the middlegame.
+
+Two findings. First, the evaluation is least informative exactly where the losses happen: the
+opening and the early middlegame, correlation near 0.3 and about one position in five with the
+wrong sign, against 0.97 and 2.5% by the endgame. Second, the bias is positive everywhere,
++22 to +45 cp, and largest in the early middlegame, which says the search finds something the
+static evaluation does not value at all - the side to move's initiative.
+
+Sub-slices worth noting: positions with an isolated queen pawn are worse than without one in the
+middlegame (r 0.728 against 0.893 at depth 4), though the detector is loose and matches 79% of
+middlegame positions, so treat it as a lead rather than a result. Positions where the side to
+move is in check are not worth reading: the static eval is meaningless there by construction.
+
+Raw data: tools/results/eval_phase_selfplay_4364pos.jsonl and eval_phase_stockfish_698pos.jsonl.
+No code changed; this is a diagnostic.
