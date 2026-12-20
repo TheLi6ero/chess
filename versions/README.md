@@ -858,3 +858,87 @@ correlates with overextension rather than with danger. The cost also needs fixin
 worth measuring - a bitmask for the king zone instead of four comparisons per attacked square.
 
 Default stays 0. The term is behind the define and the build is unchanged in behaviour.
+
+## Regressing Stockfish's static eval on all our terms at once
+
+The valid version of the decomposition: one linear model per phase, Stockfish's static eval as the
+response, all 24 term contributions as regressors, on the same 3,495 positions. R squared is the
+ceiling for any linear reweighting of the terms we already have; the implied correlation is what
+such a reweighting could reach against that reference.
+
+| phase | R2 in-sample | implied correlation | current correlation | held-out correlation |
+| --- | --- | --- | --- | --- |
+| opening | 0.357 | 0.598 | 0.468 | 0.578 against 0.475 |
+| middlegame | 0.723 | 0.850 | 0.806 | 0.850 against 0.823 |
+| endgame | 0.874 | 0.935 | 0.918 | 0.925 against 0.918 |
+
+Held-out figures are a split-half fit: weights fitted on half the positions and scored on the other
+half, with the current weights scored on the same half. They hold, so this is not in-sample
+overfitting.
+
+The answer to the question is that our weights are wrong, and the opening is where they are most
+wrong: 0.468 against a reachable 0.578 held-out, a gap of about 0.10, against 0.027 in the
+middlegame and 0.007 in the endgame. The term set is not the binding constraint in the opening.
+It is near its own optimum in the endgame.
+
+Fitted weights against current, opening, with each term's squared semi-partial correlation (its
+unique contribution, which is the correct version of the earlier decomposition attempt):
+
+| term | fitted | current | unique R2 |
+| --- | --- | --- | --- |
+| mat_n | 209.9 | 320 | 0.0625 |
+| mat_p | 140.4 | 100 | 0.0570 |
+| mat_r | 424.4 | 500 | 0.0379 |
+| pst_kmg | 8.8 | 1.0 | 0.0251 |
+| shield | -0.84 | 1.0 | 0.0114 |
+| pst_r | -12.7 | 1.0 | 0.0099 |
+| passed | 2.5 | 1.0 | 0.0091 |
+| mat_b | 253.9 | 330 | 0.0078 |
+| doubled | -36.0 | -12 | 0.0077 |
+| mat_q | 237.6 | 900 | 0.0043 |
+
+Middlegame and endgame, where the same exercise says something different: middlegame wants mat_q
+699 (not 900), mat_r 329 (not 500), mob_r 14.3 (not 1.5), mob_q 9.3 (not 0.75) and bishoppair 124
+(not 30); endgame wants doubled +104 (not -12), isolated -64 (not -15) and passed 2.6 (not 1.0).
+
+Read with care, and these are the reasons it is a candidate and not an answer. The fit is
+unconstrained, so several terms move together and the individual values are not identified
+separately; a single global weight cannot express what the per-phase fits ask for, so a fitted set
+would have to be phase-tapered to use this; and agreeing with Stockfish's static eval is not the
+same as playing better, which only a match can settle. The fitted weights are not applied and no
+default was changed.
+
+## King safety, second formulation
+
+Rebuilt as ordered: defender count in the king zone, the attacker count now being attackers minus
+defenders so that overextension is penalised rather than rewarded; an intact pawn shield divides
+the result, so a king behind three pawns is not scored as if naked; and the open-line test is
+inherent in the ray traversal, since a zone square reached by a slider is always reached along an
+unblocked line. Cost work: the zone is a bitmask built once per evaluation and tested with one shift
+and one and per attacked square, the pre-scan is gone (the king squares are already cached on the
+position), and the whole zone path compiles out at weight zero.
+
+Gate 0, opening r against Stockfish's static eval, baseline 0.468:
+
+| KINGSAFE_W | opening r | vs SF d14 |
+| --- | --- | --- |
+| 0 | 0.468 | 0.244 |
+| 4 | 0.473 | 0.248 |
+| 8 | 0.475 | 0.251 |
+| 15 | 0.472 | 0.252 |
+| 25 | 0.455 | 0.247 |
+| 40 | 0.417 | 0.230 |
+
+The feature now correlates positively with the reference: the best weight is 8, worth +0.007 in the
+opening and +0.007 against Stockfish depth 14, which is the 0.005 to 0.01 tier rather than the
+0.01 tier. Nodes per second: +2.5% at depth 10 and +2.1% at depth 11 with the term inert (the
+bitmask path is cheaper than the old comparison path it replaced), and -10.0% / -9.0% at weight 8
+where the zone test runs in the ray loop.
+
+Default stays 0. It is not applied and no match has been run.
+
+## Gate tiers
+
+Three tiers, because the cost is the match and not the measurement: a delta of 0.01 or more gets a
+full match, 0.005 to 0.01 gets a short 400 to 600 game match that continues only if clearly
+positive, and below 0.005 is skipped.

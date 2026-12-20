@@ -56,12 +56,27 @@ static const int rkDir[4][2] = {{1,0},{-1,0},{0,1},{0,-1}};
 
 static int onb(int f, int r) { return f >= 0 && f < 8 && r >= 0 && r < 8; }
 
-/* Counts mobility, and when ksq >= 0 also counts how many attacked squares fall
-   inside the 3x3 zone around ksq. The zone count rides along in the same loop so
-   there is no second pass over the board and no separate attack table. */
-static int mobility(const Position *p, int sq, int t, int side, int ksq, int *zone) {
+/* King zone as a bitmask: the 3x3 block around a king. Built once per eval and
+   tested with one shift and one and per attacked square. */
+static uint64_t zone_mask(int ksq) {
+    uint64_t m = 0;
+    int kf = sq_file(ksq), kr = sq_rank(ksq);
+    for (int df = -1; df <= 1; df++)
+        for (int dr = -1; dr <= 1; dr++) {
+            int nf = kf + df, nr = kr + dr;
+            if (onb(nf, nr)) m |= 1ULL << (nr * 8 + nf);
+        }
+    return m;
+}
+
+/* Counts mobility, and when the zone masks are non-zero also counts how many of
+   the attacked squares fall in each king zone. The zone count rides along in the
+   same loop: no second pass over the board and no separate attack table. Because
+   the ray traversal stops at the first blocker, a zone square reached by a slider
+   is always reached along an open line, so the open-line test is inherent. */
+static int mobility(const Position *p, int sq, int t, int side,
+                    uint64_t zWhite, uint64_t zBlack, int *hitWhite, int *hitBlack) {
     int f = sq_file(sq), r = sq_rank(sq), n = 0;
-    int kf = (ksq >= 0) ? sq_file(ksq) : 0, kr = (ksq >= 0) ? sq_rank(ksq) : 0;
     if (t == KNIGHT) {
         for (int i = 0; i < 8; i++) {
             int nf = f + knOff[i][0], nr = r + knOff[i][1];
@@ -69,7 +84,11 @@ static int mobility(const Position *p, int sq, int t, int side, int ksq, int *zo
             int pc = p->board[nr * 8 + nf];
             if (!pc || PCCOL(pc) != side) {
                 n++;
-                if (ksq >= 0 && nf >= kf - 1 && nf <= kf + 1 && nr >= kr - 1 && nr <= kr + 1) (*zone)++;
+                if (zWhite | zBlack) {
+                    uint64_t bit = 1ULL << (nr * 8 + nf);
+                    if (zWhite & bit) (*hitWhite)++;
+                    if (zBlack & bit) (*hitBlack)++;
+                }
             }
         }
         return n;
@@ -86,12 +105,20 @@ static int mobility(const Position *p, int sq, int t, int side, int ksq, int *zo
                     int pc = p->board[nr * 8 + nf];
                     if (!pc) {
                         n++;
-                        if (ksq >= 0 && nf >= kf - 1 && nf <= kf + 1 && nr >= kr - 1 && nr <= kr + 1) (*zone)++;
+                        if (zWhite | zBlack) {
+                            uint64_t bit = 1ULL << (nr * 8 + nf);
+                            if (zWhite & bit) (*hitWhite)++;
+                            if (zBlack & bit) (*hitBlack)++;
+                        }
                         continue;
                     }
                     if (PCCOL(pc) != side) {
                         n++;
-                        if (ksq >= 0 && nf >= kf - 1 && nf <= kf + 1 && nr >= kr - 1 && nr <= kr + 1) (*zone)++;
+                        if (zWhite | zBlack) {
+                            uint64_t bit = 1ULL << (nr * 8 + nf);
+                            if (zWhite & bit) (*hitWhite)++;
+                            if (zBlack & bit) (*hitBlack)++;
+                        }
                     }
                     break;
                 }
@@ -176,13 +203,13 @@ void eval_features(const Position *p, double *f) {
     for (int i = 0; i < 2; i++)
         for (int fl = 0; fl < 8; fl++) { maxRank[i][fl] = -1; minRank[i][fl] = 8; }
 
-    /* The king zone is needed while the pieces are being scanned, so the two king
-       squares are found first. Two kings out of 64 squares, one branch each. */
-    for (int sq = 0; sq < 64; sq++) {
-        int pc = p->board[sq];
-        if (pc && PT(pc) == KING) kingSq[PCCOL(pc)] = sq;
-    }
-    int ksWeight[2] = {0, 0};
+    /* King zones are needed while the pieces are scanned; the king squares are
+       already cached on the position, so there is no pre-scan to pay for. */
+    uint64_t zWhite = (KINGSAFE_W != 0) ? zone_mask(p->king[WHITE]) : 0;
+    uint64_t zBlack = (KINGSAFE_W != 0) ? zone_mask(p->king[BLACK]) : 0;
+    int ksAtt[2] = {0, 0};   /* ksAtt[c]: weighted attackers against c's king */
+    int ksDef[2] = {0, 0};   /* ksDef[c]: weighted own pieces covering c's own zone */
+    int ksShield[2] = {0, 0};
 
     for (int sq = 0; sq < 64; sq++) {
         int pc = p->board[sq];
@@ -207,6 +234,11 @@ void eval_features(const Position *p, double *f) {
         if (t == PAWN) {
             int fl = sq_file(sq), r = sq_rank(sq);
             pawnCnt[c][fl]++;
+            if (KINGSAFE_W != 0) {
+                int kf = sq_file(p->king[c]), kr = sq_rank(p->king[c]);
+                int ahead = (c == WHITE) ? (r - kr) : (kr - r);
+                if (fl >= kf - 1 && fl <= kf + 1 && ahead >= 1 && ahead <= 2) ksShield[c]++;
+            }
             if (r > maxRank[c][fl]) maxRank[c][fl] = r;
             if (r < minRank[c][fl]) minRank[c][fl] = r;
         } else if (t == BISHOP) {
@@ -214,18 +246,17 @@ void eval_features(const Position *p, double *f) {
         }
         if (t != PAWN && t != KING) npm += VAL[t];
 
-        int zone = 0;
-        int oppKing = kingSq[c ^ 1];
-        int m = mobility(p, sq, t, c, (KINGSAFE_W != 0) ? oppKing : -1, &zone);
+        int hitW = 0, hitB = 0;
+        int m = mobility(p, sq, t, c, zWhite, zBlack, &hitW, &hitB);
         if (t == KNIGHT) f[F_MOB_N] += sgn * m;
         else if (t == BISHOP) f[F_MOB_B] += sgn * m;
         else if (t == ROOK) f[F_MOB_R] += sgn * m;
         else if (t == QUEEN) f[F_MOB_Q] += sgn * m;
-        if (zone) {
-            /* weighted attacker count: a queen pressing the zone counts for more
-               than a knight doing the same */
+        if (hitW | hitB) {
+            /* a queen pressing a king zone counts for more than a knight */
             int w = (t == QUEEN) ? 4 : (t == ROOK) ? 3 : 2;
-            ksWeight[c] += w;
+            if (hitW) { if (c == WHITE) ksDef[WHITE] += w; else ksAtt[WHITE] += w; }
+            if (hitB) { if (c == BLACK) ksDef[BLACK] += w; else ksAtt[BLACK] += w; }
         }
     }
 
@@ -303,9 +334,17 @@ void eval_features(const Position *p, double *f) {
         f[F_DEVELOP] = (double)(undeveloped[BLACK] - undeveloped[WHITE]) * (phase / 256.0);
     }
 
-    /* King safety: the difference in weighted attackers on the two king zones,
-       tapered so it is full strength in the middlegame and gone in the endgame. */
-    f[F_KINGSAFE] = (double)(ksWeight[WHITE] - ksWeight[BLACK]) * (phase / 256.0);
+    /* King safety. Attackers without defenders is a measure of overextension, so
+       the term is attackers minus defenders, and an intact pawn shield divides the
+       result: a king behind three pawns is not scored as if it were naked. The
+       open-line test is inherent in the ray traversal. Tapered by phase, so it is
+       full strength in the middlegame and gone in the endgame. */
+    if (KINGSAFE_W != 0) {
+        double net[2];
+        for (int c = 0; c < 2; c++)
+            net[c] = (double)(ksAtt[c] - ksDef[c]) / (1.0 + ksShield[c]);
+        f[F_KINGSAFE] = (net[BLACK] - net[WHITE]) * (phase / 256.0);
+    }
 
     f[F_TEMPO] = (p->side == WHITE) ? 1.0 : -1.0;
 }
