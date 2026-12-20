@@ -1286,3 +1286,36 @@ the numbers because anyone reading them later needs to see them:
 - Game length: B wins short games at +219 modeled and loses long ones at -52 modeled.
 
 If the final number comes out positive it is positive for the wrong reason.
+
+## The queenside castling shift is a style change, not a defect
+
+Split by whether the side castled queenside, from the confirming match. At 400 games and again at
+587, which is all the games played when the question came up:
+
+| sample | subset | games | score for that side | modeled |
+| --- | --- | --- | --- | --- |
+| 400 | B castled queenside | 61 | B 57.4% | +51.6 (1 sigma 35.1) |
+| 400 | B did not | 339 | B 51.9% | +13.3 (1 sigma 14.4) |
+| 400 | A castled queenside | 19 | A 55.3% | +36.7 (1 sigma 59.4) |
+| 400 | A did not | 381 | A 46.9% | -21.9 (1 sigma 13.7) |
+| 587 | B castled queenside | 88 | B 58.0% | +55.7 (1 sigma 29.3) |
+| 587 | B did not | 499 | B 51.5% | +10.4 (1 sigma 11.7) |
+| 587 | A castled queenside | 30 | A 48.3% | -11.6 (1 sigma 48.6) |
+| 587 | A did not | 557 | A 47.5% | -17.5 (1 sigma 11.1) |
+
+The control is the one that decides it: when A was the side castling queenside, B still scored 51.7%
+over 30 games, against 52.5% over 557 games when A did not. A's queenside castling costs A nothing.
+
+So the shift tracks B's good positions rather than causing bad ones, and `pst_kmg` at four times its
+weight is not amplifying a defect. The claim recorded here is the narrow one: there is no evidence of
+harm. This is association and not causation, and B may be castling queenside because it has already
+found a better position, which is exactly why the narrow claim is the one worth keeping. Symmetrizing
+`pst_kmg` and any refit are dropped on this evidence.
+
+One limitation: the rows up to this point record queenside castling only, so "did not" above means
+kingside castling and no castling together. Kingside tracking was added to the harness at this point
+(6e14bd5), so the 800-game checkpoint can separate the three.
+
+v2 is therefore one change and not two: the two-set taper, opening and middlegame fitted as they are
+now, endgame rolled back to the original weights with the endgame blend not applied, nothing else
+touched. That keeps the v2 match interpretable as a single change.
