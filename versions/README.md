@@ -691,3 +691,45 @@ the right screen.
 
 Sweep range for the development term stays 4, 8, 12 and 16, with 10 as the chosen candidate for
 the first match (A = DEVELOP_W 0, B = DEVELOP_W 10, 0.1 s a move, both colours, same book).
+
+## Gate 0: the development term fails before any match
+
+Gate 0 is the cheap pre-match check: correlation of our static eval against Stockfish's static
+eval, per phase, on the same 3,495 sampled positions. Thirty seconds of work against hours of
+match time. Baseline and the phase-tapered development term, which is `DEVELOP_W * undeveloped
+minors * (phase / 256)` and therefore full strength in the opening and zero in the endgame:
+
+| DEVELOP_W | opening r | middlegame r | endgame r | opening r against SF depth 14 |
+| --- | --- | --- | --- | --- |
+| 0 (baseline) | 0.465 | 0.806 | 0.918 | 0.241 |
+| 15 | 0.464 | 0.808 | 0.918 | 0.241 |
+| 30 | 0.456 | 0.809 | 0.918 | 0.238 |
+| 60 | 0.424 | 0.812 | 0.918 | 0.222 |
+| 120 | 0.344 | 0.814 | 0.918 | 0.181 |
+
+The term moves the opening correlation by -0.001 at its design value of 15, against a +0.01
+threshold, so the match is skipped under the rule. It is not that the term is inert: it is active
+in half the opening positions with a mean absolute contribution of 7.9cp, which is small against
+the eval's opening sd of 92. What is decisive is the direction - every weight above 15 makes the
+agreement worse, and at 120 it is 0.12 worse. Counting minors on their home squares is
+anti-correlated with what Stockfish's static evaluation rewards in the opening, so the term would
+have to be wrong in the same direction as the reference to help, and it is not.
+
+Default is therefore 0: the term is inert, and it is kept behind the define so the measurement can
+be repeated. The build is behaviourally identical to the branch build, 0 of 10 positions differing
+at depth 10 with identical node totals.
+
+## Two corrections and one hypothesis
+
+**The "35% accuracy loss" was never a measured error rate.** What was measured is a conversion
+curve: 65% of the futility node saving converts under a node limit and 31% converts on the clock.
+The false-cutoff rates, measured directly, were 0.0024% at depth 1 and at worst 0.17%. The 35%
+figure should not be read as a decision-error rate anywhere in this file.
+
+**Reweighting the mobility constants costs no nodes per second.** The mobility function already
+runs, so changing its weights is free at the per-node level, unlike adding a new term. That puts it
+anywhere in the queue rather than last, and the queue order depends on it.
+
+**Hypothesis, not a finding:** the search rungs (futility and the rest) should be re-tested once
+the static evaluation is less compressed, on the theory that a sharper eval gives the pruning a
+better signal to work with. Nothing has been measured on this; it is recorded so it is not lost.

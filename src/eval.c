@@ -87,10 +87,13 @@ static int mobility(const Position *p, int sq, int t, int side) {
     return n;
 }
 
-/* Development weight, cp per minor still on its home square. Settable at compile
-   time for the sweep; 0 makes the term exactly inert. */
+/* Development weight, cp per minor still on its home square, phase-tapered.
+   Default 0: the term failed Gate 0 (correlation against Stockfish's static
+   eval in the opening went 0.465 at 0 to 0.464 at 15, 0.456 at 30, 0.424 at 60
+   and 0.344 at 120), so it is inert by default and kept only so the measurement
+   can be repeated. See versions/README.md. */
 #ifndef DEVELOP_W
-#define DEVELOP_W 8
+#define DEVELOP_W 0
 #endif
 
 /* feature indices */
@@ -237,7 +240,10 @@ void eval_features(const Position *p, double *f) {
             if (t != KNIGHT && t != BISHOP) continue;
             undeveloped[PCCOL(pc)]++;
         }
-        f[F_DEVELOP] = (double)(undeveloped[BLACK] - undeveloped[WHITE]);
+        /* Phase-tapered: full strength in the opening, zero in the endgame. A
+           development bonus late in the game is a wrong signal, and it would
+           pollute the term being measured. */
+        f[F_DEVELOP] = (double)(undeveloped[BLACK] - undeveloped[WHITE]) * (phase / 256.0);
     }
 
     f[F_TEMPO] = (p->side == WHITE) ? 1.0 : -1.0;
