@@ -322,3 +322,28 @@ This is a node-limited checkpoint, not a rating. The 26.6% and 28.9% node saving
 fixed node count, which is what the mechanism predicts. It has not been measured on a clock,
 and the change does add a static evaluation at depth 3 and below, which a node-limited test
 does not price. A clock measurement is owed before this is called a gain in playing strength.
+
+### Clock measurement: 0.1 s a move, 1,200 games
+
+A fixed node limit hides throughput costs, so the accepted node result was re-run on the clock:
+0.1 s per move, both colours, the same book, 1,200 games, no capped games.
+
+| build | games | score | Elo (1 sigma) | 95% interval | draw rate | mean plies |
+| --- | --- | --- | --- | --- | --- | --- |
+| futility + razoring vs. off | 1,200 | 51.6% | +11.0 (10.0) | -8.7 to +30.7 | 46.7% | 112.0 |
+
+A scored 48.4% (301 wins, 560 draws, 339 losses). Nodes per move: 129,114 for the old build and
+114,204 for the new one, so the new build searches 11.5% fewer nodes in the same 0.1 s. That is
+the cost of the change showing up: the static evaluation it now does at depth 3 and below lowers
+its nodes per second, and at a fixed clock part of the 27% node saving goes into paying for that
+rather than into extra depth.
+
+Comparison with the node-limited result: +35.5 at 150,000 nodes against +11.0 on the clock, so
+about 31% of the node-limited gain converts at this time control. The clock interval includes
+zero, so at 1,200 games this is a small gain that is not separated from noise. The two figures
+are not in contradiction: a fixed node limit rewards pruning by construction, and a clock does
+not.
+
+Decision: the flag stays off by default. `-DFUTILITY` is not in the Makefile; it has to be
+passed explicitly, and it was not flipped after this measurement. A default flip is Main's call,
+not a measurement step.
