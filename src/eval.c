@@ -96,19 +96,23 @@ static int mobility(const Position *p, int sq, int t, int side) {
 #define DEVELOP_W 0
 #endif
 
-/* Mobility, centipawns per square of mobility, by piece. Settable at compile
-   time for the Gate 0 grid; the defaults are the values in the record. */
+/* Mobility, centipawns per square of mobility, by piece. The defaults are the
+   N/B x1.5 with R/Q x0.75 reweighting from the Gate 0 grid (opening r 0.468
+   against Stockfish's static eval, versus 0.465 at the old 3, 3, 2, 1). This is
+   an UNPROVEN, directionally supported change: Gate 0 cannot validate a
+   reweighting, because the whole mobility term only accounts for 0.012 of the
+   opening correlation, so no match has priced it. Settable at compile time. */
 #ifndef MOB_N
-#define MOB_N 3.0
+#define MOB_N 4.5
 #endif
 #ifndef MOB_B
-#define MOB_B 3.0
+#define MOB_B 4.5
 #endif
 #ifndef MOB_R
-#define MOB_R 2.0
+#define MOB_R 1.5
 #endif
 #ifndef MOB_Q
-#define MOB_Q 1.0
+#define MOB_Q 0.75
 #endif
 
 /* feature indices */

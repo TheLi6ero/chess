@@ -778,3 +778,37 @@ at 15, 0.456 at 30, 0.424 at 60, 0.344 at 120, the reason being that Stockfish c
 through mobility and space rather than through a home-square count, so an explicit count pushes
 against it. DEVELOP_W stays at 0 and the term stays behind the define so the measurement can be
 repeated.
+
+### Mobility reweighting adopted, unproven
+
+Constants moved from 3, 3, 2, 1 to 4.5, 4.5, 1.5, 0.75 for knight, bishop, rook and queen: the
+N/B x1.5 with R/Q x0.75 variant, which tied for the best Gate 0 correlation on both references
+(0.468 against 0.465 baseline against Stockfish's static eval, 0.244 against 0.241 against
+Stockfish depth 14). It redistributes rather than scales, so the overall eval spread stays near
+where the pruning thresholds are calibrated.
+
+This is an unproven, directionally supported change and not a measured gain. No match has been run
+on it and Gate 0 cannot validate a reweighting: the whole mobility term accounts for only 0.012 of
+the opening correlation (0.465 with mobility, 0.453 without), so the entire dynamic range of the
+term is about 0.015 and a +0.01 gate is unreachable by construction for a change to its weights.
+
+### What the gate taught us about the evaluation's vocabulary
+
+Three results from the same 1,272 opening positions, against Stockfish's static eval:
+
+| change | opening r |
+| --- | --- |
+| mobility removed entirely | 0.453 |
+| current constants | 0.465 |
+| best reweighting (N/B x1.5-2.0) | 0.468 |
+| development term at its best weight | 0.464 at 15, falling to 0.344 at 120 |
+
+Removing mobility costs 0.012, a new term moved it by zero, and reweighting moved it 0.003. The
+non-material terms collectively explain almost nothing of what Stockfish's evaluation measures.
+That is the missing-vocabulary conclusion reached from a second direction, and it says reweighting
+is not the lever: the lever is adding terms that measure something the current set does not
+measure at all.
+
+Gate 0 compares deltas, not absolute levels, because Stockfish's static eval is itself a neural
+network and a handcrafted evaluation has a ceiling on how close it can get. The number that matters
+is how much a change moves the correlation, never what the correlation is.
