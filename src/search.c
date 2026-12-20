@@ -387,7 +387,13 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
            searched, so the node always keeps a best move. */
 #ifndef NO_FUT
         if (haveEval && legal >= 1 && !(list[i].flags & FLAG_CAP) && !list[i].promo) {
-            int margin = 100 + 120 * depth;
+#ifndef FUT_BASE
+#define FUT_BASE 100
+#endif
+#ifndef FUT_SLOPE
+#define FUT_SLOPE 120
+#endif
+            int margin = FUT_BASE + FUT_SLOPE * depth;
             if (staticEval + margin <= alpha) continue;
         }
 #endif
