@@ -596,3 +596,42 @@ So the opening's weak correlation is not a scoring bug. What remains true is the
 the material sum's dispersion (sd 93.5) is still wider than the search score's (61.7) and its
 correlation is only +0.256, so the opening needs both a material scale adjustment and the missing
 terms. Neither is a bug fix.
+
+## The same phases against Stockfish instead of our own search
+
+Every number above used our own depth-4 search as the reference, which risks calibrating the
+evaluation against our own shallow mistakes. Same 3,292 positions (mate scores excluded), now with
+Stockfish as the reference: Stockfish's score at fixed depth 14, and Stockfish's own static
+evaluation. bias is mean(reference - ours), side-to-move perspective.
+
+| phase | pairing | r | mae | bias | slope | sign wrong |
+| --- | --- | --- | --- | --- | --- | --- |
+| opening | our static vs SF d14 | 0.241 | 112.1 | +40.7 | 0.44 | 38.7% |
+| opening | our static vs SF static | 0.465 | 82.0 | +7.3 | 0.72 | 32.3% |
+| opening | our d4 vs SF d14 | 0.693 | 88.4 | +20.3 | 1.88 | 23.8% |
+| middlegame | our static vs SF d14 | 0.763 | 263.1 | +62.8 | 1.20 | 16.4% |
+| middlegame | our static vs SF static | 0.801 | 201.3 | +30.6 | 1.04 | 13.6% |
+| middlegame | our d4 vs SF d14 | 0.875 | 209.0 | +23.8 | 1.25 | 7.9% |
+| endgame | our static vs SF d14 | 0.829 | 325.7 | +56.2 | 1.38 | 4.4% |
+| endgame | our static vs SF static | 0.913 | 169.9 | +19.2 | 0.85 | 2.8% |
+| endgame | our d4 vs SF d14 | 0.884 | 241.9 | +15.3 | 1.21 | 0.7% |
+| all | our static vs SF d14 | 0.787 | 219.3 | +52.7 | 1.28 | 20.2% |
+| all | our d4 vs SF d14 | 0.874 | 170.0 | +20.5 | 1.22 | 11.0% |
+
+Standard deviations, which explain most of the slopes: opening our static 92, our d4 62, SF d14
+168, SF static 141. Middlegame 331, 364, 518, 428. Endgame 546, 664, 906, 507.
+
+Three conclusions. First, our depth-4 search agrees with Stockfish's depth-14 well enough that the
+earlier phase conclusions stand: r 0.874 and 11.0% sign disagreement overall. It is not measuring
+our own noise. Second, in the opening that agreement is much weaker - r 0.693 and 23.8% sign
+disagreement - so opening conclusions drawn against our own search were partly measuring our
+search, and the honest opening figure against a strong reference is worse, not better: r 0.241 and
+38.7% sign disagreement. Third, our scores are compressed relative to Stockfish's at every phase
+(sd 62 against 168 in the opening), which is a scale difference in the output rather than an error,
+and it is why the regression slopes sit between 1.2 and 1.9.
+
+The 55 opening positions with a genuine material imbalance of 300cp or more, checked against the
+strong reference: our depth-4 puts the materially weaker side ahead in 21 (38%), Stockfish at depth
+14 does so in 20 (36%). The compensation is real, not a depth-4 artefact.
+
+Raw data: tools/results/eval_stockfish_reference_3495pos.jsonl.
