@@ -1054,3 +1054,78 @@ to be near zero, which suggests they carry little useful signal and may be harmf
 The caveat, next to the candidate and not in a footnote: this is correlation with Stockfish's static
 eval, not playing strength. Texel tuning to game outcomes already returned nothing in this project,
 so a match is the only thing that settles whether any of it converts.
+
+## Clock match at 600 games: the gain is not depth
+
+A is the current build, B is the same source with `-DTAPER_WEIGHTS`, 0.1 s a move, both colours,
+same book, one row per game.
+
+| metric | A | B |
+| --- | --- | --- |
+| games | 603 | 603 |
+| score | 48.7% (158 W, 271 D, 174 L) | 51.3% |
+| modeled Elo | -9.2 | +9.2, 1 sigma 10.5, 95% -11.4 to +29.8 |
+| LLR | +0.31 | |
+| draw rate | 44.9% | |
+| mean game length | 106.7 plies | |
+| nodes per move | 107,795 | 106,563 |
+| depth per move | 9.61 | 9.32 |
+
+A as white scored 49.2%, as black 48.2%, so there is no colour asymmetry in it.
+
+The mechanism, which is the part worth keeping: the paired per-game depth difference B - A is
+-0.304 plies with a 1 sigma of 0.018. B is a third of a ply shallower at the same time control, and
+consistently so, not by scatter. B is ahead on score anyway, so whatever the taper buys it buys by
+better move selection at equal depth, not by searching further. That contradicts what we expected:
+the reason to buy opening correlation was to arrive at the middlegame in better shape, and a
+tapered eval that searched less should have lost ground, not gained it.
+
+The ply-24 split points the same way. Mean eval at ply 24 from A's side is +23 cp in games A was
+white and +4 cp in games A was black, so A is about 13 cp ahead at ply 24 on its own eval. Of the
+602 games that carry a ply-24 eval, 301 were level there (|eval| <= 50 cp), and in those A scored
+48.2%, a modeled +12.7 for B. The gain sits in the games that were level at ply 24, meaning after
+the opening, while the opening was where correlation moved most (+0.069 held-out). Opening
+correlation did not produce an opening gain. Stated plainly rather than smoothed over, because the
+next candidate should be judged on the phase it actually changes, not on the phase that looks best
+in the correlation table.
+
+No decision is taken here: the rule was to checkpoint at 600 and decide at 1200.
+
+## Prepared, unbuilt: hoist the taper blend out of the feature loop
+
+The current code blends per feature, inside the loop:
+
+```c
+for (int i = 0; i < NFEAT; i++)
+    s += f[i] * (wo * w_open[i] + wmi * w_mid[i] + we * w_end[i]);
+```
+
+That is two extra loads and three extra multiplies per feature, 24 features, on every eval call, and
+it is where the 2.3% NPS and the 0.30 plies go.
+
+The change: blend once per fullmove number instead of once per eval. Build a static table at init,
+`taper_w[NTAPER][NFEAT]` with NTAPER 201 and the fullmove number clamped into it, from the same
+three weight sets and the same ramps, then read plain constants:
+
+```c
+const double *w = taper_w[fm > NTAPER - 1 ? NTAPER - 1 : fm];
+for (int i = 0; i < NFEAT; i++) s += f[i] * w[i];
+```
+
+The inner loop becomes the default path exactly. The table is 201 x 24 doubles, 38.6 KB of
+read-only data, of which one 192-byte row is touched per eval, the same 192 bytes the current
+version reads from the three tables.
+
+Expected cost: nothing measurable. One indexed load and one clamp per eval call, and the loop body
+is the baseline loop body. Predicted recovery is the full 2.3% NPS, about 0.30 plies, which at this
+engine's measured rate (a doubling of nodes is worth about 119 Elo) is 3 to 4 Elo of modeled cost,
+so the refactored build should land 3 to 7 modeled Elo above the current taper build with no eval
+change at all.
+
+Verification before any match, in this order: eval output over 1,000 positions must be bit-identical
+to the current `-DTAPER_WEIGHTS` build, which is what proves it is a pure refactor; fixed-depth node
+counts must then match that build exactly; only then a clock match of refactored against current
+taper, which should return the recovered cost and nothing else. The default path does not change
+either way, and the taper stays behind the define.
+
+Left unbuilt until the 1200-game decision so the machine stays clean for the match.
