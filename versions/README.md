@@ -1359,3 +1359,12 @@ Consequence for the fix that was proposed: giving the already-phase-tapered feat
 weight per set would not restore a lost factor of two, because there is none to restore. It would
 replace the linear blend with a step and make the build disagree with the fit in a new way. Not
 adopted.
+
+## v3, named as a fallback and not built
+
+v2 rolls `pst_keg` back from 3.6882 to 1.0, so the endgame loses the king activity the endgame fit
+wanted, and it asks restoring mobility, the PSTs and isolated to compensate for more than it gives
+up. If v2's endgames are still weak, v3 is: the original endgame weights for mobility, the PSTs and
+isolated, with the fitted `pst_keg` of 3.6882 kept. Named here so it is a fallback rather than a
+loose idea. Not built now and not folded into v2, because v2 has to stay a single change to be
+interpretable.
