@@ -73,6 +73,7 @@ def play_game(white, black, fen, limit, maxply, base=0.0, inc=0.0, track_nodes=F
     wt = bt = base
     nodes_white = nodes_black = moves_white = moves_black = 0
     depth_white = depth_black = 0
+    eval24_white = eval24_black = None
     while plies < maxply:
         if board.is_game_over(claim_draw=False):
             break
@@ -89,7 +90,7 @@ def play_game(white, black, fen, limit, maxply, base=0.0, inc=0.0, track_nodes=F
                     white_clock=max(wt, 0.001), black_clock=max(bt, 0.001),
                     white_inc=inc, black_inc=inc))
         except chess.engine.EngineError as ex:
-            return None, plies, "engine-error", repr(ex), nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black
+            return None, plies, "engine-error", repr(ex), nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black, eval24_white, eval24_black
         # Charge the engine's own reported think time when it gives one, so the
         # harness overhead (process start, pipe traffic) is not billed to the
         # engine. Falls back to wall time.
@@ -101,11 +102,21 @@ def play_game(white, black, fen, limit, maxply, base=0.0, inc=0.0, track_nodes=F
             if board.turn == chess.WHITE:
                 wt += inc - dt
                 if wt <= 0:
-                    return 0.0, plies, "timeout-white", "%.3f" % wt, nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black
+                    return 0.0, plies, "timeout-white", "%.3f" % wt, nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black, eval24_white, eval24_black
             else:
                 bt += inc - dt
                 if bt <= 0:
-                    return 1.0, plies, "timeout-black", "%.3f" % bt, nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black
+                    return 1.0, plies, "timeout-black", "%.3f" % bt, nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black, eval24_white, eval24_black
+        if track_nodes and plies in (24, 25):
+            sc = info.get("score")
+            if sc is not None:
+                v = sc.pov(board.turn).score(mate_score=10000)
+                # each side's own evaluation of the position just after 24 plies;
+                # the mover at ply 24 and the other side one ply later
+                if board.turn == chess.WHITE and eval24_white is None:
+                    eval24_white = v
+                elif board.turn == chess.BLACK and eval24_black is None:
+                    eval24_black = v
         if track_nodes:
             n = info.get("nodes") or 0
             dd = info.get("depth") or 0
@@ -120,15 +131,15 @@ def play_game(white, black, fen, limit, maxply, base=0.0, inc=0.0, track_nodes=F
         pv = info.get("pv") or []
         mv = pv[0] if pv else None
         if mv is None or mv not in board.legal_moves:
-            return None, plies, "illegal-move", str(mv), nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black
+            return None, plies, "illegal-move", str(mv), nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black, eval24_white, eval24_black
         board.push(mv)
         plies += 1
     if not board.is_game_over(claim_draw=False):
-        return 0.5, plies, "capped", "", nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black
+        return 0.5, plies, "capped", "", nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black, eval24_white, eval24_black
     r = board.outcome().result()
     if r == "1/2-1/2":
-        return 0.5, plies, "draw", "", nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black
-    return (1.0 if r == "1-0" else 0.0), plies, "mate", "", nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black
+        return 0.5, plies, "draw", "", nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black, eval24_white, eval24_black
+    return (1.0 if r == "1-0" else 0.0), plies, "mate", "", nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black, eval24_white, eval24_black
 
 
 def elo_of(score):
@@ -257,7 +268,7 @@ def main():
                 eb = open_engine(args.b.split(), opts)
                 white, black = (ea, eb) if a_colour == "white" else (eb, ea)
                 try:
-                    score, plies, how, detail, nw, nb, mw, mb, dw, db = play_game(white, black, fen, limit, args.maxply, base, inc, track_nodes=True)
+                    score, plies, how, detail, nw, nb, mw, mb, dw, db, e24w, e24b = play_game(white, black, fen, limit, args.maxply, base, inc, track_nodes=True)
                 finally:
                     ea.quit()
                     eb.quit()
@@ -283,7 +294,9 @@ def main():
                                           "detail": detail, "llr": llr,
                                           "nodes_a": na, "moves_a": ma,
                                           "nodes_b": nbb, "moves_b": mbb,
-                                          "depth_a": da, "depth_b": dbb}) + "\n")
+                                          "depth_a": da, "depth_b": dbb,
+                                          "eval24_a": (e24w if a_colour == "white" else e24b),
+                                          "eval24_b": (e24b if a_colour == "white" else e24w)}) + "\n")
                     out.flush()
                 if not args.quiet and test.n % 20 == 0:
                     n, w, d, l, pct, elo, err, llr = test.report()

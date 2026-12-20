@@ -678,3 +678,16 @@ at every value, against the 12 to 16% that the futility family cost. The node co
 screen here and should not be read as one - an eval change reshapes the tree, so fixed-depth node
 counts bounce between -9% and +25% with no trend in the value. For eval changes only the NPS cost
 and a match result mean anything.
+
+### Eval screening protocol
+
+For evaluation changes there are two gates, not three: nodes per second, which is cheap and
+reliable, then a clock match. Node count at fixed depth is not a screening metric for an eval
+change. The evidence is in the table above: the same term at 4, 8, 12 and 16 gives -9.4%, +2.4%,
+-6.7% and -1.4% at depth 10 and +6.4%, +25.4%, +5.4% and +6.4% at depth 11, with no trend in the
+value. An eval change reshapes the tree, so that column is noise, and screening on it would pick
+nonsense. This applies to eval changes only; for search changes node count at fixed depth is still
+the right screen.
+
+Sweep range for the development term stays 4, 8, 12 and 16, with 10 as the chosen candidate for
+the first match (A = DEVELOP_W 0, B = DEVELOP_W 10, 0.1 s a move, both colours, same book).
