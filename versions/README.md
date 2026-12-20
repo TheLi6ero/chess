@@ -1319,3 +1319,43 @@ kingside castling and no castling together. Kingside tracking was added to the h
 v2 is therefore one change and not two: the two-set taper, opening and middlegame fitted as they are
 now, endgame rolled back to the original weights with the endgame blend not applied, nothing else
 touched. That keeps the v2 match interpretable as a single change.
+
+## Phase tapering: the phase factor enters once, and what the dilution actually is
+
+The question raised was whether the taper applies the phase factor twice to features that already
+carry it, so that at phase 128 the contribution would be `pst * 0.5 * 2.5` rather than the
+`pst * 0.5 * 4` the fit intended. It does not, and the reason is in the code rather than in the
+weights.
+
+`eval_features` puts the phase factor in the feature: `f[F_PST_KMG] = pst[KING][rel] * (phase/256)`
+and `f[F_PST_KEG] = pst_king_eg[rel] * ((256 - phase)/256)`. The taper blends the weights on the
+fullmove number, with `g1 = clamp((fullmove - 8)/8)` and `e = clamp((fullmove - 40)/20)`, and phase
+does not appear in the blend at all. So the contribution is `pst * (phase/256) * w_blend(fullmove)`:
+the phase factor enters once, through the feature.
+
+Effective multiplier on the raw PST, `(phase/256) * w_blend`, with the fitted weights `w_open`
+8.0000, `w_mid` 3.6848, `w_end` 0.0000 for `pst_kmg` and 0.0000, 0.6398, 3.6882 for `pst_keg`:
+
+| phase | pst_kmg, opening set | pst_kmg, middlegame set | pst_kmg, endgame set | pst_keg, middlegame set | pst_keg, endgame set |
+| --- | --- | --- | --- | --- | --- |
+| 128 | 4.00 | 1.84 | 0 | 0.32 | 1.84 |
+| 200 | 6.25 | 2.88 | 0 | 0.14 | 0.81 |
+
+The figure that prompted the question, `pst_kmg` at phase 128, is 1.84 in the middlegame set, not
+1.25 and not 2.0. The 1.84 rather than 2.0 is not a lost factor: the fitted middlegame weight is
+3.6848, not 4.0. The 4.0 in the earlier table is the bounded 0.25-to-4x fit; the set the build
+carries is the 0-to-8x fit, where the opening weight went to the 8x bound and the middlegame weight
+came out at 3.6848.
+
+The honest dilution, recorded because it applies to every number this project has collected from the
+taper: a weight equals a fitted set's value only when the blend sits fully on that set. At fullmove
+20 the pst_kmg weight is exactly the middlegame value; at fullmove 50, halfway through the endgame
+ramp, it is 1.84 and the effective multiplier at phase 128 is 0.92. Between moves 8 and 16, and again
+between 40 and 60, every weight is a linear mixture of two fitted sets. So the +12.7 and the current
+numbers describe a blend of the fits rather than any single fitted vector. That is a property of
+tapering, not an error.
+
+Consequence for the fix that was proposed: giving the already-phase-tapered features a constant
+weight per set would not restore a lost factor of two, because there is none to restore. It would
+replace the linear blend with a step and make the build disagree with the fit in a new way. Not
+adopted.
