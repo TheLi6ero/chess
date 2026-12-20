@@ -414,3 +414,38 @@ depth 11. Measured, it is close to pure cost.
 Raw data: tools/results/margin_sweep_fixed_depth_razoring_off.jsonl,
 margin_sweep_fixed_depth_razoring_on.jsonl, margin_sweep_probe.txt. No default changed and no
 candidate accepted; the choice of margin is still open.
+
+## Margin candidate on the clock: rejected at 604 games
+
+A = the build as it stood (futility `100 + 120*depth` with razoring), B = `100 + 0*depth` with
+razoring compiled out. 0.1 s a move, both colours, same book, 604 games, no capped games. The
+decision rule was fixed before the match: accept at 54% or above for B, reject below 52.5%,
+continue to 1,800 only in the grey zone between them, and at the 600-game checkpoint continue
+only at 54% or better.
+
+| build | games | score | modeled Elo (1 sigma) | 95% interval | draw rate | mean plies |
+| --- | --- | --- | --- | --- | --- | --- |
+| B vs A | 604 | 49.75% | -1.7 (14.1) | -29.4 to +26.0 | 43.9% | 110.4 |
+
+A scored 50.25% (171 wins, 265 draws, 168 losses). B is below 51%, so the match stops and the
+candidate is rejected under the rule. The modeled Elo is a model, not a measurement: it was
+calibrated on the current build and B has roughly twice that build's node potential, so it is an
+extrapolation in the direction of the candidate.
+
+Nodes and depth per move, over the 397 games where the harness recorded depth:
+
+| | nodes per move | mean depth per move |
+| --- | --- | --- |
+| A (100 + 120*depth, razoring) | 114,630 | 9.80 |
+| B (100 + 0*depth, no razoring) | 111,321 | 10.29 |
+
+B searches 2.9% fewer nodes and reaches 0.49 plies deeper on average, and is not stronger. That
+is the observation worth keeping: depth bought by over-pruning is not the same thing as depth
+bought by efficiency. The same change that is worth -46.6% nodes at depth 10 and -42.0% at depth
+11 at a fixed node count is worth zero at a fixed clock, and the half-ply it buys does not carry
+the score. Node saving is a screen, not a predictor; only depth-at-fixed-time measured on the
+clock, and then the score itself, say anything about strength.
+
+Attribution note: this match compared the margin change and the razoring removal together.
+Razoring removal is its own commit (feffa4e) and stands on the accuracy evidence independently.
+The margin stays at `100 + 120*depth`, unchanged, and no default was flipped.
