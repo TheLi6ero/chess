@@ -1651,3 +1651,50 @@ Castling reporting changes from here: total castling rate, kingside rate, queens
 of games with no castling at all, for both builds. The 15.2% against 4.3% figure is the queenside rate,
 so v3 castles queenside about three and a half times more often, not less; it does not support a story
 about a king left in the centre.
+
+## Weight stability: the middlegame vector replicates, the endgame vector does not
+
+The 3,495 positions split into even and odd halves per phase, each half fitted independently with
+material held at its default 1.0, the sixteen non-material terms bounded to 0 to 8x with sign kept,
+and a ridge toward the default weights at lambda 1. The fitting script is committed as
+`tools/fit/stability.py` with those constraints in it; the original fitting script from the first
+constrained fit was never saved to disk, and re-implementing it for this test is exactly the gap that
+makes a result unreproducible later.
+
+| phase | n | correlation between halves | same sign | within 50% |
+| --- | --- | --- | --- | --- |
+| opening | 1272 | 0.855 | 16 of 16 | 12 of 16 |
+| middlegame | 1282 | 0.881 | 16 of 16 | 13 of 16 |
+| endgame | 941 | 0.962 | 16 of 16 | 10 of 16 |
+
+The endgame correlation is high only because a block of zeros dominates it. The terms that matter for
+that phase disagree outright: `pst_kmg` 0.00 against 8.00, `pst_b` 6.05 against 8.00, `pst_r` 1.68
+against 3.52, `pst_p` 0.95 against 0.00, `passed` 0.00 against 0.18, with all four mobility terms at
+zero in both halves and `bishoppair` on its bound in both. That is not a fitted vector, and it
+independently confirms that dropping the endgame set in v3 was correct rather than a coincidence.
+
+The middlegame vector is real, and the terms that carry it agree closely across halves: `pst_b` 5.88
+and 5.69, `pst_q` 4.77 and 4.64, `pst_kmg` 3.83 and 3.96, `bishoppair` 4.17 and 4.16, `shield` 0.86
+and 0.85, `mob_q` 3.66 and 3.46, `pst_n` 2.52 and 1.85. The opening is real in direction but not in
+size on several terms: `pst_kmg` 6.35 against 8.00 with one half on the bound, `passed` 3.54 against
+0.00, `mob_r` 0.54 against 0.00, `pst_b` 0.14 against 0.46.
+
+Two zeros replicate and are findings rather than noise: `doubled` and `isolated` are pinned at zero in
+both halves of both the opening and the middlegame fits, against defaults of -12 and -15. The fit is
+saying that our pawn-structure penalties do not predict Stockfish's static eval. That is the most
+plausible mechanism yet for an engine that accepts wrecked structure for activity and is then a
+median 290 cp down on material by fullmove 40.
+
+The middlegame positional block median is 2.02, so `pst_kmg` at 3.83 to 3.96 sits about 1.8 times
+above the median. Halving it is one term chosen for its own reason, not a proxy for the block.
+
+If the next change is instead to restore `doubled` and `isolated` to their defaults, then Gate 0 will
+reject it by construction, because it lowers correlation with Stockfish's static eval. That is the
+case our own recorded lesson says to override the gate and play the match.
+
+## Harness gaps closed
+
+`tools/sprt.py` now records the material balance every ten fullmoves (`mat_series`), the full move
+list of every game, and writes a PGN alongside the rows file. Rows written during this match before
+the change carry no move list, and a few rows written during the change carry SAN rather than UCI, so
+the PGN writer accepts both and skips what it cannot replay. Neither change affects play.

@@ -150,6 +150,18 @@ def play_game(white, black, fen, limit, maxply, base=0.0, inc=0.0, track_nodes=F
         mv = pv[0] if pv else None
         if mv is None or mv not in board.legal_moves:
             return None, plies, "illegal-move", str(mv), nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black, eval24_white, eval24_black, e60_white, e60_black, e40_white, e40_black
+        if extra is not None:
+            fmn = board.fullmove_number
+            if fmn % 10 == 0:
+                key = "m%d" % fmn
+                if key not in extra:
+                    val = {chess.PAWN: 100, chess.KNIGHT: 320, chess.BISHOP: 330,
+                           chess.ROOK: 500, chess.QUEEN: 900, chess.KING: 0}
+                    mm = 0
+                    for sq, pc in board.piece_map().items():
+                        mm += val[pc.piece_type] * (1 if pc.color == chess.WHITE else -1)
+                    extra[key] = mm
+            extra.setdefault("moves", []).append(mv.uci())
         if extra is not None and "mat40" not in extra and board.fullmove_number >= 40:
             val = {chess.PAWN: 100, chess.KNIGHT: 320, chess.BISHOP: 330,
                    chess.ROOK: 500, chess.QUEEN: 900, chess.KING: 0}
@@ -345,6 +357,28 @@ def main():
                 if how == "capped":
                     capped += 1
                 llr = test.update(score)
+                if args.out:
+                    try:
+                        import chess.pgn as _pgn
+                        g = _pgn.Game()
+                        g.headers["Event"] = "sprt match"
+                        g.headers["Opening"] = str(oi)
+                        g.headers["A_colour"] = a_colour
+                        g.setup(chess.Board(fen))
+                        g.headers["Result"] = "1-0" if (score == 1.0 and a_colour == "white") or (score == 0.0 and a_colour == "black") else ("0-1" if score in (0.0, 1.0) else "1/2-1/2")
+                        node = g
+                        b2 = chess.Board(fen)
+                        for tok in extra.get("moves", []):
+                            try:
+                                m2 = chess.Move.from_uci(tok)
+                            except Exception:
+                                m2 = b2.parse_san(tok)   # rows written by the san-era patch
+                            node = node.add_variation(m2)
+                            b2.push(m2)
+                        with open(args.out + ".pgn", "a") as pf:
+                            print(g, file=pf, end="\n\n")
+                    except Exception as _e:
+                        print("pgn write failed: %r" % (_e,), flush=True)
                 if out:
                     # nodes per move for each engine, in engine A's own colours
                     na, ma, da = (nw, mw, dw) if a_colour == "white" else (nb, mb, db)
@@ -366,6 +400,8 @@ def main():
                                           "mat60": extra.get("mat60"),
                                           "mat40": extra.get("mat40"),
                                           "eval40_a": (e40w if a_colour == "white" else e40b),
+                                          "mat_series": {k: v for k, v in extra.items() if k.startswith("m") and k[1:].isdigit()},
+                                          "moves": extra.get("moves", []),
                                           "eval40_b": (e40b if a_colour == "white" else e40w),
                                           "eval60_a": (e60w if a_colour == "white" else e60b),
                                           "eval60_b": (e60b if a_colour == "white" else e60w)}) + "\n")
