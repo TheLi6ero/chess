@@ -1,0 +1,406 @@
+
+=== 100 largest |mat_b| ===
+B r2qk2r/2pb2pp/1pN1pn2/p4p2/P2b1P2/1PN5/2PPQ1PP/R1BK3R b kq - 1 12
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum   +10.0  static +37  s4 -109  fullmove 12
+B r1b1k2r/1p1pnppp/p1nqp3/2p5/P7/3PBN1P/1PP1PPP1/R2QKB1R w KQkq - 2 7
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum   +10.0  static +57  s4 +47  fullmove 7
+B r1b1k2r/1p1pnppp/p1nqp3/2p5/P7/3PB2P/1PPNPPP1/R2QKB1R b KQkq - 3 7
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 1-2)  matsum   -10.0  static -24  s4 -47  fullmove 7
+B r3kb1r/pp1npppp/1q3n2/1N1p4/2p5/3P1PP1/PPPBP2P/R1Q1KB1R w KQkq - 2 9
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum   +10.0  static +69  s4 +57  fullmove 9
+B 2q1kb1r/2pp1pp1/rpn1pn2/7p/4PB2/2QP1N2/PP3PPP/R3KB1R b KQk - 3 11
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 1-2)  matsum   -10.0  static +7  s4 +562  fullmove 11
+B r1bqk2r/1pp1bppp/p1p2n2/4Q3/8/8/PPPPNPPP/RNB2RK1 w kq - 1 8
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n  +320.0 (expected  +320.0, knights 2-1)  matsum   -10.0  static -6  s4 -15  fullmove 8
+B rn1qk1nb/pp2pp2/3p4/2p3B1/P2P4/5P2/1PP2P2/RN1QKB2 w Qq - 0 8
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum   +10.0  static +41  s4 +3  fullmove 8
+B 1r2kb1r/ppp1ppp1/2npqn2/7p/P4P2/2N1P2P/1PPP2P1/R1BQKB1R w KQk - 0 7
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum   +10.0  static +14  s4 +20  fullmove 7
+B 2bqk2r/1p1p1ppp/rnp1p3/p3b2P/P2P4/2N1PP2/1PP1N1P1/R1BQ1K1R b k - 0 10
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum   +10.0  static +41  s4 +6  fullmove 10
+B r2qk2r/ppp2pp1/2n2n2/3p2Np/P3p1b1/bPN1P1P1/2PPBP1P/R2QK2R w KQkq - 0 8
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n    +0.0 (expected    +0.0, knights 2-2)  matsum  -330.0  static -314  s4 +25  fullmove 8
+B 2q1k2r/2pp1pp1/rpn1pn2/7p/1b2PB2/2QP1N2/PP2BPPP/R3K2R b KQk - 5 12
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 1-2)  matsum   -10.0  static +8  s4 +557  fullmove 12
+B r1q1kb1r/2pp1pp1/pp2pn2/1P5p/Qn2PB2/3P1N2/PP3PPP/R3KB1R w KQkq - 0 9
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum   +10.0  static +31  s4 -3  fullmove 9
+B rnb1k2r/1pNpn1p1/2q1pp2/p7/2NPP3/P5Pp/2P1BP1P/R1BQ1RK1 b kq - 0 12
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n    -0.0 (expected    +0.0, knights 2-2)  matsum  -330.0  static -389  s4 -120  fullmove 12
+B r1bqk2r/p1p2pp1/1pn1p3/3B3p/4Q3/P1P2NP1/2PP1P1P/R1B1K2R b KQkq - 0 8
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n    -0.0 (expected    +0.0, knights 1-1)  matsum  -330.0  static -349  s4 +21  fullmove 8
+B r1bqk2r/1p3pp1/1b1ppn1p/p1p5/P1N4P/BPNPP3/3P1PP1/R2QK2R w KQkq - 0 10
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n  +320.0 (expected  +320.0, knights 2-1)  matsum   -10.0  static +1  s4 +31  fullmove 10
+B r1bqk2r/1pp2pp1/1b1ppn1p/p7/P1N4P/BPNPP3/3P1PP1/R2QK2R b KQkq - 1 9
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum   +10.0  static +9  s4 -22  fullmove 9
+B r1bqkb1r/1ppp1p2/5n1p/p3p3/P6R/2NNPP2/1PPP2P1/R1BQK3 b Qkq - 0 8
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum   +10.0  static -28  s4 -10  fullmove 8
+B r1bqk1nr/2pp2pp/1pnBp3/p4p2/2P5/P1NP1N2/1P2PPPP/R2QKB1R b KQkq - 0 5
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n    -0.0 (expected    +0.0, knights 2-2)  matsum  -330.0  static -423  s4 -37  fullmove 5
+B r1bqk2r/1ppp1pp1/1b2pn1p/p3N3/P6P/BPNPP3/3P1PP1/R2QK2R b KQkq - 2 8
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum   +10.0  static -24  s4 -11  fullmove 8
+B r1bqk2r/1ppp1p1p/2n1p1p1/6N1/pb6/P1NPQPP1/1PP1P2P/R3KB1R b KQkq - 0 8
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum   +10.0  static +40  s4 +25  fullmove 8
+B r3kb1r/2pq1p2/ppnppn2/7p/Q1P5/2NPBPP1/PP3P2/R3KB1R w KQkq - 0 11
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum   +10.0  static +28  s4 +27  fullmove 11
+B 1rb1k2r/pp1p1ppp/n2ppq2/5n2/1P6/P2PBN2/2P1PPPP/R2QKB1R w KQk - 4 7
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum   +10.0  static +90  s4 +68  fullmove 7
+B 2r1kb1r/pp3pp1/2nppn2/q6p/2Q1N3/6P1/PPPBPPBP/R4RK1 b k - 1 12
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 1-2)  matsum   -10.0  static -38  s4 -53  fullmove 12
+B r2qk2r/pppb2pp/2nb4/4Np2/5Q2/2NP3P/PP2PPP1/R3KB1R b KQkq - 0 12
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum   -90.0  static -157  s4 +221  fullmove 12
+B r1bqk2r/p1pp1pp1/1pn1p3/7p/2B1n3/P1P2NP1/2PPQP1P/R1B1K2R w KQkq - 0 7
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum   -90.0  static -135  s4 +242  fullmove 7
+B r1b1k2r/pp1p1pp1/3pp3/4n2p/P5Pq/3P2BP/1PP1PP2/R2QKB1R b KQkq - 1 9
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 0-1)  matsum   -10.0  static -19  s4 -7  fullmove 9
+B r3k2r/1p2p2p/p1nppp2/8/8/4P3/PPPK1PPP/R4B1R w kq - 1 12
+   mat_b  +330.0 (expected  +330.0, bishops 1-0)  mat_n  -320.0 (expected  -320.0, knights 0-1)  matsum   +10.0  static -60  s4 -15  fullmove 12
+B r1b2rk1/2p1bppp/2pq3n/p2pN3/3P1P2/2N3P1/PPP4P/R1BQK2R w KQ - 2 9
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n  +320.0 (expected  +320.0, knights 2-1)  matsum   -10.0  static -57  s4 -45  fullmove 9
+B 1rb1k2r/pp1pnpp1/n2pp3/7p/1P2P3/P1PP1N2/1q1B1PPP/R2QKB1R w KQk - 1 11
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum   +10.0  static +67  s4 +79  fullmove 11
+B 2q1k2r/2pp1pp1/rpn1pn2/7p/1b2PB2/2QP1N2/PP3PPP/R3KB1R w KQk - 4 12
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum   +10.0  static -5  s4 -564  fullmove 12
+B rn1qkb1r/1p2pp1p/p2pbp2/8/5N2/5N2/PPP1PPPP/R2QKB1R b KQkq - 2 6
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum   +10.0  static +48  s4 +44  fullmove 6
+B 1rb1k2r/pp1p1ppp/n2pp3/5n2/1P6/P1qP1N2/2PBPPPP/R2QKB1R b KQk - 7 8
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 1-2)  matsum   -10.0  static -47  s4 -81  fullmove 8
+B r2qkb1r/3nn3/p1ppp1p1/1p2p2p/PP2P3/2NB1Q1P/2PP1PP1/R1B2RK1 b kq - 1 12
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 1-2)  matsum   -10.0  static -55  s4 -47  fullmove 12
+B r1b1k2r/pp1p1pp1/2nppq2/7p/P2P2P1/6BP/1PP1PP2/R2QKB1R w KQkq - 1 11
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 0-1)  matsum   +10.0  static +29  s4 +57  fullmove 11
+B r1bqkb1r/1p2pp1p/p4np1/2p1N3/P2pNP1P/3PP3/1P1P2P1/R1BQK2R b KQkq - 1 9
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum   +10.0  static -7  s4 +30  fullmove 9
+B r3kb1r/pp1n1ppp/1q2pn2/1N1p4/P1p5/3P1PP1/1PPBP2P/R1Q1KB1R w KQkq - 0 10
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum   +10.0  static +65  s4 +61  fullmove 10
+B r2qkb1r/pp1Bppp1/3p1n2/4n2p/3N4/2N1P1P1/PPPB1P1P/R2Q1RK1 b kq - 0 9
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n    -0.0 (expected    +0.0, knights 2-2)  matsum  -330.0  static -383  s4 -2  fullmove 9
+B r1bqk2r/1pp1bppp/p1p1pn2/8/4P3/5Q2/PPPPNPPP/RNB1K2R w KQkq - 0 5
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n  +320.0 (expected  +320.0, knights 2-1)  matsum   -10.0  static -51  s4 -37  fullmove 5
+B 2r1kb1r/pp2ppp1/2np1n2/q6p/2Q5/2N3P1/PPPBPPBP/R4RK1 b k - 3 11
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 1-2)  matsum   -10.0  static -42  s4 -53  fullmove 11
+B 1rb1k1nr/pppp1ppp/n2Npq2/8/1P6/P2P4/2P1PPPP/R1BQKBNR b KQk - 0 4
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n    -0.0 (expected    +0.0, knights 2-2)  matsum  -330.0  static -400  s4 -70  fullmove 4
+B 2bqk2r/1pbp1ppp/rnp1p3/p6P/P2P4/2N1PP2/1PP1N1P1/R1BQ1K1R w k - 1 11
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n  +320.0 (expected  +320.0, knights 2-1)  matsum   -10.0  static +4  s4 +13  fullmove 11
+B r1bqkb1r/1p2pp1p/p4np1/2ppN3/P4P1P/2NPP3/1P1P2P1/R1BQK2R b KQkq - 0 8
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum   +10.0  static +2  s4 +10  fullmove 8
+B rn1qkb1r/1p2pp1p/p2pbp2/3N4/8/5N2/PPP1PPPP/R2QKB1R w KQkq - 1 6
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n  +320.0 (expected  +320.0, knights 2-1)  matsum   -10.0  static -7  s4 -40  fullmove 6
+B r3kbnr/pp2pp1p/n1pp2p1/q5P1/7P/P1N1P2b/1PPP1P2/R1BQK1NR w KQkq - 0 6
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n    +0.0 (expected    +0.0, knights 2-2)  matsum  -330.0  static -318  s4 +43  fullmove 6
+B r1bqkb1r/1pp2p2/3p3p/p2np3/P5PR/2NNPP2/1PPP4/R1BQK3 w Qkq - 1 10
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n  +320.0 (expected  +320.0, knights 2-1)  matsum   -10.0  static +19  s4 -2  fullmove 10
+B rn1qk1nb/ppp1pp2/3p4/6B1/P2P4/5P2/1PP2P2/RN1QKB2 b Qq - 0 7
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 1-2)  matsum   -10.0  static -36  s4 +8  fullmove 7
+B r2qkb1r/1p2p2p/p3bpp1/2p5/P1NpPP1P/4P3/1P1P2P1/R1BQK2R w KQkq - 2 12
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n  +320.0 (expected  +320.0, knights 1-0)  matsum   -10.0  static -40  s4 -58  fullmove 12
+B r1b1k1nr/1p1p1ppp/p1nqp3/2p5/P7/3P1N1P/1PP1PPP1/R1BQKB1R w KQkq - 0 6
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum   +10.0  static +55  s4 +60  fullmove 6
+B r2qkb1r/1p1b1ppp/5n2/pPp1p3/3N3P/2N1P3/2PP1PP1/R2QKB1R w KQkq - 0 10
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n  +320.0 (expected  +320.0, knights 2-1)  matsum   -10.0  static +38  s4 -8  fullmove 10
+B r1bq1rk1/1pp2ppp/p2b1n2/2p5/Q7/2NP4/PPP1NPPP/R1B2RK1 b - - 1 11
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum   +10.0  static +45  s4 +53  fullmove 11
+B r2qkb1r/1p2p2p/p3bpp1/2p5/P1NpPP1P/1Q2P3/1P1P2P1/R1B1K2R b KQkq - 3 12
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 1-0)  matsum   +10.0  static +56  s4 +54  fullmove 12
+B r1q1kb1r/pp2pppp/2np1n2/5N2/8/2N3P1/PPP1PPBP/R1BQK2R b KQkq - 0 7
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n    -0.0 (expected    +0.0, knights 2-2)  matsum  -330.0  static -348  s4 -12  fullmove 7
+B r2qk2r/1p1b1ppp/3b1n2/pPp1p3/7P/1NN1PQ2/2PP1PP1/R3KB1R b KQkq - 3 11
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum   +10.0  static +24  s4 +31  fullmove 11
+B rn2kb1r/1p2pp1p/p2pbp2/8/5N2/8/PPPNPPPP/R3KB1R b KQkq - 0 8
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum   +10.0  static +51  s4 +62  fullmove 8
+B r1b1k2r/2q1n1pp/ppn1pp2/2p5/P2p2PB/3P3P/1PPNPP2/R2QKB1R b KQkq - 1 12
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 1-2)  matsum   -10.0  static -17  s4 +2  fullmove 12
+B r1b1kbnr/pppp1p1p/4p1q1/4P3/8/2N1PN2/PPP2PP1/R2QKB1R w KQkq - 2 9
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n  +320.0 (expected  +320.0, knights 2-1)  matsum   -10.0  static +37  s4 +33  fullmove 9
+B r2qk1nb/pp2pp2/2np4/6B1/P2P4/5P2/1P3P2/RN1QKB2 w Qq - 1 10
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum   +10.0  static +5  s4 -20  fullmove 10
+B r3k2r/1p2p2p/p1nppp2/8/2B5/4P3/PPPK1PPP/R6R b kq - 2 12
+   mat_b  -330.0 (expected  -330.0, bishops 1-0)  mat_n  +320.0 (expected  +320.0, knights 0-1)  matsum   -10.0  static +39  s4 +20  fullmove 12
+B r3kb1r/pp2pppp/2np1n2/q7/8/2NQ2P1/PPP1PPBP/R1B2RK1 b kq - 3 9
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 1-2)  matsum   -10.0  static -32  s4 -34  fullmove 9
+B r1b1k2r/pp1p1ppp/2npp3/8/6Pq/3P3P/PPP1PP2/R1BQKB1R w KQkq - 0 7
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 0-1)  matsum   +10.0  static +42  s4 +50  fullmove 7
+B rnbqk2r/pp1pn1pp/2p1pp2/8/7P/1PPBPN2/P1P2PP1/R1BQK2R b KQkq - 2 5
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 1-2)  matsum   -10.0  static -70  s4 -50  fullmove 5
+B r1bqkb1r/p1pp1pp1/2p1pn2/8/P1P4P/2NPPN2/1P6/R1BQK2R b KQkq - 0 11
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum  +110.0  static +117  s4 +124  fullmove 11
+B r1bq1rk1/1p4pp/2pbp3/p4p2/P2P4/5N2/1PP1RPPP/R1BQ2K1 b - - 1 12
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 1-0)  matsum   +10.0  static +39  s4 +17  fullmove 12
+B 1rb1k2r/pp1pnpp1/n2pp3/7p/1P2P3/P1PP1N2/1q1BBPPP/R2QK2R b KQk - 2 11
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 1-2)  matsum   -10.0  static -60  s4 -69  fullmove 11
+B r1b1k2r/pp1p1pp1/2nppq2/8/P2P2p1/4P1BP/1PP2P2/R2QKB1R w KQkq - 0 12
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 0-1)  matsum   -90.0  static -74  s4 +51  fullmove 12
+B 2r1kb1r/pp1n1ppp/1q2pn2/1N1p4/P1p2B2/3P1PP1/1PPQP2P/R3KB1R b KQk - 3 11
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 1-2)  matsum   -10.0  static -57  s4 -34  fullmove 11
+B r2qk2r/2pN1pp1/p1n1p3/3n3p/p4P1P/3PPN2/1P3PB1/R2QK2R b KQkq - 0 12
+   mat_b  -330.0 (expected  -330.0, bishops 1-0)  mat_n    -0.0 (expected    +0.0, knights 2-2)  matsum  -230.0  static -224  s4 -7  fullmove 12
+B r1bqk2r/p1p2pp1/1pn1p3/3p3p/2B1Q3/P1P2NP1/2PP1P1P/R1B1K2R w KQkq - 0 8
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n    +0.0 (expected    +0.0, knights 1-1)  matsum  +230.0  static +249  s4 -25  fullmove 8
+B r1b1k2r/2q1n1pp/ppn1pp2/2p3B1/P2p2P1/3P3P/1PPNPP2/R2QKB1R w KQkq - 0 12
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum   +10.0  static +49  s4 +4  fullmove 12
+B r3kb1r/2pq1p2/ppnppn2/7p/Q1P5/2NPBPP1/PP2BP2/R3K2R b KQkq - 1 11
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 1-2)  matsum   -10.0  static -16  s4 -23  fullmove 11
+B r3k2r/3pb1pp/Bqp1p3/p2n1p2/1n1P4/2N1PN2/PP3PPP/RQB2RK1 b kq - 0 12
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n    -0.0 (expected    +0.0, knights 2-2)  matsum  -330.0  static -319  s4 +20  fullmove 12
+B r1bk1bnr/pppp1p1p/4p1q1/1N2P3/8/4PN2/PPP2PP1/R2QKB1R w KQ - 4 10
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n  +320.0 (expected  +320.0, knights 2-1)  matsum   -10.0  static +35  s4 +27  fullmove 10
+B r1bqk2r/p1pp1pp1/1pn1p3/7p/2B1Q3/P1P2NP1/2PP1P1P/R1B1K2R b KQkq - 0 7
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n    -0.0 (expected    +0.0, knights 1-1)  matsum  -230.0  static -224  s4 +25  fullmove 7
+B r1q1kb1r/p1pp1pp1/1p2pn2/1P5p/Qn3B2/3P1N2/PP2PPPP/R3KB1R w KQkq - 1 8
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum   +10.0  static +47  s4 +27  fullmove 8
+B r1bqk2r/pp2bpp1/2np4/2pN1p1p/P4P2/3PPN2/1PP3PP/R1BQK2R b KQkq - 1 9
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum   +10.0  static +16  s4 +15  fullmove 9
+B rnbqkb1r/1p2pp1p/p2p1p2/3p4/8/2N2N2/PPP1PPPP/R2QKB1R w KQkq - 0 5
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n  +320.0 (expected  +320.0, knights 2-1)  matsum  -110.0  static -119  s4 -29  fullmove 5
+B r1bqk2r/1ppp1pp1/4pn1p/p1b5/P6P/BPNnPN2/2PP1PP1/R2QK2R w KQkq - 0 7
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n    +0.0 (expected    +0.0, knights 2-2)  matsum  -330.0  static -367  s4 +25  fullmove 7
+B 1r2kb1r/ppp1ppp1/2np4/7p/P4P2/1P2PP1P/2PP4/R1B1KB1R b KQk - 0 10
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 0-1)  matsum   -10.0  static -30  s4 -40  fullmove 10
+B r1b1k2r/pp1p1pp1/3pp3/4n2p/P4BPq/3P3P/1PP1PP2/R2QKB1R w KQkq - 0 9
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 0-1)  matsum   +10.0  static +62  s4 +46  fullmove 9
+B r1bqkb1r/1ppp1p2/5n1p/p3p3/P6R/2NnPP2/1PPP1NP1/R1BQK3 w Qkq - 0 8
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n    +0.0 (expected    +0.0, knights 2-2)  matsum  -330.0  static -317  s4 +23  fullmove 8
+B r1b1k2r/pp1p1ppp/n3pn2/q7/N2Q4/2PB1P2/PP4PP/R1B1K2R b KQkq - 2 12
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 1-2)  matsum   +90.0  static +83  s4 +100  fullmove 12
+B r1bq1rk1/2p2ppp/p2b1n2/1pp5/Q7/2NP4/PPP1NPPP/R1B2RK1 w - - 0 12
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n  +320.0 (expected  +320.0, knights 2-1)  matsum   -10.0  static -43  s4 -53  fullmove 12
+B r2qkb1r/p2nn3/2ppp1p1/1p2p2p/PP2P3/2NB1Q1P/2PP1PP1/1RB2RK1 b kq - 0 11
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 1-2)  matsum   -10.0  static -60  s4 -55  fullmove 11
+B r1bqk2r/1p3pp1/1b1ppn1p/p1p5/P1NP3P/BPN1P3/3P1PP1/R2QK2R b KQkq - 0 10
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum   +10.0  static +13  s4 -22  fullmove 10
+B r1b1kb1r/p1ppqppn/2p1p3/8/2P4P/2N1P3/PP1P4/R1BQK1NR w KQkq - 0 9
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n  +320.0 (expected  +320.0, knights 2-1)  matsum  -110.0  static -106  s4 -106  fullmove 9
+B r3kb1r/pp1n1ppp/1q2pn2/1N1p4/P1p2B2/3P1PP1/1PP1P2P/R1Q1KB1R b KQkq - 1 10
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 1-2)  matsum   -10.0  static -56  s4 -48  fullmove 10
+B r1bqk2r/1ppp1pp1/1b2pn1p/p7/P6P/BPNPPN2/3P1PP1/R2QK2R w KQkq - 1 8
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n  +320.0 (expected  +320.0, knights 2-1)  matsum   -10.0  static +19  s4 +11  fullmove 8
+B 1rq1kb1r/ppp1ppp1/2npNn2/7p/P4P2/2N1P2P/1PPP2P1/R1BQKB1R b KQk - 0 6
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n    -0.0 (expected    +0.0, knights 2-2)  matsum  -330.0  static -362  s4 -22  fullmove 6
+B r1bqk2r/pp1p1pp1/4pn1p/1N3n2/2PP1bPP/5P2/PP2N3/R2QKB1R w KQkq - 0 11
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n    +0.0 (expected    +0.0, knights 2-2)  matsum  -330.0  static -403  s4 +21  fullmove 11
+B r4rk1/2p1b1pp/2p2p1n/p2p1b2/Pq1P1P2/2N2NP1/1PP4P/R1BQ1RK1 w - - 1 12
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n  +320.0 (expected  +320.0, knights 2-1)  matsum   -10.0  static -53  s4 -53  fullmove 12
+B r2qk2r/2pb2pp/1p2pn2/p3Np2/P2b1P2/1PN5/2PPQ1PP/R1BK3R w kq - 0 12
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n  +320.0 (expected  +320.0, knights 2-1)  matsum   -10.0  static -9  s4 +103  fullmove 12
+B r2qk2r/2pb2pp/1p2pn2/p1b1Np2/P2P1P2/1PN5/2PPQ1PP/R1BK3R b kq - 0 11
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum   -90.0  static -87  s4 +21  fullmove 11
+B r3kb1r/pp2pppp/2np1n2/5q2/8/2N3P1/PPP1PPBP/R1BQK2R w KQkq - 0 8
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum   +10.0  static -4  s4 +23  fullmove 8
+B r1bqkb1r/1pp2p2/3p3p/p3p2R/P5P1/2nNPP2/1PPP4/R1BQK3 w Qkq - 0 11
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n    +0.0 (expected    +0.0, knights 1-1)  matsum  -330.0  static -304  s4 -2  fullmove 11
+B 1rb1k2r/pp1p1pp1/n2pp3/5n1p/1P2P3/P1PP1N2/1q1B1PPP/R2QKB1R b KQk - 0 10
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 1-2)  matsum   -10.0  static -36  s4 -72  fullmove 10
+B r1bqk2r/pp1pbpp1/2n5/2p2p1p/P4P2/2NPPN2/1PP3PP/R1BQK2R b KQkq - 0 8
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum   +10.0  static +22  s4 +22  fullmove 8
+B r1bqk2r/1p3p2/2Nppnpp/1Bb5/Pp3P2/1PN1P3/2PP2PP/R2QK2R b KQkq - 0 10
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum   -90.0  static -72  s4 +28  fullmove 10
+B r1b1kb1r/p1ppqpp1/2p1pn2/8/2P4P/2N1PN2/PP1P4/R1BQK2R w KQkq - 2 10
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n  +320.0 (expected  +320.0, knights 2-1)  matsum  -110.0  static -116  s4 -125  fullmove 10
+B r2qkb1r/ppp1pp1p/3p1np1/4nN2/2B5/2N1P3/PPPP1PPP/R1BQK1R1 b Qkq - 0 5
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n    -0.0 (expected    +0.0, knights 2-2)  matsum  -330.0  static -365  s4 +14  fullmove 5
+B r1bqk2r/1pp1bppp/p1p2n2/4p3/4P3/6Q1/PPPPNPPP/RNB2RK1 b kq - 1 6
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum   +10.0  static +39  s4 +17  fullmove 6
+
+=== 100 largest |mat_n| ===
+N r2qk2r/2pb2pp/1pN1pn2/p4p2/P2b1P2/1PN5/2PPQ1PP/R1BK3R b kq - 1 12
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum   +10.0  static +37  s4 -109  fullmove 12
+N r1b1k2r/1p1pnppp/p1nqp3/2p5/P7/3PBN1P/1PP1PPP1/R2QKB1R w KQkq - 2 7
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum   +10.0  static +57  s4 +47  fullmove 7
+N r1b1k2r/1p1pnppp/p1nqp3/2p5/P7/3PB2P/1PPNPPP1/R2QKB1R b KQkq - 3 7
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 1-2)  matsum   -10.0  static -24  s4 -47  fullmove 7
+N r1b1k2r/pp1p2pp/2n1pn2/2p5/7P/3BPN2/P1P2PP1/4RK1R b kq - 0 12
+   mat_b    -0.0 (expected    +0.0, bishops 1-1)  mat_n  +320.0 (expected  +320.0, knights 1-2)  matsum  +420.0  static +416  s4 +431  fullmove 12
+N r3kb1r/pp1npppp/1q3n2/1N1p4/2p5/3P1PP1/PPPBP2P/R1Q1KB1R w KQkq - 2 9
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum   +10.0  static +69  s4 +57  fullmove 9
+N 2q1kb1r/2pp1pp1/rpn1pn2/7p/4PB2/2QP1N2/PP3PPP/R3KB1R b KQk - 3 11
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 1-2)  matsum   -10.0  static +7  s4 +562  fullmove 11
+N r1bqk2r/1pp1bppp/p1p2n2/4Q3/8/8/PPPPNPPP/RNB2RK1 w kq - 1 8
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n  +320.0 (expected  +320.0, knights 2-1)  matsum   -10.0  static -6  s4 -15  fullmove 8
+N r3kb1r/pp1bpppp/1q1p4/1Npn4/QP6/1P1P1N2/P2BPPPP/R3KB1R b KQkq - 0 8
+   mat_b    -0.0 (expected    +0.0, bishops 2-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum  -320.0  static -294  s4 +16  fullmove 8
+N rn1qk1nb/pp2pp2/3p4/2p3B1/P2P4/5P2/1PP2P2/RN1QKB2 w Qq - 0 8
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum   +10.0  static +41  s4 +3  fullmove 8
+N 1r2kb1r/ppp1ppp1/2npqn2/7p/P4P2/2N1P2P/1PPP2P1/R1BQKB1R w KQk - 0 7
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum   +10.0  static +14  s4 +20  fullmove 7
+N 2bqk2r/1p1p1ppp/rnp1p3/p3b2P/P2P4/2N1PP2/1PP1N1P1/R1BQ1K1R b k - 0 10
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum   +10.0  static +41  s4 +6  fullmove 10
+N r1bqk2r/ppp1bp2/8/1N1p1ppp/Pn6/4PN2/1PPP1PPP/2BQKB1R w Kkq - 3 10
+   mat_b    +0.0 (expected    +0.0, bishops 2-2)  mat_n  +320.0 (expected  +320.0, knights 2-1)  matsum  -180.0  static -140  s4 -136  fullmove 10
+N r1q1kb1r/ppp1p2p/2np1p2/6p1/3NN1P1/3P4/PPP1PP1P/R1BQK2R b KQkq - 0 7
+   mat_b    -0.0 (expected    +0.0, bishops 1-1)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum  -320.0  static -362  s4 -30  fullmove 7
+N 2q1k2r/2pp1pp1/rpn1pn2/7p/1b2PB2/2QP1N2/PP2BPPP/R3K2R b KQk - 5 12
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 1-2)  matsum   -10.0  static +8  s4 +557  fullmove 12
+N r1q1kb1r/2pp1pp1/pp2pn2/1P5p/Qn2PB2/3P1N2/PP3PPP/R3KB1R w KQkq - 0 9
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum   +10.0  static +31  s4 -3  fullmove 9
+N r1bqk2r/1p3pp1/1b1ppn1p/p1p5/P1N4P/BPNPP3/3P1PP1/R2QK2R w KQkq - 0 10
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n  +320.0 (expected  +320.0, knights 2-1)  matsum   -10.0  static +1  s4 +31  fullmove 10
+N r1bqk2r/1pp2pp1/1b1ppn1p/p7/P1N4P/BPNPP3/3P1PP1/R2QK2R b KQkq - 1 9
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum   +10.0  static +9  s4 -22  fullmove 9
+N 3qkb1r/rppb1pp1/2n1p2p/pB1p4/5PP1/2n1PN1P/PPPPK3/R1BQ2R1 w k - 0 9
+   mat_b    +0.0 (expected    +0.0, bishops 2-2)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum  -320.0  static -343  s4 -22  fullmove 9
+N r1bqkb1r/1ppp1p2/5n1p/p3p3/P6R/2NNPP2/1PPP2P1/R1BQK3 b Qkq - 0 8
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum   +10.0  static -28  s4 -10  fullmove 8
+N 1r2k2r/p1pp1ppp/b1nbpq2/8/P3NB2/2NP1P2/1P1QPP1P/R3KB1R b KQk - 0 12
+   mat_b    -0.0 (expected    +0.0, bishops 2-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum  -320.0  static -315  s4 -5  fullmove 12
+N r1bqk2r/1ppp1pp1/1b2pn1p/p3N3/P6P/BPNPP3/3P1PP1/R2QK2R b KQkq - 2 8
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum   +10.0  static -24  s4 -11  fullmove 8
+N r1bqk2r/1ppp1p1p/2n1p1p1/6N1/pb6/P1NPQPP1/1PP1P2P/R3KB1R b KQkq - 0 8
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum   +10.0  static +40  s4 +25  fullmove 8
+N r3kb1r/2pq1p2/ppnppn2/7p/Q1P5/2NPBPP1/PP3P2/R3KB1R w KQkq - 0 11
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum   +10.0  static +28  s4 +27  fullmove 11
+N 1rb1k2r/pp1p1ppp/n2ppq2/5n2/1P6/P2PBN2/2P1PPPP/R2QKB1R w KQk - 4 7
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum   +10.0  static +90  s4 +68  fullmove 7
+N r1b1k2r/1ppqbppp/5n2/p2p2P1/1P6/1PpBPQ1P/2PP1P2/R1B1K2R b KQkq - 1 11
+   mat_b    -0.0 (expected    +0.0, bishops 2-2)  mat_n  +320.0 (expected  +320.0, knights 0-1)  matsum  +320.0  static +252  s4 +203  fullmove 11
+N 2r1kb1r/pp3pp1/2nppn2/q6p/2Q1N3/6P1/PPPBPPBP/R4RK1 b k - 1 12
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 1-2)  matsum   -10.0  static -38  s4 -53  fullmove 12
+N r2qk2r/pppb2pp/2nb4/4Np2/5Q2/2NP3P/PP2PPP1/R3KB1R b KQkq - 0 12
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum   -90.0  static -157  s4 +221  fullmove 12
+N r1bqkbnr/1pp1p2p/3p1p2/P5p1/3n4/N1P5/P2PPPPP/R1BQKB1R w KQkq - 0 5
+   mat_b    +0.0 (expected    +0.0, bishops 2-2)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum  -220.0  static -280  s4 -8  fullmove 5
+N Q1bqk2r/2p2ppp/P2p4/4p3/1b4n1/2N1P2N/PBKP1PPP/5B1R w k - 0 11
+   mat_b    +0.0 (expected    +0.0, bishops 2-2)  mat_n  +320.0 (expected  +320.0, knights 2-1)  matsum  +420.0  static +389  s4 +474  fullmove 11
+N r1bqk2r/p1pp1pp1/1pn1p3/7p/2B1n3/P1P2NP1/2PPQP1P/R1B1K2R w KQkq - 0 7
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum   -90.0  static -135  s4 +242  fullmove 7
+N r1b1k2r/pp1p1pp1/3pp3/4n2p/P5Pq/3P2BP/1PP1PP2/R2QKB1R b KQkq - 1 9
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 0-1)  matsum   -10.0  static -19  s4 -7  fullmove 9
+N r3k2r/1p2p2p/p1nppp2/8/8/4P3/PPPK1PPP/R4B1R w kq - 1 12
+   mat_b  +330.0 (expected  +330.0, bishops 1-0)  mat_n  -320.0 (expected  -320.0, knights 0-1)  matsum   +10.0  static -60  s4 -15  fullmove 12
+N r1b2rk1/2p1bppp/2pq3n/p2pN3/3P1P2/2N3P1/PPP4P/R1BQK2R w KQ - 2 9
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n  +320.0 (expected  +320.0, knights 2-1)  matsum   -10.0  static -57  s4 -45  fullmove 9
+N r2qkb1r/ppp2pp1/2npbN1p/4p3/6PP/2N2P2/PPPPP3/R1BQKB1R b KQkq - 0 6
+   mat_b    -0.0 (expected    +0.0, bishops 2-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum  -320.0  static -319  s4 -4  fullmove 6
+N r3kb1r/pp1qppp1/3p1n2/7p/8/2N1PnP1/PPPB1P1P/R2Q1RK1 w kq - 0 11
+   mat_b    +0.0 (expected    +0.0, bishops 1-1)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum  -320.0  static -335  s4 +0  fullmove 11
+N 1rb1k2r/pp1pnpp1/n2pp3/7p/1P2P3/P1PP1N2/1q1B1PPP/R2QKB1R w KQk - 1 11
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum   +10.0  static +67  s4 +79  fullmove 11
+N rn1qkb1r/pbp2p2/1p2p3/3pP1pp/5P2/2n1KNP1/PPPPB2P/R1BQ3R w kq - 0 8
+   mat_b    +0.0 (expected    +0.0, bishops 2-2)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum  -320.0  static -330  s4 -7  fullmove 8
+N 2q1k2r/2pp1pp1/rpn1pn2/7p/1b2PB2/2QP1N2/PP3PPP/R3KB1R w KQk - 4 12
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum   +10.0  static -5  s4 -564  fullmove 12
+N rn1qkb1r/1p2pp1p/p2pbp2/8/5N2/5N2/PPP1PPPP/R2QKB1R b KQkq - 2 6
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum   +10.0  static +48  s4 +44  fullmove 6
+N 1rb1k2r/pp1p1ppp/n2pp3/5n2/1P6/P1qP1N2/2PBPPPP/R2QKB1R b KQk - 7 8
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 1-2)  matsum   -10.0  static -47  s4 -81  fullmove 8
+N r2qkb1r/3nn3/p1ppp1p1/1p2p2p/PP2P3/2NB1Q1P/2PP1PP1/R1B2RK1 b kq - 1 12
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 1-2)  matsum   -10.0  static -55  s4 -47  fullmove 12
+N r1b1k2r/pp1p1pp1/2nppq2/7p/P2P2P1/6BP/1PP1PP2/R2QKB1R w KQkq - 1 11
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 0-1)  matsum   +10.0  static +29  s4 +57  fullmove 11
+N r2qk2r/1p1bbppp/2N2n2/pN1pp3/Q7/4PP2/PPPP2PP/R1B1KB1R b KQkq - 0 9
+   mat_b    -0.0 (expected    +0.0, bishops 2-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum  -420.0  static -422  s4 -71  fullmove 9
+N r1bqkb1r/1p2pp1p/p4np1/2p1N3/P2pNP1P/3PP3/1P1P2P1/R1BQK2R b KQkq - 1 9
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum   +10.0  static -7  s4 +30  fullmove 9
+N r3kb1r/pp1n1ppp/1q2pn2/1N1p4/P1p5/3P1PP1/1PPBP2P/R1Q1KB1R w KQkq - 0 10
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum   +10.0  static +65  s4 +61  fullmove 10
+N r1bqk2r/1pp1bppp/p1p1pn2/8/4P3/5Q2/PPPPNPPP/RNB1K2R w KQkq - 0 5
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n  +320.0 (expected  +320.0, knights 2-1)  matsum   -10.0  static -51  s4 -37  fullmove 5
+N 2r1kb1r/pp2ppp1/2np1n2/q6p/2Q5/2N3P1/PPPBPPBP/R4RK1 b k - 3 11
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 1-2)  matsum   -10.0  static -42  s4 -53  fullmove 11
+N r2qkb1r/p1p1ppp1/1pn5/3pB1Pp/4N2P/2NP1P1R/PPP1P3/R2QK3 b Qkq - 0 12
+   mat_b    -0.0 (expected    +0.0, bishops 1-1)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum  -320.0  static -428  s4 -31  fullmove 12
+N 2bqk2r/1pbp1ppp/rnp1p3/p6P/P2P4/2N1PP2/1PP1N1P1/R1BQ1K1R w k - 1 11
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n  +320.0 (expected  +320.0, knights 2-1)  matsum   -10.0  static +4  s4 +13  fullmove 11
+N r1bqk2r/2pp1pp1/ppnbp3/8/1PP1n2p/P2BPN2/3P1PPP/R1BQK2R w KQkq - 0 8
+   mat_b    +0.0 (expected    +0.0, bishops 2-2)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum  -320.0  static -367  s4 -1  fullmove 8
+N r1bqkb1r/1p2pp1p/p4np1/2ppN3/P4P1P/2NPP3/1P1P2P1/R1BQK2R b KQkq - 0 8
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum   +10.0  static +2  s4 +10  fullmove 8
+N r1b1k2r/1ppqbppp/3p1n2/p7/1nBp2P1/PPN1PQ1P/2PP1P2/R1B1K2R w KQkq - 0 9
+   mat_b    +0.0 (expected    +0.0, bishops 2-2)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum  -320.0  static -250  s4 -148  fullmove 9
+N rn1qkb1r/1p2pp1p/p2pbp2/3N4/8/5N2/PPP1PPPP/R2QKB1R w KQkq - 1 6
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n  +320.0 (expected  +320.0, knights 2-1)  matsum   -10.0  static -7  s4 -40  fullmove 6
+N r1bqkb1r/1pp2p2/3p3p/p2np3/P5PR/2NNPP2/1PPP4/R1BQK3 w Qkq - 1 10
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n  +320.0 (expected  +320.0, knights 2-1)  matsum   -10.0  static +19  s4 -2  fullmove 10
+N rn1qk1nb/ppp1pp2/3p4/6B1/P2P4/5P2/1PP2P2/RN1QKB2 b Qq - 0 7
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 1-2)  matsum   -10.0  static -36  s4 +8  fullmove 7
+N r2qkb1r/1p2p2p/p3bpp1/2p5/P1NpPP1P/4P3/1P1P2P1/R1BQK2R w KQkq - 2 12
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n  +320.0 (expected  +320.0, knights 1-0)  matsum   -10.0  static -40  s4 -58  fullmove 12
+N r1bqk2r/1pp1bp2/p7/1N1p1ppp/Pn6/1P2PN2/1BPP1PPP/3QKB1R b Kkq - 1 11
+   mat_b    -0.0 (expected    +0.0, bishops 2-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum  +180.0  static +129  s4 +152  fullmove 11
+N r1b1k1nr/1p1p1ppp/p1nqp3/2p5/P7/3P1N1P/1PP1PPP1/R1BQKB1R w KQkq - 0 6
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum   +10.0  static +55  s4 +60  fullmove 6
+N r2qkb1r/1p1b1ppp/5n2/pPp1p3/3N3P/2N1P3/2PP1PP1/R2QKB1R w KQkq - 0 10
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n  +320.0 (expected  +320.0, knights 2-1)  matsum   -10.0  static +38  s4 -8  fullmove 10
+N r1bq1rk1/1pp2ppp/p2b1n2/2p5/Q7/2NP4/PPP1NPPP/R1B2RK1 b - - 1 11
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum   +10.0  static +45  s4 +53  fullmove 11
+N r2qk2r/1bppbpp1/1p2p3/p4n1p/P3N2P/3PPnP1/1PPB1P2/R2QKB1R w KQkq - 0 10
+   mat_b    +0.0 (expected    +0.0, bishops 2-2)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum  -320.0  static -341  s4 -4  fullmove 10
+N r2qkb1r/1p2p2p/p3bpp1/2p5/P1NpPP1P/1Q2P3/1P1P2P1/R1B1K2R b KQkq - 3 12
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 1-0)  matsum   +10.0  static +56  s4 +54  fullmove 12
+N 2bqkb1r/rpp1pppp/3p1n2/pP6/n1P5/3P1N2/P3PPPP/R1BQKB1R w KQk - 0 6
+   mat_b    +0.0 (expected    +0.0, bishops 2-2)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum  -320.0  static -291  s4 +22  fullmove 6
+N r2qk2r/1p1b1ppp/3b1n2/pPp1p3/7P/1NN1PQ2/2PP1PP1/R3KB1R b KQkq - 3 11
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum   +10.0  static +24  s4 +31  fullmove 11
+N rn2kb1r/1p2pp1p/p2pbp2/8/5N2/8/PPPNPPPP/R3KB1R b KQkq - 0 8
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum   +10.0  static +51  s4 +62  fullmove 8
+N r1b1k2r/2q1n1pp/ppn1pp2/2p5/P2p2PB/3P3P/1PPNPP2/R2QKB1R b KQkq - 1 12
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 1-2)  matsum   -10.0  static -17  s4 +2  fullmove 12
+N r1b1kb1r/pppqpp2/3p1n1p/3P2p1/8/2N1PnB1/PPP2PPP/R2QKB1R w KQkq - 0 7
+   mat_b    +0.0 (expected    +0.0, bishops 2-2)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum  -320.0  static -333  s4 +15  fullmove 7
+N r1b1kbnr/pppp1p1p/4p1q1/4P3/8/2N1PN2/PPP2PP1/R2QKB1R w KQkq - 2 9
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n  +320.0 (expected  +320.0, knights 2-1)  matsum   -10.0  static +37  s4 +33  fullmove 9
+N r1bqkb1r/ppp2p2/4p3/3p1Rpp/Pn6/2N2N2/1PPPPPPP/2BQKB1R b Kkq - 0 7
+   mat_b    -0.0 (expected    +0.0, bishops 2-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum  -320.0  static -307  s4 +147  fullmove 7
+N r2qk1nb/pp2pp2/2np4/6B1/P2P4/5P2/1P3P2/RN1QKB2 w Qq - 1 10
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum   +10.0  static +5  s4 -20  fullmove 10
+N r3k2r/1p2p2p/p1nppp2/8/2B5/4P3/PPPK1PPP/R6R b kq - 2 12
+   mat_b  -330.0 (expected  -330.0, bishops 1-0)  mat_n  +320.0 (expected  +320.0, knights 0-1)  matsum   -10.0  static +39  s4 +20  fullmove 12
+N r2qkb1r/ppp2ppp/3pbn2/1P1Np3/8/P2P1N2/2P1PPPP/R1BQKB1R b KQkq - 0 6
+   mat_b    -0.0 (expected    +0.0, bishops 2-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum  -320.0  static -364  s4 -27  fullmove 6
+N r3kb1r/pp2pppp/2np1n2/q7/8/2NQ2P1/PPP1PPBP/R1B2RK1 b kq - 3 9
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 1-2)  matsum   -10.0  static -32  s4 -34  fullmove 9
+N r1bq1rk1/1p1n1ppp/2pbp3/p7/P3n3/3B1N2/1PPP1PPP/R1BQR1K1 w - - 0 9
+   mat_b    +0.0 (expected    +0.0, bishops 2-2)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum  -320.0  static -374  s4 -38  fullmove 9
+N r1bqkb1r/ppp2p2/8/3p1ppp/Pn6/2N2N2/1PPPPPPP/2BQKB1R w Kkq - 0 8
+   mat_b    +0.0 (expected    +0.0, bishops 2-2)  mat_n  +320.0 (expected  +320.0, knights 2-1)  matsum  -180.0  static -150  s4 -140  fullmove 8
+N r1b1k2r/pp1p1ppp/2npp3/8/6Pq/3P3P/PPP1PP2/R1BQKB1R w KQkq - 0 7
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 0-1)  matsum   +10.0  static +42  s4 +50  fullmove 7
+N rnbqk2r/pp1pn1pp/2p1pp2/8/7P/1PPBPN2/P1P2PP1/R1BQK2R b KQkq - 2 5
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 1-2)  matsum   -10.0  static -70  s4 -50  fullmove 5
+N r1bqkb1r/p1pp1pp1/2p1pn2/8/P1P4P/2NPPN2/1P6/R1BQK2R b KQkq - 0 11
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum  +110.0  static +117  s4 +124  fullmove 11
+N r1bq1rk1/1p4pp/2pbp3/p4p2/P2P4/5N2/1PP1RPPP/R1BQ2K1 b - - 1 12
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 1-0)  matsum   +10.0  static +39  s4 +17  fullmove 12
+N r2qkb1r/p1p2p1p/b1npp3/1p5N/PP2P1p1/1QP2N2/4PPPP/R1B1KB1R b KQkq - 0 11
+   mat_b    -0.0 (expected    +0.0, bishops 2-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum  -320.0  static -286  s4 -80  fullmove 11
+N 1rb1k2r/pp1pnpp1/n2pp3/7p/1P2P3/P1PP1N2/1q1BBPPP/R2QK2R b KQk - 2 11
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 1-2)  matsum   -10.0  static -60  s4 -69  fullmove 11
+N r1b1k2r/pp1p1pp1/2nppq2/8/P2P2p1/4P1BP/1PP2P2/R2QKB1R w KQkq - 0 12
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 0-1)  matsum   -90.0  static -74  s4 +51  fullmove 12
+N r1bqk2r/1p1p1p2/2npp1p1/1B1N3p/p2P4/P3PNP1/1PP2P1P/R2QK2R b KQkq - 0 10
+   mat_b    -0.0 (expected    +0.0, bishops 1-1)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum  -320.0  static -328  s4 -44  fullmove 10
+N 2r1kb1r/pp1n1ppp/1q2pn2/1N1p4/P1p2B2/3P1PP1/1PPQP2P/R3KB1R b KQk - 3 11
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 1-2)  matsum   -10.0  static -57  s4 -34  fullmove 11
+N rn1qk1nb/ppp1pp2/3p4/6B1/P2P4/5b2/1PP1PP2/RN1QKB2 w Qq - 0 7
+   mat_b    +0.0 (expected    +0.0, bishops 2-2)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum  -320.0  static -289  s4 -3  fullmove 7
+N r1b1k2r/2q1n1pp/ppn1pp2/2p3B1/P2p2P1/3P3P/1PPNPP2/R2QKB1R w KQkq - 0 12
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum   +10.0  static +49  s4 +4  fullmove 12
+N q3kb1r/1pp1pb1p/3p1p1n/r3NPp1/p3P1P1/P1NPB2P/1PPQ4/R2K1B1R b k - 0 12
+   mat_b    -0.0 (expected    +0.0, bishops 2-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum  -320.0  static -371  s4 -51  fullmove 12
+N r3kb1r/2pq1p2/ppnppn2/7p/Q1P5/2NPBPP1/PP2BP2/R3K2R b KQkq - 1 11
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 1-2)  matsum   -10.0  static -16  s4 -23  fullmove 11
+N r1bk1bnr/pppp1p1p/4p1q1/1N2P3/8/4PN2/PPP2PP1/R2QKB1R w KQ - 4 10
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n  +320.0 (expected  +320.0, knights 2-1)  matsum   -10.0  static +35  s4 +27  fullmove 10
+N rnbqkb1r/1p2pppp/p2p1B2/3p4/8/2N2N2/PPP1PPPP/R2QKB1R b KQkq - 0 4
+   mat_b    -0.0 (expected    +0.0, bishops 2-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum  -220.0  static -226  s4 +23  fullmove 4
+N r1q1kb1r/p1pp1pp1/1p2pn2/1P5p/Qn3B2/3P1N2/PP2PPPP/R3KB1R w KQkq - 1 8
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum   +10.0  static +47  s4 +27  fullmove 8
+N r1bqk2r/pp2bpp1/2np4/2pN1p1p/P4P2/3PPN2/1PP3PP/R1BQK2R b KQkq - 1 9
+   mat_b  +330.0 (expected  +330.0, bishops 1-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum   +10.0  static +16  s4 +15  fullmove 9
+N Q1bq1k1r/2p2ppp/P2p4/1B2p3/1b4n1/2N1P2N/PB1P1PPP/2K4R b - - 3 12
+   mat_b    -0.0 (expected    +0.0, bishops 2-2)  mat_n  -320.0 (expected  -320.0, knights 2-1)  matsum  -420.0  static -448  s4 -487  fullmove 12
+N rnbqkb1r/1p2pp1p/p2p1p2/3p4/8/2N2N2/PPP1PPPP/R2QKB1R w KQkq - 0 5
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n  +320.0 (expected  +320.0, knights 2-1)  matsum  -110.0  static -119  s4 -29  fullmove 5
+N 1r2kb1r/ppp1ppp1/2np4/7p/P4P2/1P2PP1P/2PP4/R1B1KB1R b KQk - 0 10
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 0-1)  matsum   -10.0  static -30  s4 -40  fullmove 10
+N r1b1k2r/pp1p1pp1/3pp3/4n2p/P4BPq/3P3P/1PP1PP2/R2QKB1R w KQkq - 0 9
+   mat_b  +330.0 (expected  +330.0, bishops 2-1)  mat_n  -320.0 (expected  -320.0, knights 0-1)  matsum   +10.0  static +62  s4 +46  fullmove 9
+N r1bqkb1r/2p1ppp1/2np4/p6p/Pp6/1P1PnN1P/2PBPPP1/R2QKB1R w KQkq - 0 8
+   mat_b    +0.0 (expected    +0.0, bishops 2-2)  mat_n  -320.0 (expected  -320.0, knights 1-2)  matsum  -320.0  static -350  s4 -1  fullmove 8
+N r1b1k2r/pp1p1ppp/n3pn2/q7/N2Q4/2PB1P2/PP4PP/R1B1K2R b KQkq - 2 12
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 1-2)  matsum   +90.0  static +83  s4 +100  fullmove 12
+N r1bq1rk1/2p2ppp/p2b1n2/1pp5/Q7/2NP4/PPP1NPPP/R1B2RK1 w - - 0 12
+   mat_b  -330.0 (expected  -330.0, bishops 1-2)  mat_n  +320.0 (expected  +320.0, knights 2-1)  matsum   -10.0  static -43  s4 -53  fullmove 12
+N r2qkb1r/p2nn3/2ppp1p1/1p2p2p/PP2P3/2NB1Q1P/2PP1PP1/1RB2RK1 b kq - 0 11
+   mat_b  -330.0 (expected  -330.0, bishops 2-1)  mat_n  +320.0 (expected  +320.0, knights 1-2)  matsum   -10.0  static -60  s4 -55  fullmove 11
+
+checked 200 positions; sign mismatches mat_b 0, mat_n 0; positions with impossible piece counts 0

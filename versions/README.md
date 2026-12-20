@@ -569,3 +569,30 @@ mat_b (14.8%, +0.201); endgame by mat_q (37.4%, +0.520), mat_r (21.0%, +0.357) a
 uninformative the way bishop and knight material is in the opening.
 
 Raw data: tools/results/eval_terms_by_phase_3800pos.jsonl.
+
+### Check: is the near-zero correlation on bishop material a bug?
+
+No. The term is computed correctly; the low correlation is a mechanical consequence of how the
+material terms pair up, not a mis-scoring.
+
+Evidence, from the 100 opening positions with the largest |mat_b| and the 100 with the largest
+|mat_n| (full listing in tools/results/eval_material_check_200pos.txt):
+
+- Sign and magnitude: 0 mismatches between each material term and the actual piece count from the
+  side to move, across all 1,299 opening positions, not just the 200 extremes.
+- Piece counts: 0 positions with an impossible count (no promotion artefacts, no missing pieces).
+- Pairing: 151 of the 200 extremes are bishop-for-knight trades, where mat_b and mat_n carry
+  opposite signs and cancel. 135 of the 200 have a net material sum within 50cp of zero while
+  carrying a +/-330 term. The individual terms are large precisely because they are two halves of
+  one trade.
+- Information: correlation with the depth-4 search score in the opening is +0.082 for mat_b and
+  +0.016 for mat_n, but +0.256 for the material sum. The signal is in the sum, and the sum is
+  small.
+- Compensation: of the 71 opening positions with a genuine material imbalance of 300cp or more, 27
+  (38%) have the search score on the opposite side of zero. A bishop down with the search saying
+  better is the search finding real compensation, which is what a shallow static eval cannot see.
+
+So the opening's weak correlation is not a scoring bug. What remains true is the earlier finding:
+the material sum's dispersion (sd 93.5) is still wider than the search score's (61.7) and its
+correlation is only +0.256, so the opening needs both a material scale adjustment and the missing
+terms. Neither is a bug fix.
