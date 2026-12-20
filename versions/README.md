@@ -1180,3 +1180,72 @@ at this engine's measured rate.
 The taper stays behind `-DTAPER_WEIGHTS` and off by default. No default is changed and nothing is
 merged. Rows and log are in `tools/results/taper_clock_1200.jsonl` and `.log`; the 600-game
 checkpoint rows are the first 603 rows of the same file.
+
+## The hoist: built, verified identical, and slower, so not committed
+
+The change was a static table `taper_w[201][NFEAT]` built once at init from the same three weight
+sets and the same ramps, with `evaluate()` reading one row and running the baseline loop. Same
+define, default path untouched.
+
+Verification first, because a refactor has to be identical before its speed means anything:
+
+- Eval output is bit-identical to the blend-in-loop build on all 3,800 positions of the phase
+  sample, in both the taper and the default configuration, zero differing strings. It is also
+  identical across a fullmove sweep of 21 values from 1 to 300 on four base positions, which is the
+  range the table has to cover.
+- Search is identical too. In the configuration the match ran, the hoisted build reproduces the
+  match binary node for node, score for score and best move for best move on the first six positions,
+  and a fresh rebuild of the pre-hoist source gives exactly the same numbers again. So nothing but
+  the weight lookup moved.
+
+It is slower anyway. Interleaved measurements, median of the reps:
+
+| depth | default, no taper | taper blended in loop | taper hoisted table | hoist vs blend |
+| --- | --- | --- | --- | --- |
+| 10, 12 positions, 4 reps | 1,763,755 nps | 1,720,753 (-2.44%) | 1,707,509 (-3.19%) | -0.77% |
+| 11, 12 positions, 4 reps | 1,621,135 nps | 1,629,790 (+0.53%) | 1,598,866 (-1.37%) | -1.90% |
+
+The reason is cache, not arithmetic. The three weight arrays are 576 bytes and stay in L1 for the
+whole search. The table is 38.6 KB, and the search walks through a different 192-byte row for every
+fullmove number it visits, so the rows it wants are usually not resident. Two loads and three
+multiplies per feature are cheaper than the misses. The assumption behind the plan, that a table
+lookup is cheaper than a blend, was wrong, and it is written down here because it is the kind of
+thing that gets tried twice. Not committed.
+
+## The taper's nodes per second cost, measured properly
+
+Three interleaved measurements, all on the futility configuration the match ran, ratio of taper to
+default:
+
+| measurement | taper cost | 1 sem | 95% interval |
+| --- | --- | --- | --- |
+| fixed 200,000 nodes, 24 positions, 10 reps | 0.44% | 0.30% | -1.03% to +0.14% |
+| depth 10, 20 positions, 4 reps | 0.09% | 1.75% | -3.51% to +3.34% |
+| depth 11, 20 positions, 4 reps | 0.99% | 1.27% | -3.47% to +1.50% |
+
+The taper costs about half a percent of nodes per second. The 2.3% at depth 10 and 1.9% at depth 11
+recorded at match time were single fixed-depth runs and do not reproduce on a larger position set
+with repetitions, so those two numbers are withdrawn.
+
+## Correction: the 0.30 plies are behavioural, not a speed cost
+
+A ply of depth costs roughly 1.5 to 2 times the nodes here. At half a percent fewer nodes per move,
+a speed explanation accounts for about 0.005 to 0.01 plies, not 0.30: to lose a third of a ply to
+speed the taper would have to cost 15% or more. So the depth difference is the new eval steering the
+search into different, more expensive trees. It is part of the change rather than a toll paid for
+it.
+
+There is therefore no 0.30 plies to recover. The hoist would not have returned them even if it had
+been faster, and the expected net for the taper is the measured +12.7 modeled Elo, not +16.
+
+Two more things worth stating plainly rather than leaving implicit. The match binaries were built
+with `-DFUTILITY`: building this source with `-DFUTILITY` reproduces both of them exactly on node
+counts, scores and best moves, while a default build differs by about 25% nodes at fixed depth. So
+the match ran on the futility configuration, not on the repo default, which remains futility off;
+the A/B comparison is unaffected because both arms share the search, but the match's absolute numbers
+describe the futility build. And in the fitted weight table, the term that wants four times its
+weight is `pst_kmg`, the king middlegame PST, which sat on the bound even at 4x; `tempo` is a
+different term and moved from 10 to 15.03.
+
+Nothing is committed tonight beyond this record. The hoist is reverted, the taper stays behind
+`-DTAPER_WEIGHTS` and off by default, no default is changed and nothing is merged.
