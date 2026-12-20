@@ -396,6 +396,11 @@ int evaluate(const Position *p) {
 #ifdef TAPER_END_ORIG
     for (int i = 0; i < NFEAT; i++)
         s += f[i] * (wo * w_open[i] + wmi * w_mid[i] + we * w_end_orig[i]);
+#ifdef TAPER_KMHALF
+    /* v4a: halve pst_kmg in the two fitted sets only, so the original endgame set
+       (and therefore every position above fullmove 60) is untouched. */
+    s -= 0.5 * f[F_PST_KMG] * (wo * w_open[F_PST_KMG] + wmi * w_mid[F_PST_KMG]);
+#endif
 #else
     for (int i = 0; i < NFEAT; i++)
         s += f[i] * (wo * w_open[i] + wmi * w_mid[i] + we * w_end[i]);

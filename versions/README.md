@@ -1624,3 +1624,30 @@ with a slightly larger share of cutoffs coming from captures and a slightly smal
 killers. The re-search mechanism is therefore real and measurable, but it accounts for a minority of
 the game-level depth gap. That argues against a search-decision investigation as the next lever and
 toward the routing question, which is what the v4 halving is designed to test.
+
+## v4a: one term, halved, built and verified
+
+v4a is v3 with `pst_kmg` halved in the two fitted sets only, everything else unchanged, including the
+third set as the original endgame weights. One term, not two: the passed term stays at 3.84 so the
+result is attributable to the king-placement hypothesis alone.
+
+Verification, both checks exact:
+
+- At fullmove 61 to 100 v4a is identical to the default build on all 1,600 positions, because the
+  halving is applied to the fitted sets only and the original endgame set is untouched.
+- At fullmove 10 to 39, over 1,200 positions, the difference from v3 matches `0.5 * f[pst_kmg] *
+  w_blend(fullmove)` within rounding on every one of them, with the side-to-move sign applied. The
+  largest single difference is 55 cp, at fullmove 10 where the blend weight is 6.92 rather than the
+  middlegame 3.68, which is the halving acting at the right size in the right place.
+- v3 still builds to md5 af9c68b0ec08bbfd5afb3650f4599c30 and the default path to
+  b5935637aedb9ad3859e13f0e848ed32, both unchanged.
+
+Not matched. v4a runs only after the v3 match reaches 1600 and its verdict is recorded, and its first
+400 games carry the routing diagnostics: queenside castling back toward 4% and the fullmove-60
+material deficit moving from -100 toward zero. If neither moves, the aggression hypothesis is dead
+and 800 games are not needed to learn it.
+
+Castling reporting changes from here: total castling rate, kingside rate, queenside rate and the share
+of games with no castling at all, for both builds. The 15.2% against 4.3% figure is the queenside rate,
+so v3 castles queenside about three and a half times more often, not less; it does not support a story
+about a king left in the centre.
