@@ -1738,3 +1738,59 @@ correlation with Stockfish's static eval is not playing strength.
 Rows, log and PGN are in `tools/results/v3_clock_1600.jsonl`, `.log` and `.pgn`. Nothing is flipped
 and nothing is merged: the taper stays behind `-DTAPER_WEIGHTS`, master is still eaf3f98, and the
 branch is king-safety.
+
+## v3 becomes the baseline; v4 restores the pawn-structure penalties
+
+Two decisions, taken by the user at 12:29 AM on 21 December.
+
+First, v3 is the reference build from here on. Every future comparison uses v3 as A, not the default
+build. Nothing is merged and the default is not flipped: master is still eaf3f98, the taper stays
+behind `-DTAPER_WEIGHTS`, and the branch is king-safety. The only thing that changes is which binary
+counts as the baseline, and the md5s that go with that: default `b5935637aedb9ad3859e13f0e848ed32`,
+v3 `af9c68b0ec08bbfd5afb3650f4599c30`.
+
+Second, v4 restores the pawn-structure terms and touches nothing else. Built as v3 plus
+`-DTAPER_PAWNSTRUCT`, md5 `367fc57a236bf3878c3a39f23e9a296e`. `doubled` goes back to -12 and
+`isolated` back to -15 in both fitted sets, replacing what the fit asked for:
+
+| term | set | fitted (v3) | v4 |
+| --- | --- | --- | --- |
+| doubled | opening | -28.5091 | -12 |
+| doubled | middlegame | 0.0000 | -12 |
+| isolated | opening | -17.4283 | -15 |
+| isolated | middlegame | -34.2961 | -15 |
+
+The third set is the original hand-written weights and already carries -12 and -15, so v4 is
+unchanged from v3 above fullmove 60 by construction. `pst_kmg` is untouched at 8.00 opening and 3.68
+middlegame. The user chose the structural change over halving `pst_kmg` on the grounds that
+`doubled` and `isolated` did not replicate at all across split halves while `pst_kmg` merely
+replicated at 3.83 and 3.96: a term that cannot hold a sign is weaker evidence than one that holds a
+value.
+
+Verification, before any game was played. 4885 positions taken from the 347 games of the v3 match
+that carry move lists, at plies 16 to 120 every 6 plies. 1368 of them have no doubled and no
+isolated pawn for either side, and v4 is bit-identical to v3 on all 1368. On the other 3517 the
+score difference matches the predicted (-12 - w_doubled) f_doubled + (-15 - w_isolated) f_isolated
+to within 1 cp on all 3517 (exactly on 2609, mean residual +0.004 cp), which pins the sign, the
+index and the ramp as well as the value. The 78 sampled positions at fullmove 61 or later are
+identical, as the construction requires. The default path still builds to `b5935637...` and v3
+rebuilds to `af9c68b0...` from the current source, so the source in the repo is what played.
+
+Gate 0 is skipped for v4, deliberately, and this paragraph is the reason rather than a gap in the
+record. Gate 0 measures correlation with Stockfish's static eval, and restoring a penalty that the
+fit zeroed lowers that correlation by construction. The recorded lesson from v3 is that correlation
+with the static eval is not playing strength: the build with the better correlation lost the match,
+and the mechanism it got wrong was exactly this block. This is the case that lesson exists for, so
+the gate is overridden on the record.
+
+The prediction, recorded before the first game, in the user's words and mine: the long band improves
+from -44.3 toward -20 or -10, the middle band holds near +80 rather than collapsing, the fullmove-40
+material deficit in the games v4 loses improves from -230 toward -150, and the net over the default
+baseline lands somewhere around +25 to +35 if all of that holds.
+
+The match: A is v3, B is v4, 0.1 s a move, book-limit 4000, 1600 games, fixed length, futility off,
+checkpoints at 400, 800 and 1200 with the long band reported first at each one. Doubled and isolated
+are restored together as one conceptual change, the pawn-structure block, so this build does not
+attempt to attribute the result to either term. If the result is marginal rather than clear, the
+follow-up splits them into a doubled-only build and an isolated-only build, which costs two more
+matches and has been accepted.

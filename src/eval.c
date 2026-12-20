@@ -401,6 +401,20 @@ int evaluate(const Position *p) {
        (and therefore every position above fullmove 60) is untouched. */
     s -= 0.5 * f[F_PST_KMG] * (wo * w_open[F_PST_KMG] + wmi * w_mid[F_PST_KMG]);
 #endif
+#ifdef TAPER_PAWNSTRUCT
+    /* v4: restore the two pawn-structure penalties to their hand-written values in
+       every tapered set. The fit put doubled at -28.51 in the opening and 0.00 in
+       the middlegame and isolated at -17.43 and -34.30, and neither value
+       replicated across split halves, so both terms are replaced by the default
+       -12 and -15 while every other term keeps its fitted value. Written as a
+       correction so the blend loop above is untouched; the endgame set already
+       carries -12 and -15, so the correction is exactly zero above fullmove 60. */
+    {
+        double wd = wo * w_open[F_DOUBLED] + wmi * w_mid[F_DOUBLED] + we * w_end_orig[F_DOUBLED];
+        double wi = wo * w_open[F_ISOLATED] + wmi * w_mid[F_ISOLATED] + we * w_end_orig[F_ISOLATED];
+        s += (-12.0 - wd) * f[F_DOUBLED] + (-15.0 - wi) * f[F_ISOLATED];
+    }
+#endif
 #else
     for (int i = 0; i < NFEAT; i++)
         s += f[i] * (wo * w_open[i] + wmi * w_mid[i] + we * w_end[i]);
