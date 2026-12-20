@@ -1540,3 +1540,34 @@ v3 keeps the opening gain in full, gives up 0.002 of middlegame and 0.003 of end
 sits 0.004 below v1 overall. The endgame figure is 0.920 rather than the default's 0.918 because
 endgame-labelled positions with a fullmove below 60 still get the middlegame blend, which is the same
 phase-and-fullmove mismatch already recorded.
+
+## Measured risk: what the long band has to do for v3 to earn +30 to +40
+
+v1's 800-game band shares and their modeled contributions, which reproduce its measured overall of
++17.4:
+
+| band | games | modeled for B | contribution to the overall |
+| --- | --- | --- | --- |
+| under 60 plies | 60 | +161.2 | +12.1 |
+| 60 to 99 plies | 294 | +71.9 | +26.4 |
+| 100 plies or longer | 446 | -36.0 | -20.1 |
+| total | 800 | | +18.4 |
+
+So the overall is the band-weighted sum, and the long band alone removes about 20 modeled Elo. On
+those shares:
+
+| long band for v3 | implied overall |
+| --- | --- |
+| 0 | +38.5 |
+| -10 | +32.9 |
+| -20 | +27.4 |
+
+Prediction: +30 to +40, with the long band as the deciding band. This is a central estimate and not a
+point prediction, because the game-length distribution may shift if v3 plays endgames differently, and
+a shift in the shares moves the overall independently of the long band's own value.
+
+v1's -36.0 in the long band has three possible parts and this match separates only some of them: the
+fitted endgame set, which v3 removes; the middlegame fit bleeding through the fullmove 40 to 60 blend,
+which v3 keeps; and both acting together. If v3's long band lands near zero, the damage was the
+endgame set. If it lands near -10 to -20, the bleed is real and the next lever is the ramp window
+rather than the set. Recorded as a risk with its arithmetic rather than as a note.
