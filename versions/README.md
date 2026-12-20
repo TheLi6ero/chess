@@ -1584,3 +1584,43 @@ verification. That is why the bit-identical checks carry the proof and the corre
 v3 against the default build at fullmove 61 to 100 over 1,600 positions, and v3 against v1 at
 fullmove 10 to 39 over 1,200 positions. The correlation numbers can only say whether the change points
 in a sensible direction; they cannot say whether the right weights went in.
+
+## Fixed-node comparison: the depth gap is mostly routing, with a measured re-search tax
+
+Both builds searched the same 500 positions with 100,000 nodes each, so time and speed are out of it.
+Instrumented builds from the same source as the match pair; the match binaries were not touched and
+nothing ran concurrently with them.
+
+| metric | default | v3 |
+| --- | --- | --- |
+| depth reached | 6.95 | 6.85 |
+| seldepth | 18.95 | 18.04 |
+| nodes used (mean) | 70,651 | 68,840 |
+
+Paired difference B - A: depth -0.094 plies, sd 0.797, sem 0.036, about 2.6 sigma; seldepth -0.910,
+sem 0.140, about 6.5 sigma. Per position B is deeper on 94, equal on 271 and shallower on 135 of 500.
+
+So there is an intrinsic tax of about a tenth of a ply at fixed nodes, against a game-level gap of
+0.350 plies. The intrinsic part is roughly a quarter of the game-level gap; the rest is position
+selection. The depth gap is real and reproducible, as the game-level figure said, but it is mostly
+routing rather than wasted work.
+
+Counters per 100,000 nodes searched:
+
+| counter | default | v3 | change |
+| --- | --- | --- | --- |
+| PVS re-searches | 163.2 | 213.6 | +31% |
+| null-move attempts | 1002.8 | 1000.2 | unchanged |
+| null-move cutoffs | 385.0 | 356.2 | -7.5% |
+| total beta cutoffs | 14,631 | 15,212 | +4.0% |
+| TT cutoffs | 6,169.5 | 6,390.4 | +3.6% |
+| killer cutoffs | 3,023.0 | 2,928.6 | -3.1% |
+
+Beta-cutoff source shares: TT 12.0% both; killer 20.7% then 19.3%; capture 65.1% then 66.7%; quiet
+2.3% then 2.0%.
+
+The fitted eval changes which moves fail high, and that shows up as 31% more PVS re-searches per node,
+with a slightly larger share of cutoffs coming from captures and a slightly smaller share from
+killers. The re-search mechanism is therefore real and measurable, but it accounts for a minority of
+the game-level depth gap. That argues against a search-decision investigation as the next lever and
+toward the routing question, which is what the v4 halving is designed to test.

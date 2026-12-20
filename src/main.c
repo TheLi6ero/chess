@@ -232,6 +232,8 @@ static void uci_loop(void) {
             printf("info string qsplit quiesce %llu main %llu\n", (unsigned long long)v[17], (unsigned long long)v[18]);
             printf("info string see delta_skip %llu delta_skip_see_neg %llu see_skip %llu see_calls %llu\n",
                    (unsigned long long)v[19], (unsigned long long)v[20], (unsigned long long)v[21], (unsigned long long)v[22]);
+            printf("info string extra null_try %llu null_cut %llu research %llu\n",
+                   (unsigned long long)v[23], (unsigned long long)v[24], (unsigned long long)v[25]);
 #else
             printf("info string counters not instrumented (build with -DINSTRUMENT)\n");
 #endif

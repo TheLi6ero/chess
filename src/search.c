@@ -77,6 +77,7 @@ typedef struct {
     uint64_t c_cut_total;
     uint64_t c_qnodes, c_mnodes;
     uint64_t c_delta_skip, c_delta_skip_see_neg, c_see_skip, c_see_calls;
+    uint64_t c_null_try, c_null_cut, c_research;
 #endif
 #ifdef FUT_PROBE
     /* probe only: cutoffs taken, and how many were wrong (the skipped subtree's
@@ -119,6 +120,7 @@ void search_counters(uint64_t *v) {
     v[14]=ts; v[15]=tr; v[16]=tk;
     v[17]=S.c_qnodes; v[18]=S.c_mnodes;
     v[19]=S.c_delta_skip; v[20]=S.c_delta_skip_see_neg; v[21]=S.c_see_skip; v[22]=S.c_see_calls;
+    v[23]=S.c_null_try; v[24]=S.c_null_cut; v[25]=S.c_research;
 #else
     for (int i = 0; i < 23; i++) v[i] = 0;
 #endif
@@ -358,6 +360,7 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
         Move savePrev = S.prev[ply + 1];
         memset(&S.prev[ply + 1], 0, sizeof(Move)); /* a null move has no countermove */
 #endif
+        CINC(S.c_null_try);
         make_null(p, &u);
         int r = 2 + depth / 6;
         int sc = -negamax(p, depth - 1 - r, -beta, -beta + 1, ply + 1);
@@ -366,7 +369,7 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
         S.prev[ply + 1] = savePrev;
 #endif
         if (S.stopped) return 0;
-        if (sc >= beta) return beta;
+        if (sc >= beta) { CINC(S.c_null_cut); return beta; }
     }
 
     /* Futility pruning, and razoring behind -DRAZOR. Both need a static score,
@@ -460,8 +463,8 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
             if (red > depth - 2) red = depth - 2;
             if (red < 0) red = 0;
             sc = -negamax(p, depth - 1 - red, -alpha - 1, -alpha, ply + 1);
-            if (sc > alpha && red > 0) sc = -negamax(p, depth - 1, -alpha - 1, -alpha, ply + 1);
-            if (sc > alpha && sc < beta) sc = -negamax(p, depth - 1, -beta, -alpha, ply + 1);
+            if (sc > alpha && red > 0) { CINC(S.c_research); sc = -negamax(p, depth - 1, -alpha - 1, -alpha, ply + 1); }
+            if (sc > alpha && sc < beta) { CINC(S.c_research); sc = -negamax(p, depth - 1, -beta, -alpha, ply + 1); }
         }
         unmake_move(p, &list[i], &u);
         if (S.stopped) return 0;
@@ -653,6 +656,7 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
     S.c_cut_tt = S.c_cut_killer = S.c_cut_cap = S.c_cut_quiet = S.c_cut_total = 0;
     S.c_qnodes = S.c_mnodes = 0;
     S.c_delta_skip = S.c_delta_skip_see_neg = S.c_see_skip = S.c_see_calls = 0;
+    S.c_null_try = S.c_null_cut = S.c_research = 0;
 #endif
     memset(S.killers, 0, sizeof(S.killers));
     memset(S.history, 0, sizeof(S.history));
