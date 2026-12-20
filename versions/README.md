@@ -1368,3 +1368,56 @@ up. If v2's endgames are still weak, v3 is: the original endgame weights for mob
 isolated, with the fitted `pst_keg` of 3.6882 kept. Named here so it is a fallback rather than a
 loose idea. Not built now and not folded into v2, because v2 has to stay a single change to be
 interpretable.
+
+## Confirming match at 800 games: the middle band converts, the long endgames do not
+
+Default build against the same source with `-DTAPER_WEIGHTS`, futility off, 0.1 s a move, stopped at
+800 games as instructed. 801 rows, checkpoint on the first 800.
+
+| band | games | A's score | modeled for B |
+| --- | --- | --- | --- |
+| under 60 plies | 60 | 28.3% | +161.2 |
+| 60 to 99 plies | 294 | 39.8% | +71.9 |
+| 100 plies or longer | 446 | 55.2% | -36.0 |
+| reached non-pawn material at or below 13 | 404 (50%) | 55.3% | -37.1 |
+
+The 60 to 99 ply band is the one that answers the question the match was run to ask, because the
+fitted weights are in force there at full strength: 294 games, A 39.8%, modeled +71.9 for B. In the
+range where the fitted weights actually apply, they convert. Above 100 plies the sign flips, and that
+band is 446 games, more than half the sample, which is where the endgame regression sits: draw rate
+32% in the low-material games and A scoring 55.3% in them.
+
+Overall: A 47.50% (207 W, 346 D, 247 L), B 52.50%, draw rate 43.2%, mean length 107.3 plies. Modeled
+Elo for B +17.4, 1 sigma 9.3, 95% interval -0.8 to +35.5. A scored 46.4% as white and 48.6% as black.
+
+| metric | A | B |
+| --- | --- | --- |
+| nodes per move | 123,875 | 123,467 |
+| depth per move | 9.11 | 8.77 |
+
+Paired per-game depth difference B - A is -0.351 plies at 1 sigma 0.014, so the third-of-a-ply gap
+holds at 800 games on the default build. Ply-24: A is +11 cp ahead when white and +6 cp when black,
+and the 378 games level at ply 24 went 49.1% to A, modeled +6.4 for B, so the level subset still
+carries none of the gain here.
+
+Queenside castling: A in 38 games (4.8%), B in 117 (14.6%).
+
+Three-way castling split, with its sample size in front of it because it changes the reading. Kingside
+data exists only from game 598 on, so this is 213 games and not 800:
+
+| subset | games | score for that side | modeled |
+| --- | --- | --- | --- |
+| B castled queenside | 29 | B 46.6% | -24.0 (1 sigma 51.8) |
+| B castled kingside | 103 | B 54.9% | +33.8 (1 sigma 25.8) |
+| B never castled | 81 | B 51.9% | +12.9 (1 sigma 28.3) |
+| A castled queenside | 8 | A 37.5% | - |
+| A castled kingside | 49 | A 62.2% | - |
+| A never castled | 156 | A 43.3% | - |
+
+At 29 games B's queenside subset is below even in this window, where the 88-game sample at 587 games
+had it at 58%. The two disagree and the three-way split is underpowered, so it does not overturn the
+earlier conclusion, which rested on 88 queenside games and on the control that A's queenside castling
+cost A nothing. What it does mean is that "no evidence of harm" was a statement about a larger sample
+than this one, and no stronger claim than that is recorded.
+
+Rows and log are in `tools/results/confirm_clock_800.jsonl` and `.log`.
