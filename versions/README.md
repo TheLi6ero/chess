@@ -812,3 +812,49 @@ measure at all.
 Gate 0 compares deltas, not absolute levels, because Stockfish's static eval is itself a neural
 network and a handcrafted evaluation has a ceiling on how close it can get. The number that matters
 is how much a change moves the correlation, never what the correlation is.
+
+## King safety: implemented, fails both gates, not taken to a match
+
+Implemented inside the existing mobility loop as specified: the mobility function counts how many
+of a piece's attacked squares fall in the 3x3 zone around the enemy king, the main scan accumulates
+a weighted attacker count per side (queen 4, rook 3, minor 2), and the difference is scored at
+`KINGSAFE_W` with a `phase / 256` taper. No second pass over the board and no separate attack
+table. The king squares are found in a short pre-scan because a piece can be reached before the
+king in the main scan.
+
+Inert at zero as required: 0 of 10 positions differ at depth 10 with identical node totals.
+
+Gate 0, opening r against Stockfish's static eval, baseline 0.468 (the reweighted mobility build):
+
+| KINGSAFE_W | opening r | vs SF d14 | middlegame r |
+| --- | --- | --- | --- |
+| 0 | 0.468 | 0.244 | 0.809 |
+| +4 | 0.460 | 0.235 | 0.809 |
+| +8 | 0.451 | 0.227 | 0.810 |
+| +15 | 0.433 | 0.210 | 0.811 |
+| +25 | 0.404 | 0.187 | 0.811 |
+| +40 | 0.359 | 0.153 | 0.808 |
+| -8 | 0.479 | 0.258 | 0.810 |
+| -15 | 0.483 | 0.268 | 0.811 |
+| -25 | 0.479 | 0.276 | 0.809 |
+
+Positive weights make the agreement monotonically worse. Negative weights improve it, up to +0.015
+in the opening and +0.024 against Stockfish depth 14, which would clear the gate - but a negative
+weight means the evaluation is rewarding the side whose king is under attack, which contradicts
+what the term is supposed to measure. The raw feature correlates -0.093 with Stockfish's static
+eval in the opening and +0.102 with ours, so the negative weight is fitting a real but inverted
+signal rather than a bug in the sign handling.
+
+The cost gate fails too, and independently: nodes per second fall 8.3% at depth 10 and 7.1% at
+depth 11 with the term inert, purely from the pre-scan and the extra branches in the mobility loop,
+and 15.7% at weight 15 where the 3x3 zone test runs inside the ray loop. That is in the same range
+as the static evaluation call that the futility family pays for.
+
+So it is not ready for a match on either gate, and adopting the negative sign would be adopting a
+term whose meaning contradicts its name on the strength of a -0.09 correlation. The formulation is
+what needs fixing: attacker count with no defender count, no open-line test and no king-exposure
+test is close to a count of how many pieces a side has pushed forward, which in the opening
+correlates with overextension rather than with danger. The cost also needs fixing before it is
+worth measuring - a bitmask for the king zone instead of four comparisons per attacked square.
+
+Default stays 0. The term is behind the define and the build is unchanged in behaviour.

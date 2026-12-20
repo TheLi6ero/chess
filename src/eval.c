@@ -56,14 +56,21 @@ static const int rkDir[4][2] = {{1,0},{-1,0},{0,1},{0,-1}};
 
 static int onb(int f, int r) { return f >= 0 && f < 8 && r >= 0 && r < 8; }
 
-static int mobility(const Position *p, int sq, int t, int side) {
+/* Counts mobility, and when ksq >= 0 also counts how many attacked squares fall
+   inside the 3x3 zone around ksq. The zone count rides along in the same loop so
+   there is no second pass over the board and no separate attack table. */
+static int mobility(const Position *p, int sq, int t, int side, int ksq, int *zone) {
     int f = sq_file(sq), r = sq_rank(sq), n = 0;
+    int kf = (ksq >= 0) ? sq_file(ksq) : 0, kr = (ksq >= 0) ? sq_rank(ksq) : 0;
     if (t == KNIGHT) {
         for (int i = 0; i < 8; i++) {
             int nf = f + knOff[i][0], nr = r + knOff[i][1];
             if (!onb(nf, nr)) continue;
             int pc = p->board[nr * 8 + nf];
-            if (!pc || PCCOL(pc) != side) n++;
+            if (!pc || PCCOL(pc) != side) {
+                n++;
+                if (ksq >= 0 && nf >= kf - 1 && nf <= kf + 1 && nr >= kr - 1 && nr <= kr + 1) (*zone)++;
+            }
         }
         return n;
     }
@@ -77,8 +84,15 @@ static int mobility(const Position *p, int sq, int t, int side) {
                     nf += dirs[i][0]; nr += dirs[i][1];
                     if (!onb(nf, nr)) break;
                     int pc = p->board[nr * 8 + nf];
-                    if (!pc) { n++; continue; }
-                    if (PCCOL(pc) != side) n++;
+                    if (!pc) {
+                        n++;
+                        if (ksq >= 0 && nf >= kf - 1 && nf <= kf + 1 && nr >= kr - 1 && nr <= kr + 1) (*zone)++;
+                        continue;
+                    }
+                    if (PCCOL(pc) != side) {
+                        n++;
+                        if (ksq >= 0 && nf >= kf - 1 && nf <= kf + 1 && nr >= kr - 1 && nr <= kr + 1) (*zone)++;
+                    }
                     break;
                 }
             }
@@ -115,12 +129,19 @@ static int mobility(const Position *p, int sq, int t, int side) {
 #define MOB_Q 0.75
 #endif
 
+/* King safety: cp per unit of weighted attacker count against the enemy king
+   zone, phase-tapered so it is full strength in the middlegame and zero in the
+   endgame. 0 makes the term exactly inert. */
+#ifndef KINGSAFE_W
+#define KINGSAFE_W 0
+#endif
+
 /* feature indices */
 enum {
     F_MAT_P = 0, F_MAT_N, F_MAT_B, F_MAT_R, F_MAT_Q,
     F_PST_P, F_PST_N, F_PST_B, F_PST_R, F_PST_Q, F_PST_KMG, F_PST_KEG,
     F_MOB_N, F_MOB_B, F_MOB_R, F_MOB_Q,
-    F_DOUBLED, F_ISOLATED, F_PASSED, F_BISHOPPAIR, F_SHIELD, F_DEVELOP, F_TEMPO,
+    F_DOUBLED, F_ISOLATED, F_PASSED, F_BISHOPPAIR, F_SHIELD, F_DEVELOP, F_KINGSAFE, F_TEMPO,
     NFEAT
 };
 
@@ -131,6 +152,7 @@ double eval_w[NFEAT] = {
     MOB_N, MOB_B, MOB_R, MOB_Q,       /* mobility per square */
     -12, -15, 1.0, 30, 1.0,           /* doubled, isolated, passed scale, bishop pair, shield scale */
     DEVELOP_W,                        /* development: cp per minor still on its home square */
+    KINGSAFE_W,                       /* king safety: cp per unit of weighted attackers */
     10                                /* tempo */
 };
 
@@ -138,7 +160,7 @@ int eval_nfeatures(void) { return NFEAT; }
 const char *eval_feature_name(int i) {
     static const char *n[NFEAT] = {"mat_p","mat_n","mat_b","mat_r","mat_q",
         "pst_p","pst_n","pst_b","pst_r","pst_q","pst_kmg","pst_keg",
-        "mob_n","mob_b","mob_r","mob_q","doubled","isolated","passed","bishoppair","shield","develop","tempo"};
+        "mob_n","mob_b","mob_r","mob_q","doubled","isolated","passed","bishoppair","shield","develop","kingsafe","tempo"};
     return (i >= 0 && i < NFEAT) ? n[i] : "?";
 }
 
@@ -153,6 +175,14 @@ void eval_features(const Position *p, double *f) {
 
     for (int i = 0; i < 2; i++)
         for (int fl = 0; fl < 8; fl++) { maxRank[i][fl] = -1; minRank[i][fl] = 8; }
+
+    /* The king zone is needed while the pieces are being scanned, so the two king
+       squares are found first. Two kings out of 64 squares, one branch each. */
+    for (int sq = 0; sq < 64; sq++) {
+        int pc = p->board[sq];
+        if (pc && PT(pc) == KING) kingSq[PCCOL(pc)] = sq;
+    }
+    int ksWeight[2] = {0, 0};
 
     for (int sq = 0; sq < 64; sq++) {
         int pc = p->board[sq];
@@ -184,11 +214,19 @@ void eval_features(const Position *p, double *f) {
         }
         if (t != PAWN && t != KING) npm += VAL[t];
 
-        int m = mobility(p, sq, t, c);
+        int zone = 0;
+        int oppKing = kingSq[c ^ 1];
+        int m = mobility(p, sq, t, c, (KINGSAFE_W != 0) ? oppKing : -1, &zone);
         if (t == KNIGHT) f[F_MOB_N] += sgn * m;
         else if (t == BISHOP) f[F_MOB_B] += sgn * m;
         else if (t == ROOK) f[F_MOB_R] += sgn * m;
         else if (t == QUEEN) f[F_MOB_Q] += sgn * m;
+        if (zone) {
+            /* weighted attacker count: a queen pressing the zone counts for more
+               than a knight doing the same */
+            int w = (t == QUEEN) ? 4 : (t == ROOK) ? 3 : 2;
+            ksWeight[c] += w;
+        }
     }
 
     if (bishops[WHITE] >= 2) f[F_BISHOPPAIR] += 1;
@@ -264,6 +302,10 @@ void eval_features(const Position *p, double *f) {
            pollute the term being measured. */
         f[F_DEVELOP] = (double)(undeveloped[BLACK] - undeveloped[WHITE]) * (phase / 256.0);
     }
+
+    /* King safety: the difference in weighted attackers on the two king zones,
+       tapered so it is full strength in the middlegame and gone in the endgame. */
+    f[F_KINGSAFE] = (double)(ksWeight[WHITE] - ksWeight[BLACK]) * (phase / 256.0);
 
     f[F_TEMPO] = (p->side == WHITE) ? 1.0 : -1.0;
 }
