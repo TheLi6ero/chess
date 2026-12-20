@@ -1249,3 +1249,40 @@ different term and moved from 10 to 15.03.
 
 Nothing is committed tonight beyond this record. The hoist is reverted, the taper stays behind
 `-DTAPER_WEIGHTS` and off by default, no default is changed and nothing is merged.
+
+## Confirming match at 400 games: the endgame regression and the two-set candidate
+
+The confirming match is the default build against the same source with `-DTAPER_WEIGHTS`, futility
+off on both, 0.1 s a move, 1600 games fixed length. At 400 games B is at 52.75%, modeled +19.1 with a
+1 sigma of 13.3 and a 95% interval of -7.0 to +45.2, and the match continues. The splits matter more
+than that number.
+
+| split | games | A's score | modeled for B |
+| --- | --- | --- | --- |
+| reached non-pawn material at or below 13 | 203 (51%) | 56.9% | -48.2 |
+| 100 plies or longer | 222 | 57.4% | -52.0 |
+| under 60 plies | 34 | 22.1% | +219.3 |
+
+So B wins short games and loses long endgames, and the overall +19 is the residue of the two.
+
+The endgame regression is ours, not the fit's fault: the fitted endgame set zeroes mobility for
+knights and bishops, the pawn and piece PSTs and isolated, so B plays endgames with almost no
+positional terms. And we already had the number that said the endgame set was pointless. Endgame
+held-out correlation against Stockfish's static eval: 0.924 at the current weights, 0.925 at 0.25 to
+4x, 0.926 at 0 to 8x (the set actually used), 0.928 for the tapered build. That is +0.001 to +0.004,
+against +0.033 in the middlegame and +0.069 in the opening. We fitted it because we could, not
+because it was buying anything.
+
+Candidate change, not built and not measured until this match finishes: the taper becomes two sets,
+not three. Opening and middlegame fitted as they are now, endgame left at the original weights, with
+the endgame blend simply not applied, so the middlegame set holds from move 16 on and `w_end` is
+never used. Zero correlation cost against the measured data and it removes the regression entirely.
+
+Two behavioural findings, both things a weight change should not normally produce, recorded next to
+the numbers because anyone reading them later needs to see them:
+
+- Queenside castling: A in 19 games (4.8%), B in 61 (15.2%). The taper more than triples it. That is
+  the `pst_kmg` four-times weight showing up as a change of style.
+- Game length: B wins short games at +219 modeled and loses long ones at -52 modeled.
+
+If the final number comes out positive it is positive for the wrong reason.
