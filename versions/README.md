@@ -1483,3 +1483,31 @@ regression is worth it, and the SF depth-14 column is better for v2 on both midd
 
 v2 goes to a 1600-game match on that basis: A the default baseline, B v2, 0.1 s a move, both colours,
 one row per game, resumable, kingside castling recorded from game 1.
+
+## v2 stopped at 400 games: a specification error, not a design finding
+
+v2 was specified as "the endgame rolled back to the original weights with the endgame blend not
+applied, so the middlegame set holds from move 16 onward". Those two clauses contradict each other.
+The second is the clearer instruction, it was the one implemented, and it extended the middlegame fit
+across the endgame rather than restoring the original endgame weights. That is a specification error,
+not a design finding, and the numbers below measure the error.
+
+| split | games | A's score | modeled for B |
+| --- | --- | --- | --- |
+| 60 to 99 plies | 148 | 38.2% | +83.7 |
+| 100 plies or longer | 226 | 60.0% | -70.1 |
+| under 60 plies | 26 | 36.5% | +95.9 |
+| reached non-pawn material at or below 13 | 195 (49%) | 58.7% | -61.2 |
+
+Overall at 400 games: A 50.38%, B 49.62%, modeled -2.6 for B, 1 sigma 13.0, 95% -28.2 to +23.0.
+Depth per move A 9.01, B 8.61, paired difference -0.380 at 1 sigma 0.021; nodes per move A 121,412,
+B 123,020. Queenside castling A 5.2%, B 13.8%.
+
+The fit still converts where it is applied, +83.7 in the middle band, so the middlegame weights are
+doing real work. The long band went from -36.0 under v1 to -70.1 here, because the middlegame fit was
+never validated for endgame positions and v2 put it there. The match was stopped at 400 games rather
+than run to 1600.
+
+v3 is the corrected version and the one that should have been built: v1 with exactly one set swapped,
+`w_open` and `w_mid` fitted, and the third set the original hand-written endgame weights, blended
+exactly as v1 blends. Rows and log are in `tools/results/v2_clock_400_stopped.jsonl` and `.log`.
