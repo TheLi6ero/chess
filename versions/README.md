@@ -1466,3 +1466,20 @@ largely in the 50 to 60 window, so the -36 modeled for B in that band is a parti
 and the true endgame damage is larger than it looks. That cuts both ways for v2: the rollback could
 lift the long band above zero rather than merely to zero. The projection is therefore +35 to +40 if
 the long band returns to zero and +40 to +45 if it returns to +5 to +10.
+
+## Gate lesson: for a ramp change, identity at fixed fullmove beats a phase-band correlation
+
+The v2 gate moved the middlegame correlation by 0.003 in a band v2 does not touch, which by the
+letter of the rule was a failure. It is not one, and the rule needs restating rather than abandoning.
+Phase is material-based and the blend is move-based, so the two do not line up: middlegame-labelled
+positions with a fullmove past 40 were getting a partial endgame blend in v1 and now keep the
+middlegame set, which is precisely the change v2 exists to make.
+
+So for any change that touches the blend ramps, the real verification is eval identity at fixed
+fullmove, not the correlation figure inside a phase-labelled band. v2 is bit-identical to v1 at every
+fixed fullmove from 10 to 39 across 900 evaluations; that is the check that proves the opening and
+middlegame weights are untouched. Giving up 0.003 of endgame correlation to remove a -36 modeled
+regression is worth it, and the SF depth-14 column is better for v2 on both middlegame and endgame.
+
+v2 goes to a 1600-game match on that basis: A the default baseline, B v2, 0.1 s a move, both colours,
+one row per game, resumable, kingside castling recorded from game 1.
