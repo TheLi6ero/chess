@@ -62,7 +62,7 @@ def open_engine(cmd, options):
     return eng
 
 
-def play_game(white, black, fen, limit, maxply, base=0.0, inc=0.0):
+def play_game(white, black, fen, limit, maxply, base=0.0, inc=0.0, track_nodes=False):
     """Play one game. With a node limit, both sides get that many nodes per move.
     With a time control, the harness keeps both clocks and the engines get
     wtime/btime/winc/binc, so each manages its own time. Returns
@@ -71,6 +71,8 @@ def play_game(white, black, fen, limit, maxply, base=0.0, inc=0.0):
     board = chess.Board(fen)
     plies = 0
     wt = bt = base
+    nodes_white = nodes_black = moves_white = moves_black = 0
+    depth_white = depth_black = 0
     while plies < maxply:
         if board.is_game_over(claim_draw=False):
             break
@@ -87,7 +89,7 @@ def play_game(white, black, fen, limit, maxply, base=0.0, inc=0.0):
                     white_clock=max(wt, 0.001), black_clock=max(bt, 0.001),
                     white_inc=inc, black_inc=inc))
         except chess.engine.EngineError as ex:
-            return None, plies, "engine-error", repr(ex)
+            return None, plies, "engine-error", repr(ex), nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black
         # Charge the engine's own reported think time when it gives one, so the
         # harness overhead (process start, pipe traffic) is not billed to the
         # engine. Falls back to wall time.
@@ -99,23 +101,34 @@ def play_game(white, black, fen, limit, maxply, base=0.0, inc=0.0):
             if board.turn == chess.WHITE:
                 wt += inc - dt
                 if wt <= 0:
-                    return 0.0, plies, "timeout-white", "%.3f" % wt
+                    return 0.0, plies, "timeout-white", "%.3f" % wt, nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black
             else:
                 bt += inc - dt
                 if bt <= 0:
-                    return 1.0, plies, "timeout-black", "%.3f" % bt
+                    return 1.0, plies, "timeout-black", "%.3f" % bt, nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black
+        if track_nodes:
+            n = info.get("nodes") or 0
+            dd = info.get("depth") or 0
+            if board.turn == chess.WHITE:
+                nodes_white += n
+                depth_white += dd
+                moves_white += 1
+            else:
+                nodes_black += n
+                depth_black += dd
+                moves_black += 1
         pv = info.get("pv") or []
         mv = pv[0] if pv else None
         if mv is None or mv not in board.legal_moves:
-            return None, plies, "illegal-move", str(mv)
+            return None, plies, "illegal-move", str(mv), nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black
         board.push(mv)
         plies += 1
     if not board.is_game_over(claim_draw=False):
-        return 0.5, plies, "capped", ""
+        return 0.5, plies, "capped", "", nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black
     r = board.outcome().result()
     if r == "1/2-1/2":
-        return 0.5, plies, "draw", ""
-    return (1.0 if r == "1-0" else 0.0), plies, "mate", ""
+        return 0.5, plies, "draw", "", nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black
+    return (1.0 if r == "1-0" else 0.0), plies, "mate", "", nodes_white, nodes_black, moves_white, moves_black, depth_white, depth_black
 
 
 def elo_of(score):
@@ -180,6 +193,7 @@ def main():
     ap.add_argument("--book-limit", type=int, default=0, help="use only the first N shuffled openings")
     ap.add_argument("--nodes", type=int, default=0, help="node limit per move")
     ap.add_argument("--tc", default="", help="time control base+inc in seconds, e.g. 0.5+0.005; used when --nodes is 0")
+    ap.add_argument("--movetime", type=float, default=0.0, help="fixed seconds per move, e.g. 0.1")
     ap.add_argument("--no-sprt", action="store_true", help="play the games and report score/elo only, no early stop")
     ap.add_argument("--replay", action="store_true", help="feed the games already in --out through the LLR before playing more")
     ap.add_argument("--hash", type=int, default=128)
@@ -194,16 +208,18 @@ def main():
     ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args()
 
-    if not args.nodes and not args.tc:
-        sys.exit("need --nodes or --tc")
+    if not args.nodes and not args.tc and not args.movetime:
+        sys.exit("need --nodes, --tc or --movetime")
     base = inc = 0.0
-    if not args.nodes:
+    if not args.nodes and not args.movetime:
         try:
             b, i = args.tc.split("+")
             base, inc = float(b), float(i)
         except ValueError:
             sys.exit("--tc must look like 0.5+0.005")
     limit = chess.engine.Limit(nodes=args.nodes) if args.nodes else None
+    if args.movetime:
+        limit = chess.engine.Limit(time=args.movetime)
     opts = dict(DEFAULT_OPTIONS)
     opts["Hash"] = args.hash
 
@@ -241,7 +257,7 @@ def main():
                 eb = open_engine(args.b.split(), opts)
                 white, black = (ea, eb) if a_colour == "white" else (eb, ea)
                 try:
-                    score, plies, how, detail = play_game(white, black, fen, limit, args.maxply, base, inc)
+                    score, plies, how, detail, nw, nb, mw, mb, dw, db = play_game(white, black, fen, limit, args.maxply, base, inc, track_nodes=True)
                 finally:
                     ea.quit()
                     eb.quit()
@@ -259,9 +275,15 @@ def main():
                     capped += 1
                 llr = test.update(score)
                 if out:
+                    # nodes per move for each engine, in engine A's own colours
+                    na, ma, da = (nw, mw, dw) if a_colour == "white" else (nb, mb, db)
+                    nbb, mbb, dbb = (nb, mb, db) if a_colour == "white" else (nw, mw, dw)
                     out.write(json.dumps({"opening": oi, "a_colour": a_colour, "fen": fen,
                                           "score": score, "plies": plies, "how": how,
-                                          "detail": detail, "llr": llr}) + "\n")
+                                          "detail": detail, "llr": llr,
+                                          "nodes_a": na, "moves_a": ma,
+                                          "nodes_b": nbb, "moves_b": mbb,
+                                          "depth_a": da, "depth_b": dbb}) + "\n")
                     out.flush()
                 if not args.quiet and test.n % 20 == 0:
                     n, w, d, l, pct, elo, err, llr = test.report()

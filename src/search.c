@@ -369,10 +369,18 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
         if (sc >= beta) return beta;
     }
 
-    /* Futility and razoring. Both need a static score, and both are only sound
-       near the horizon: never when the side to move is in check, and never when
-       alpha is a mate score, because a mate score is not comparable with a
-       static evaluation. */
+    /* Futility pruning, and razoring behind -DRAZOR. Both need a static score,
+       and both are only sound near the horizon: never when the side to move is
+       in check, and never when alpha is a mate score, because a mate score is
+       not comparable with a static evaluation.
+
+       Razoring is off by default and that is a measurement, not taste: the
+       false-cutoff probe (tools/results/margin_sweep_probe.txt) has it wrong
+       15 to 25 times more often than futility at the same depth, 0.595% of
+       cutoffs at depth 1 and 1.020% at depth 2 against 0.0024% and 0.0446% for
+       futility, and it contributes 0.3% of the node saving at depth 10 and 0.9%
+       at depth 11 (futility alone -26.8%, futility plus razoring -26.6%). It is
+       kept compilable so the measurement can be repeated. */
     int staticEval = 0, haveEval = 0;
 #ifdef FUT_PROBE
     int razWould = 0;
@@ -381,7 +389,7 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
     if (!inChk && ply > 0 && depth <= 3 && alpha > -MATE + 500 && alpha < MATE - 500) {
         staticEval = evaluate(p);
         haveEval = 1;
-#ifndef NO_RAZOR
+#ifdef RAZOR
         if (depth <= 2) {
             /* razoring: the static score is so far below alpha that no quiet
                move is likely to reach it. Confirm with a quiescence search and
