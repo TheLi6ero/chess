@@ -96,6 +96,21 @@ static int mobility(const Position *p, int sq, int t, int side) {
 #define DEVELOP_W 0
 #endif
 
+/* Mobility, centipawns per square of mobility, by piece. Settable at compile
+   time for the Gate 0 grid; the defaults are the values in the record. */
+#ifndef MOB_N
+#define MOB_N 3.0
+#endif
+#ifndef MOB_B
+#define MOB_B 3.0
+#endif
+#ifndef MOB_R
+#define MOB_R 2.0
+#endif
+#ifndef MOB_Q
+#define MOB_Q 1.0
+#endif
+
 /* feature indices */
 enum {
     F_MAT_P = 0, F_MAT_N, F_MAT_B, F_MAT_R, F_MAT_Q,
@@ -109,7 +124,7 @@ enum {
 double eval_w[NFEAT] = {
     100, 320, 330, 500, 900,          /* material */
     1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, /* piece-square tables (already in cp) */
-    3, 3, 2, 1,                       /* mobility per square */
+    MOB_N, MOB_B, MOB_R, MOB_Q,       /* mobility per square */
     -12, -15, 1.0, 30, 1.0,           /* doubled, isolated, passed scale, bishop pair, shield scale */
     DEVELOP_W,                        /* development: cp per minor still on its home square */
     10                                /* tempo */

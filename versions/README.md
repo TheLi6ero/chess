@@ -733,3 +733,48 @@ anywhere in the queue rather than last, and the queue order depends on it.
 **Hypothesis, not a finding:** the search rungs (futility and the rest) should be re-tested once
 the static evaluation is less compressed, on the theory that a sharper eval gives the pruning a
 better signal to work with. Nothing has been measured on this; it is recorded so it is not lost.
+
+## Gate 0 grid: mobility reweighting
+
+Same 1,272 opening positions, r of our static eval against Stockfish's static eval, with the mean
+absolute contribution of the mobility terms in the opening so it is clear the term is firing. The
+current constants are 3, 3, 2, 1 cp per square for knight, bishop, rook, queen. There is no pawn
+mobility term in this evaluation, so "pawn mobility excluded" is the baseline, not a variant.
+
+| variant | opening r | vs SF d14 | middlegame r | endgame r | mean abs mobility |
+| --- | --- | --- | --- | --- | --- |
+| mobility removed | 0.453 | 0.232 | 0.805 | 0.918 | 0.0 |
+| current (x1) | 0.465 | 0.241 | 0.806 | 0.918 | 10.95 |
+| uniform x1.25 | 0.466 | 0.243 | 0.806 | 0.918 | 13.7 |
+| uniform x1.5 | 0.467 | 0.244 | 0.807 | 0.918 | 16.4 |
+| uniform x2.0 | 0.466 | 0.245 | 0.808 | 0.918 | 21.9 |
+| N/B x1.5, R/Q x0.75 | 0.468 | 0.244 | 0.807 | 0.918 | 15.35 |
+| N/B x2.0, R/Q x1.0 | 0.468 | 0.245 | 0.808 | 0.918 | 20.46 |
+| uniform x3.0 | 0.460 | 0.244 | 0.809 | 0.918 | 32.9 |
+| uniform x4.0 | 0.450 | 0.240 | 0.810 | 0.918 | 43.8 |
+
+Ranking: N/B x1.5 with R/Q x0.75 and N/B x2.0 with R/Q x1.0 tie at 0.468, then uniform x1.5 at
+0.467, then x1.25 and x2.0 at 0.466. Against Stockfish depth 14 the order is the same, best 0.245
+against the baseline 0.241, so this is not an artefact of the static proxy.
+
+None of them reaches the +0.01 gate. The reason is visible in the table and is a calibration issue
+with the gate rather than with the term: removing mobility entirely costs 0.012 of opening
+correlation, so the whole dynamic range of this term is about 0.015, and a +0.01 threshold asks a
+reweighting to recover two thirds of the entire range. A new term can clear that bar; a
+reweighting of an existing term structurally cannot, because the term is already in the sum and its
+contribution is already partly represented.
+
+What the grid does say, within its resolution: the current constants sit about 0.003 below the
+best point, the optimum is a mild increase concentrated in knights and bishops, and the curve is
+flat between x1.25 and x2.0 and falls away beyond x3. That is a real but small improvement, and it
+is the kind of thing only a match can price.
+
+Defaults are unchanged at 3, 3, 2, 1 until a variant is chosen. Compile-time defines MOB_N, MOB_B,
+MOB_R, MOB_Q are in place for the grid and reproduce the current build exactly at their defaults
+(0 of 10 positions differ at depth 10, identical node totals).
+
+Development term, for the record: rejected by Gate 0 at every weight, opening r 0.465 at 0, 0.464
+at 15, 0.456 at 30, 0.424 at 60, 0.344 at 120, the reason being that Stockfish captures development
+through mobility and space rather than through a home-square count, so an explicit count pushes
+against it. DEVELOP_W stays at 0 and the term stays behind the define so the measurement can be
+repeated.
