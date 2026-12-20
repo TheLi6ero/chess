@@ -368,14 +368,20 @@ int evaluate(const Position *p) {
     double f[NFEAT], s = 0.0;
     eval_features(p, f);
 #ifdef TAPER_WEIGHTS
-    /* opening set at full strength to move 8, blended into the middlegame set by
-       move 16, then into the endgame set between moves 40 and 60 */
+    /* Opening set at full strength to move 8, blended into the middlegame set by
+       move 16. TAPER_TWO_SET stops the taper there: the endgame ramp is never
+       applied, so the middlegame set holds for the rest of the game and w_end is
+       unused. Without it the endgame set takes over between moves 40 and 60. */
     int fm = p->fullmove;
     double g1 = (fm - 8) / 8.0;
     if (g1 < 0) g1 = 0; if (g1 > 1) g1 = 1;
+    double wo = 1.0 - g1, wmi = g1, we = 0.0;
+#ifndef TAPER_TWO_SET
     double e = (fm - 40) / 20.0;
     if (e < 0) e = 0; if (e > 1) e = 1;
-    double wo = 1.0 - g1, wmi = g1 * (1.0 - e), we = g1 * e;
+    wmi = g1 * (1.0 - e);
+    we = g1 * e;
+#endif
     for (int i = 0; i < NFEAT; i++)
         s += f[i] * (wo * w_open[i] + wmi * w_mid[i] + we * w_end[i]);
 #else

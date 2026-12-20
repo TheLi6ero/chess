@@ -1421,3 +1421,48 @@ cost A nothing. What it does mean is that "no evidence of harm" was a statement 
 than this one, and no stronger claim than that is recorded.
 
 Rows and log are in `tools/results/confirm_clock_800.jsonl` and `.log`.
+
+## v2, the two-set taper: built, verified, and its Gate 0
+
+`TAPER_TWO_SET`, inside `-DTAPER_WEIGHTS`, stops the taper at the middlegame: the endgame ramp is not
+applied, so the middlegame set holds from move 16 onward and `w_end` is unused. Opening and
+middlegame sets are untouched, nothing else in the eval changed.
+
+Verification, in the order it was asked for:
+
+- v2 against v1 at fixed fullmove numbers: 0 of 900 evaluations differ over fullmove 10 to 39, so
+  the opening and middlegame are bit-identical, and 1160 of 1200 differ over fullmove 61 to 100, so
+  the endgame is the only thing that moved.
+- Hand check at fullmove 20, where the blend sits fully on the middlegame set: sum of feature times
+  `w_mid` is +18.78 against a reported eval of +19, which is the integer rounding of the same number,
+  and v1 reports +19 there too.
+- Default path: the same source built with no defines is byte-identical to the default build
+  (md5 b5935637aedb9ad3859e13f0e848ed32), so nothing outside the define moved.
+
+Gate 0 against Stockfish's static eval, same 3,495 positions for all three builds:
+
+| phase | default | v1 three-set | v2 two-set |
+| --- | --- | --- | --- |
+| opening | 0.468 | 0.540 | 0.540 |
+| middlegame | 0.808 | 0.839 | 0.836 |
+| endgame | 0.918 | 0.923 | 0.920 |
+| all | 0.848 | 0.869 | 0.864 |
+
+Against the SF depth-14 column, middlegame goes 0.633 for v1 to 0.639 for v2, and endgame 0.768 to
+0.779.
+
+The opening is identical, as it must be. The middlegame moves by 0.003 even though v2 does not touch
+that set, and the reason is the phase and fullmove mismatch already recorded above: the phase label
+is material-based and the blend is move-based, so middlegame-labelled positions with a fullmove past
+40 were getting a partial endgame blend in v1 and now keep the middlegame set. The bit-identical
+check at fixed fullmove 10 to 39 is the stronger evidence that the middlegame weights themselves are
+unchanged. The endgame drops 0.003, which is the size of the endgame fit it gives up, and the overall
+figure drops 0.005.
+
+## Projection refinement: the endgame ramp was only partly applied
+
+The endgame ramp reaches full application only at fullmove 60, and games of 100 plies or more sit
+largely in the 50 to 60 window, so the -36 modeled for B in that band is a partial-application figure
+and the true endgame damage is larger than it looks. That cuts both ways for v2: the rollback could
+lift the long band above zero rather than merely to zero. The projection is therefore +35 to +40 if
+the long band returns to zero and +40 to +45 if it returns to +5 to +10.
