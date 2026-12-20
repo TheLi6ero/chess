@@ -82,6 +82,7 @@ uint64_t pos_key(const Position *p);
 void search_init(void);
 void search_go(Position *p, uint64_t nodes, double movetime, int depth);
 void search_stop(void);
+void search_probe_report(void);
 int search_is_stopped(void);
 void search_counters(uint64_t *v);
 void search_set_quiet(int q);

@@ -4,6 +4,15 @@
 #include <stdlib.h>
 #include <time.h>
 
+/* futility margin = FUT_BASE + FUT_SLOPE * depth, in centipawns. Settable at
+   compile time for the margin sweep; the defaults are the values in the record. */
+#ifndef FUT_BASE
+#define FUT_BASE 100
+#endif
+#ifndef FUT_SLOPE
+#define FUT_SLOPE 120
+#endif
+
 #ifdef INSTRUMENT
 #define CINC(x)    ((x)++)
 #define CADD(x, v) ((x) += (v))
@@ -69,6 +78,11 @@ typedef struct {
     uint64_t c_qnodes, c_mnodes;
     uint64_t c_delta_skip, c_delta_skip_see_neg, c_see_skip, c_see_calls;
 #endif
+#ifdef FUT_PROBE
+    /* probe only: cutoffs taken, and how many were wrong (the skipped subtree's
+       true score would have reached alpha). Indexed by depth. */
+    uint64_t p_fut[8], p_fut_bad[8], p_raz[8], p_raz_bad[8];
+#endif
 } SearchState;
 
 static SearchState S;
@@ -109,6 +123,17 @@ void search_counters(uint64_t *v) {
     for (int i = 0; i < 23; i++) v[i] = 0;
 #endif
 }
+void search_probe_report(void) {
+#ifdef FUT_PROBE
+    for (int d = 1; d <= 4; d++)
+        printf("info string probe depth %d futility %llu futility_wrong %llu razoring %llu razoring_wrong %llu\n",
+               d, (unsigned long long)S.p_fut[d], (unsigned long long)S.p_fut_bad[d],
+               (unsigned long long)S.p_raz[d], (unsigned long long)S.p_raz_bad[d]);
+#else
+    printf("info string probe not built\n");
+#endif
+}
+
 void search_stop(void) { S.stopped = 1; }
 
 static int check_limits(void) {
@@ -349,6 +374,9 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
        alpha is a mate score, because a mate score is not comparable with a
        static evaluation. */
     int staticEval = 0, haveEval = 0;
+#ifdef FUT_PROBE
+    int razWould = 0;
+#endif
 #ifdef FUTILITY
     if (!inChk && ply > 0 && depth <= 3 && alpha > -MATE + 500 && alpha < MATE - 500) {
         staticEval = evaluate(p);
@@ -362,7 +390,11 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
             if (razor <= alpha) {
                 int q = quiesce(p, alpha, beta, ply);
                 if (S.stopped) return 0;
+#ifdef FUT_PROBE
+                if (q <= alpha) razWould = 1; /* probe: search the node anyway to test the cut */
+#else
                 if (q <= alpha) return q;
+#endif
             }
         }
 #endif
@@ -385,17 +417,17 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
            quiet move cannot realistically lift it, so it is not searched. Tested
            before the move is made, and only once a legal move has already been
            searched, so the node always keeps a best move. */
+        int futWould = 0;
 #ifndef NO_FUT
         if (haveEval && legal >= 1 && !(list[i].flags & FLAG_CAP) && !list[i].promo) {
-#ifndef FUT_BASE
-#define FUT_BASE 100
-#endif
-#ifndef FUT_SLOPE
-#define FUT_SLOPE 120
-#endif
             int margin = FUT_BASE + FUT_SLOPE * depth;
-            if (staticEval + margin <= alpha) continue;
+            if (staticEval + margin <= alpha) futWould = 1;
         }
+#ifdef FUT_PROBE
+        if (futWould) S.p_fut[depth & 7]++;
+#else
+        if (futWould) continue;
+#endif
 #endif
 #endif
         Undo u;
@@ -425,6 +457,9 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
         }
         unmake_move(p, &list[i], &u);
         if (S.stopped) return 0;
+#ifdef FUT_PROBE
+        if (futWould && sc >= alpha) S.p_fut_bad[depth & 7]++;
+#endif
         if (sc > best) { best = sc; bestMove = list[i]; }
         if (sc > alpha) {
             alpha = sc;
@@ -459,6 +494,12 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
         }
     }
 
+#ifdef FUT_PROBE
+    if (razWould) {
+        S.p_raz[depth & 7]++;
+        if (best >= origAlpha) S.p_raz_bad[depth & 7]++;
+    }
+#endif
     if (legal == 0) return inChk ? -MATE + ply : 0;
 
     int stored = best;

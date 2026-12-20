@@ -237,6 +237,8 @@ static void uci_loop(void) {
 #endif
         } else if (!strcmp(tok, "eval")) {
             printf("info string eval %d side %s\n", evaluate(&pos), pos.side == WHITE ? "white" : "black");
+        } else if (!strcmp(tok, "probe")) {
+            search_probe_report();
         } else if (!strcmp(tok, "d")) {
             pos_print(&pos);
         } else if (!strcmp(tok, "quit")) {
