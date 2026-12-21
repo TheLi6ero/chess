@@ -2134,3 +2134,32 @@ residual of +0.003 cp. That pins the index, the sign, the weight and the ramp.
 The match: A is v4, B is attack maps, 0.1 s a move, book-limit 4000, 1600 games, fixed length,
 futility off, checkpoints at 400, 800 and 1200 with the long band reported first. The decision rule is
 the pre-registered ladder above, with the overall as the primary endpoint and the bands exploratory.
+
+### Attack maps: how a result is read
+
+Two readings settled at 1:29 PM, before the result exists. The ladder itself does not change; what
+changes is how the numbers are interpreted.
+
+A result below +6.3 rejects the dose, not the feature. The feature's +0.320 correlation with the
+static eval in the middlegame is independent of the weight, and 4 cp is deliberately conservative,
+with the 90th percentile of the feature at 20 cp and a queen plus rook plus knight attack at 36 cp. So
+"the signal is not there" and "the signal is there and the dose is too small" are different findings,
+and the first result cannot tell them apart. One escalation, to 6 or 8 cp, is allowed before the idea
+is closed. If the escalated dose also lands below +6.3, the signal does not convert into play and king
+safety closes.
+
+The long band is the tell for whether the term is doing what it claims, because king safety is a
+middlegame property. Four readings, fixed in advance:
+
+| middle band | long band | reading |
+| --- | --- | --- |
+| gain | neutral | king safety working as designed |
+| gain | loss | a band shift like `isolated`, not a net gain |
+| neutral | any | the feature is not working, whatever the correlation says |
+| any | win | the odd case, and it needs explaining |
+
+The last row matters most. King safety should not matter in an endgame with active kings and no
+attacks, so a long-band win means the term is probably tracking something else. In that case the check
+is to correlate the feature with material and with a plain activity measure: if it moves with general
+activity rather than with king danger, then it is a different feature wearing this one's name and the
+result should be recorded that way.
