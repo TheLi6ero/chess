@@ -2363,3 +2363,28 @@ clears the 800 minimum, and the long band was 1014 at 1600 and will be well clea
 
 The pre-registration is now complete: the decision ladder, the design, the invariant, the symmetry test
 and these band rules. Nothing in it changes after a result is seen.
+
+### How the depth gap is read at 800, and the unconditional fixed-node check
+
+Recorded at 10:14 PM, before the 800 checkpoint exists. The user's predicted no depth gap rested on an
+assumed near-zero NPS cost; the measured cost is 2.00%, and scaling from the attack-maps run, where
+4.11% produced a game-level gap of -0.190 plies, gives 0.046 ply per one percent of NPS cost, so about
+-0.09 plies is the expected speed cost here and is not evidence of anything wrong.
+
+| game-level depth gap at 800 | reading |
+| --- | --- |
+| -0.05 to -0.12 | the expected speed cost, continue |
+| -0.12 to -0.15 | larger than expected, triggers the fixed-node check |
+| beyond -0.15 | behaviour rather than speed, as with attack maps: fixed-node check immediately plus a review |
+| +0.05 or deeper | odd, needs a review, since nothing in the term should make the search deeper |
+
+The fixed-node check is unconditional after the 800 checkpoint, whatever the gap is: 300 positions at
+100,000 nodes, with the paired depth and its standard error reported next to the game-level gap so the
+two can be compared directly. The check is cheap and the information is worth more than the time, so it
+is not gated on a threshold.
+
+The user's predictions for the checkpoints, recorded so they can be scored: overall +10 to +20 with a
+confidence interval, the middle band of 60 to 99 plies as the place open files should matter most and
+where the gain should appear, the long band at 100 or more as neutral because open files matter less in
+the endgame, castling unchanged since the term does not touch it, and no depth gap beyond the speed
+cost.
