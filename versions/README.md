@@ -2170,3 +2170,25 @@ attacks, so a long-band win means the term is probably tracking something else. 
 is to correlate the feature with material and with a plain activity measure: if it moves with general
 activity rather than with king danger, then it is a different feature wearing this one's name and the
 result should be recorded that way.
+
+### Two different reasons numbers from two matches cannot be combined
+
+Recorded at 1:34 PM, because the correlation point generalises and the generalisation needs bounds.
+Both of these block combining two results, for different reasons, and which reason applies depends on
+the shape of the pair.
+
+Repeated comparison: the same build pair measured twice against the same baseline on the same book,
+such as 4 cp against 8 cp, both against v4. Here the errors are correlated, so two positive results
+are one signal measured twice and must not be counted as confirmation of each other. This is the
+escalation case.
+
+Different opponent: v3 against the default build, and v4 against v3. Here the two results are not a
+repeated signal, but adding them assumes transitivity, that the two build differences compose
+linearly. Nothing guarantees that, and the interaction between a build's changes and its opponent's
+play is exactly what a match measures. So +17.2 and +16.1 give about +33 only as arithmetic, which is
+why every appearance of that number in this record is labelled arithmetic or modeled and never
+measurement.
+
+So: a pair with the same opponent and the same book cannot be pooled because the errors move together;
+a pair with different opponents cannot be pooled because the difference is not additive by right. A
+single match's own numbers are the only measurement in this project.
