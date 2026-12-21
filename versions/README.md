@@ -2028,3 +2028,62 @@ dressed up as a result.
 
 This ladder supersedes the version of an hour earlier (+12.5 accept, +10 to +12 extend, below +5
 close). Where they disagree the ladder above is the rule.
+
+## Attribution at 1600: isolated contributes nothing measurable, so the block's gain is doubled's
+
+A is v4, the reference build. B is v4a, which is v4 with `doubled` left at -12 and `isolated` returned
+to its fitted -17.4283 in the opening and -34.2961 in the middlegame. 0.1 s a move, book-limit 4000,
+fixed length. All Elo is modeled and is for B against A, so a negative number means v4a is worse.
+
+| metric | A (v4) | B (v4a) |
+| --- | --- | --- |
+| score | 50.41% (456 W, 701 D, 443 L) | 49.59% |
+| modeled Elo | +2.8 | -2.8, 1 sigma 6.5, 95% -15.6 to +9.9 |
+| draw rate | 43.8% | |
+| mean length | 112.4 plies | |
+| nodes per move | 81,215 | 81,230 |
+| depth per move | 8.63 | 8.62 |
+
+| split | games | A's score | modeled for B |
+| --- | --- | --- | --- |
+| 100 plies or longer | 1010 (63%) | 50.9% (A 301 W, B 283 W, 426 D) | -6.2, 1 sigma 8.3 |
+| 60 to 99 plies | 522 (33%) | 49.9% (A 138 W, B 139 W, 245 D) | +0.7, 1 sigma 11.1 |
+| under 60 plies | 68 (4%) | 47.1% | +20.5, 1 sigma 31.7 |
+| reached non-pawn material at or below 13 | 1027 (64%) | 50.5% | -3.7 |
+| reached non-pawn material at or below 20 | 1318 (82%) | 50.7% | -4.7 |
+
+Castling, four ways: v4 castled 52.9%, kingside 42.0%, queenside 10.9%, never 47.1%; v4a castled
+56.1%, kingside 44.0%, queenside 12.1%, never 43.9%. Ply-24 A-relative eval +38 cp with A as white
+and -11 cp with A as black; 528 games level at ply 24 went A 50.1%, modeled B -0.7. Colour split: A
+51.0% as white, 49.8% as black. Paired depth per move B - A: -0.012 plies (1 sigma 0.011). Material,
+medians of B minus A from B's side, MATERIAL and not eval: at fullmove 40, games B lost -280 (n=400),
+drawn 0 (n=612), B won +280 (n=385); at fullmove 60, B lost -520 (n=230), drawn 0 (n=309), B won
++520 (n=204).
+
+The decomposition. `isolated`'s marginal contribution on top of the restored block is -2.8 modeled
+with a 95% interval of -15.6 to +9.9, which is indistinguishable from zero and if anything slightly
+negative. The block as a whole was worth +16.1 modeled against v3, so `doubled`'s contribution is that
+total minus this gap, about +18.9 modeled. In plain terms: moving `doubled` from 0 to -12 in the
+middlegame is the whole of the pawn-structure gain, and moving `isolated` from -34.2961 back to -15
+adds nothing measurable.
+
+The caveat, recorded with the result rather than after it. This is a marginal decomposition along the
+path v4 took. It does not measure interaction between the two terms, so if their contributions are
+non-additive the +18.9 attributed to `doubled` is not `doubled` alone. Separating that needs a second
+match, a doubled-only build against v4.
+
+One thing the checkpoints show that the endpoint hides, and it is why the bands were recorded as
+exploratory. At 1200 games the middle band read +11.2 for v4a and the long band -7.0, which looked
+like a middlegame gain offset by a long-band loss. At 1600 the middle band is +0.7 and the long band
+-6.2, so the middlegame signal was noise that the last 400 games removed. Reading the 1200 checkpoint
+as a mechanism would have been wrong, and that is the value of pre-registering the overall as the
+primary endpoint.
+
+The running figure for the chain: v4 is the reference build, so the current best build is v4 at +16.1
+modeled over v3 and about +33 modeled over the default build. Nothing here changes that; this match
+says which half of the block earned it.
+
+Rows, log and PGN are in `tools/results/v4a_clock_1600.jsonl`, `.log` and `.pgn`. The rows file holds
+1604 games because the book runs to 806 openings from both colours; the verdict is computed on the
+first 1600, as before. The log this time carries a line per game, which is the harness fix from
+earlier today working. Nothing is merged, the default is not flipped, and master is still eaf3f98.
