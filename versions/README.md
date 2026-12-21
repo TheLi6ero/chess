@@ -1794,3 +1794,64 @@ are restored together as one conceptual change, the pawn-structure block, so thi
 attempt to attribute the result to either term. If the result is marginal rather than clear, the
 follow-up splits them into a doubled-only build and an isolated-only build, which costs two more
 matches and has been accepted.
+
+## v4, the pawn-structure block restored: 1600 games against v3
+
+A is v3, the baseline. B is v4, v3 with `doubled` at -12 and `isolated` at -15 restored in both fitted
+sets. 0.1 s a move, book-limit 4000, fixed length, futility off. All Elo below is modeled and is
+against v3, not against any outside engine.
+
+| metric | A (v3) | B (v4) |
+| --- | --- | --- |
+| score | 47.69% (380 W, 766 D, 454 L) | 52.31% |
+| modeled Elo | -16.1 | +16.1, 1 sigma 6.3, 95% +3.8 to +28.4 |
+| draw rate | 47.9% | |
+| mean length | 110.3 plies | |
+| nodes per move | 127,848 | 127,309 |
+| depth per move | 9.29 | 9.28 |
+
+| split | games | A's score | modeled for B |
+| --- | --- | --- | --- |
+| 100 plies or longer | 991 (62%) | 46.5% (A 249 W, B 318 W, 424 D) | +24.2, 1 sigma 8.4 |
+| 60 to 99 plies | 517 (32%) | 49.6% (A 110 W, B 114 W, 293 D) | +2.7, 1 sigma 10.1 |
+| under 60 plies | 92 (6%) | 49.5% (A 21 W, B 22 W, 49 D) | +3.8, 1 sigma 24.9 |
+| reached non-pawn material at or below 13 | 972 (61%) | 47.8% (A 278 W, B 321 W, 373 D) | +15.4 |
+| reached non-pawn material at or below 20 | 1268 (79%) | 47.0% | +20.6 |
+
+Castling, four ways, all 1600 games: v3 castled 53.4%, kingside 41.4%, queenside 12.0%, never 46.6%;
+v4 castled 54.3%, kingside 43.6%, queenside 10.7%, never 45.7%. Ply-24 A-relative eval +32 cp with A
+as white and -9 cp with A as black; the 526 games level at ply 24 (within 50 cp) went A 47.4%,
+modeled B +17.8. Colour split: A 48.5% as white, 46.9% as black. Paired depth per move B - A: -0.013
+plies (1 sigma 0.010).
+
+Material, medians of B minus A from B's side, MATERIAL and not eval. At fullmove 40: games B lost
+-260 (n=332, mean -346), drawn 0 (n=653, mean -11), B won +270 (n=396, mean +351). At fullmove 60:
+B lost -500 (n=186), drawn 0 (n=280), B won +700 (n=224).
+
+The prediction, recorded before the first game, against what happened:
+
+| prediction | 1600 games | verdict |
+| --- | --- | --- |
+| long band improves from -44.3 toward -20 or -10 | +24.2 | met, and past it in the same direction |
+| middle band holds near +80 | +2.7 | not met |
+| fullmove-40 deficit in the games v4 loses, -230 toward -150 | -260 | not met, though better than the -290 at 400 and -280 at 1200 |
+| net over the default baseline around +25 to +35 | +33.3 modeled, v3's +17.2 plus v4's +16.1 added as modeled figures, which is an approximation and not a measured head-to-head | met |
+
+What the match says, measured only. Restoring the two pawn-structure penalties gains +16.1 modeled
+against v3 with the interval clear of zero, and it does so entirely by rescuing the long band: the
+band where v3 lost worst, -44.3, is where v4 wins, +24.2. The middle band does not follow, so the
+gain is not a general strength gain; it is specific to the games that run long, which is the same
+place the material deficit in the games B loses lives. The deficit at fullmove 40 moved from -230 in
+the v3 match to -260 here, so the mechanism is only partly visible in material at move 40 and is
+better read at move 60, where it went from -530 to -500 across checkpoints and -500 at 1600.
+
+No attribution is attempted, as designed: `doubled` and `isolated` were restored together as one
+change to the pawn-structure block, so this match cannot say which of the two carries the result.
+The split into a doubled-only build and an isolated-only build was specified as the follow-up for a
+marginal result; +16.1 with a 95% interval of +3.8 to +28.4 is clear of zero, so whether the split is
+still worth two matches is a decision for the user and not a conclusion of this record.
+
+Nothing is flipped and nothing is merged: master is still eaf3f98, the taper is still behind
+`-DTAPER_WEIGHTS`, and v3 remains the baseline until the user says otherwise. Rows, log and PGN are in
+`tools/results/v4_clock_1600.jsonl`, `.log` and `.pgn`. The rows file holds 1612 games because the
+book ran to 806 openings from both colours; the verdict is computed on the first 1600, as v3's was.
