@@ -1930,3 +1930,34 @@ A in the attribution match is the `367fc57a` binary, the one that actually playe
 The earlier pst_kmg-halving build was also called v4a in an earlier draft of this record, and it was
 abandoned unmatched when the user chose the pawn-structure route; it is the `-DTAPER_KMHALF` build,
 md5 `d3d92253188b2f4f1eca17ffeba14bf2`, and "v4a" means the attribution build from here on.
+
+## Attack maps: design spec, recorded before the build
+
+Recorded at 8:18 AM on 21 December, before the build and before the attribution match finished, so
+the spec is on disk rather than in a conversation.
+
+What it is. Attack counters taken from the existing mobility loop, which already walks every slider
+and knight ray and can therefore count attacks into the enemy king zone without a second pass. A
+weight per attacking piece type: knight 1, bishop 2, rook 3, queen 5. The king zone is the 3x3 block
+around the king plus the king's own square. Middlegame only: the opening and endgame phases leave it
+off, which is the same shape as the phase taper already in the build.
+
+Expected numbers, as estimates and not results. Gross gain +15 to +30. NPS cost around 10% as
+measured previously, possibly 8 to 12. Net after the corrected cost of -5 to -7 is therefore roughly
++8 to +23.
+
+Why this is not the light king-safety build that failed at -0.4. That one was king zone plus open and
+semi-open files beside the king, which is structure: it counted the pawn cover, not the pieces doing
+the attacking. This one counts actual attackers, so it changes with where the pieces are rather than
+with where the pawns are, and it is the term the mobility loop can supply cheaply.
+
+The gating, and this is the part that differs from every earlier feature. Gate 0 must not be a veto
+for this build. The recorded lesson of this project is that correlation with Stockfish's static eval
+is not playing strength, and king safety is the clearest case of a term whose value shows up through
+the search rather than in a static score: a static correlation is the wrong instrument for it. Gate 0
+is therefore a cheap first look and the match is the decision. This differs from the development term,
+which was a reweighting of an existing term and was rejected on a rule that exists for reweightings;
+attack maps add a new signal, so the reweighting rule does not reach it.
+
+Sequence: the attribution match of v4 against v4a runs first and its result is recorded before the
+attack-maps build starts, so the machine does one thing at a time.
