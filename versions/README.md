@@ -2341,3 +2341,25 @@ Reporting: 800, 1200 and 1600 games with the same band breakdown as the attack-m
 numbers are comparable, and with the band sample sizes next to the band estimates, because in the
 positive-but-unconfirmed zone the decision rests on band-level numbers that are much noisier than the
 overall.
+
+### Band-pattern rules, locked at 10:10 PM
+
+These apply only in the positive-but-unconfirmed zone, a combined result at 3200 games between +6.3 and
++8.9. They label confidence; they cannot reject.
+
+Each band needs at least 800 games, which gives one sigma of at most 9 Elo. A band counts as a win only
+at a signal of 2 sigma or more, which is 18 Elo. With fewer than 800 games in a band the verdict is
+band pattern inconclusive. With 800 or more games but a signal under 2 sigma the verdict is band
+neutral. Inconclusive and neutral both lead to provisional acceptance; only a 2 sigma band gives a band
+win and acceptance with confidence.
+
+The clarification, accepted by the user, and it matters for how this is read later: under these rules
+the band pattern can never produce a rejection. The decision to ship a +6.3 to +8.9 result at 3200 games
+is taken now, on the grounds that the net is positive, and is not contingent on the bands. A poor band
+pattern is therefore not grounds to reject, and must never be treated as such.
+
+For scale, the middle band was 511 games of 1600 in the attack-maps match, so about 1000 at 3200, which
+clears the 800 minimum, and the long band was 1014 at 1600 and will be well clear of it.
+
+The pre-registration is now complete: the decision ladder, the design, the invariant, the symmetry test
+and these band rules. Nothing in it changes after a result is seen.
