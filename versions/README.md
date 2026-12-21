@@ -1004,6 +1004,15 @@ now correlates positively with the reference, but it costs 10% nodes per second 
 is that per-node cost eats the conversion. It stays in the tree at weight 0 and we return to it if
 the weight set does not pay.
 
+Correction, 21 December: the cost figure in the paragraph above is inflated and the shelving
+decision was made on it. It used 119 Elo per doubling, which is this engine's own early measured
+scaling, and 10% of nodes per second is 0.152 doublings, so it produced about -18. A doubling of
+search speed is worth roughly 50 to 70 Elo, not 119, and on that figure 10% of NPS is about -5 to
+-7 Elo, or -7.6 to -10.6 if the 10% is converted exactly to 0.152 doublings. The corrected range is
+therefore -5 to -11 depending on which conversion is used, and what matters for the decision is that
+attack maps cost well under 11 Elo at weight 8 rather than 18. Attack maps come back as the next
+feature after the attribution match.
+
 ## Bound sensitivity
 
 Same split-half held-out setup, three bound regimes on the seventeen non-material terms, material
@@ -1861,3 +1870,63 @@ match was run under `timeout`, which killed the harness before Python flushed it
 none of the per-game console output survived. The rows file is complete and is the authoritative
 record, one JSON object per game, and every number in this section was computed from it; what is lost
 is the harness's own progress and summary lines.
+
+## Reference build: v4, and the chain behind it
+
+Decided by the user at 8:15 AM on 21 December. v4 is now the reference build: A in every future
+comparison is v4. The chain, oldest first, with the opponent each result was measured against,
+because a band figure is only comparable inside the match that produced it:
+
+| build | what it is | md5 | measured against | result |
+| --- | --- | --- | --- | --- |
+| default | hand-written weights, taper off | b5935637aedb9ad3859e13f0e848ed32 | - | the original baseline |
+| v3 | taper with the original endgame set | af9c68b0ec08bbfd5afb3650f4599c30 | default | +17.2 modeled, 95% +4.6 to +29.7, 1600 games |
+| v4 | v3 with `doubled` -12 and `isolated` -15 restored | 367fc57a236bf3878c3a39f23e9a296e | v3 | +16.1 modeled, 95% +3.8 to +28.4, 1600 games |
+
+The modeled distance from the default build to v4 is about +33, which is v3's +17.2 and v4's +16.1
+added as modeled figures: an approximation, not a measured head-to-head, and not a quantity that
+adds strictly. The bands do not travel between matches. The -44.3 long band was v3 against the
+default build; the +24.2 long band was v4 against v3; neither is a statement about v4 against the
+default build. Every row above names its opponent for that reason.
+
+Master is still eaf3f98 and nothing is merged. This is a change of reference build, not a release,
+and the taper stays behind `-DTAPER_WEIGHTS`.
+
+## v4a: isolated back to its fitted values, built and verified
+
+The attribution is one match, not two. v4a is v4 with `doubled` left at the restored -12 and
+`isolated` returned to its fitted values, so the gap between v4a and v4 is `isolated`'s marginal
+contribution on top of the restored block, and `doubled`'s contribution is the block's total minus
+that gap. Built as v4 plus `-DTAPER_ISOLATED_FIT`, md5 `17e379c7717950bd0ebe1e64baaba4eb`.
+
+| term | set | fitted (v3) | v4 | v4a |
+| --- | --- | --- | --- | --- |
+| doubled | opening | -28.5091 | -12 | -12 |
+| doubled | middlegame | 0.0000 | -12 | -12 |
+| isolated | opening | -17.4283 | -15 | -17.4283 |
+| isolated | middlegame | -34.2961 | -15 | -34.2961 |
+
+The third set is the original hand-written weights and already carries -12 and -15, so nothing above
+fullmove 60 changes in either build.
+
+The caveat, and it belongs next to the design rather than in a footnote: this is a marginal
+decomposition. It measures each term's contribution along the path v4 took, and it does not measure
+interaction between the two terms. If the two contributions come out non-additive against the block's
+total, separating them needs the second match, a doubled-only build against v4.
+
+Verification, before any game, on the same 4885 positions from the v3 match used for v4. 1757 of them
+have no isolated pawn for either side and v4a is bit-identical to v4 on all 1757. On the other 3128
+the score difference matches the predicted (15 + w_isolated) f_isolated, which is the negative of the
+correction v4 applies, within 1 cp on all 3128 (exactly on 2248, mean residual -0.001 cp); the mean
+difference is -0.80 cp, so v4a evaluates slightly lower than v4 on average. The 76 sampled positions
+at fullmove 61 or later are identical.
+
+One note on md5s. Adding the `#ifndef` that separates v4a from v4 restructured `evaluate()`, so the
+current source now compiles to `8e56bbf08f3c78dfa018d5eaa779f512` for v4 rather than to
+`367fc57a...`. The rebuilt binary was checked against the binary that played the v4 match and is
+identical on all 4885 positions, so this is a code-layout difference and not an evaluator difference.
+A in the attribution match is the `367fc57a` binary, the one that actually played.
+
+The earlier pst_kmg-halving build was also called v4a in an earlier draft of this record, and it was
+abandoned unmatched when the user chose the pawn-structure route; it is the `-DTAPER_KMHALF` build,
+md5 `d3d92253188b2f4f1eca17ffeba14bf2`, and "v4a" means the attribution build from here on.

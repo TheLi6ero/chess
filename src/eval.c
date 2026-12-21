@@ -411,8 +411,17 @@ int evaluate(const Position *p) {
        carries -12 and -15, so the correction is exactly zero above fullmove 60. */
     {
         double wd = wo * w_open[F_DOUBLED] + wmi * w_mid[F_DOUBLED] + we * w_end_orig[F_DOUBLED];
-        double wi = wo * w_open[F_ISOLATED] + wmi * w_mid[F_ISOLATED] + we * w_end_orig[F_ISOLATED];
-        s += (-12.0 - wd) * f[F_DOUBLED] + (-15.0 - wi) * f[F_ISOLATED];
+        s += (-12.0 - wd) * f[F_DOUBLED];
+#ifndef TAPER_ISOLATED_FIT
+        /* v4a: TAPER_ISOLATED_FIT leaves isolated at its fitted values, -17.4283 in
+           the opening and -34.2961 in the middlegame, so the only pawn-structure
+           term restored in this build is doubled. The endgame set already carries
+           the default -15, so isolated is untouched above fullmove 60 either way. */
+        {
+            double wi = wo * w_open[F_ISOLATED] + wmi * w_mid[F_ISOLATED] + we * w_end_orig[F_ISOLATED];
+            s += (-15.0 - wi) * f[F_ISOLATED];
+        }
+#endif
     }
 #endif
 #else

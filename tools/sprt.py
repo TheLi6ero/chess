@@ -320,6 +320,8 @@ def main():
                         replayed += 1
                 except Exception:
                     pass
+    if done:
+        print("resuming: %d games already in %s, skipping them" % (len(done), args.out), flush=True)
     if replayed:
         n, w, d_, l, pct, elo, err, llr = test.report()
         print("replayed %d games: W %d D %d L %d score %.1f%% elo %+.1f LLR %+.2f"
@@ -406,7 +408,7 @@ def main():
                                           "eval60_a": (e60w if a_colour == "white" else e60b),
                                           "eval60_b": (e60b if a_colour == "white" else e60w)}) + "\n")
                     out.flush()
-                if not args.quiet and test.n % 20 == 0:
+                if not args.quiet:
                     n, w, d, l, pct, elo, err, llr = test.report()
                     print("games %5d  W %4d D %4d L %4d  score %5.1f%%  elo %+6.1f +/- %4.1f  LLR %+7.2f  capped %d  %.0f g/h"
                           % (n, w, d, l, pct, elo, err, llr, capped, n / max(time.time() - t0, 1e-9) * 3600), flush=True)
