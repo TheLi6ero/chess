@@ -2192,3 +2192,76 @@ measurement.
 So: a pair with the same opponent and the same book cannot be pooled because the errors move together;
 a pair with different opponents cannot be pooled because the difference is not additive by right. A
 single match's own numbers are the only measurement in this project.
+
+## Attack maps at 1600: rejected, -18.0 modeled, and the loss is in the band it exists for
+
+A is v4, the reference build. B is attack maps at 4 cp. 0.1 s a move, book-limit 4000, fixed length.
+All Elo is modeled and is for B against A, so a negative number means attack maps is worse.
+
+| metric | A (v4) | B (attack maps) |
+| --- | --- | --- |
+| score | 52.59% (482 W, 719 D, 399 L) | 47.41% |
+| modeled Elo | +18.0 | -18.0, 1 sigma 6.4, 95% -30.7 to -5.4 |
+| draw rate | 44.9% | |
+| mean length | 111.5 plies | |
+| nodes per move | 80,813 | 73,142 |
+| depth per move | 8.58 | 8.39 |
+
+| split | games | A's score | modeled for B |
+| --- | --- | --- | --- |
+| 100 plies or longer | 1014 (63%) | 52.6% (A 308 W, B 256 W, 450 D) | -17.8, 1 sigma 8.1 |
+| 60 to 99 plies | 511 (32%) | 53.4% (A 158 W, B 123 W, 230 D) | -23.8, 1 sigma 11.4 |
+| under 60 plies | 75 (5%) | 47.3% | +18.5, 1 sigma 28.0 |
+| reached non-pawn material at or below 13 | 1044 (65%) | 53.1% | -21.7 |
+| reached non-pawn material at or below 20 | 1325 (83%) | 52.9% | -20.0 |
+
+Castling, four ways: v4 castled 55.4%, kingside 43.6%, queenside 11.8%, never 44.6%; attack maps
+55.6%, kingside 43.4%, queenside 12.2%, never 44.4%. Ply-24 A-relative eval +39 cp with A as white
+and -18 cp with A as black; 544 games level at ply 24 went A 52.1%, modeled B -14.7. Colour split: A
+54.2% as white, 51.0% as black. Paired depth per move B - A: -0.190 plies (1 sigma 0.010). Material,
+medians of B minus A from B's side, MATERIAL and not eval: at fullmove 40, games B lost -280 (n=429),
+drawn 0 (n=628), B won +305 (n=350); at fullmove 60, B lost -500 (n=227), drawn 0 (n=323), B won
++600 (n=188).
+
+The ladder, applied as pre-registered. The modeled overall is -18.0, below +6.3, so this is the bottom
+rung: no signal, reject. It is not a borderline call, since the 95% interval of -30.7 to -5.4 excludes
+zero on the negative side.
+
+The long-band reading, from the table fixed before the match. The middle band is -23.8 and the long
+band is -17.8, so this is not the "middle-band gain" row in either of its forms and not the long-band
+win row. It is the third reading made worse: the feature is not working despite a +0.320 static
+correlation, and it loses most in the middlegame, which is the only band where the term is switched
+on. The ply-24 split agrees, at -14.7 modeled in the games that were level when the term first became
+active. Because there is no long-band win, the "different feature wearing this one's name" check does
+not fire, and the record does not claim the term is tracking activity: it simply does not pay.
+
+### The depth gap is speed, not search behaviour
+
+Recorded next to the result, as asked. Fixed-node comparison on 300 positions at 100,000 nodes a
+search, both builds instrumented and run on the same positions: v4 reaches depth 6.76 and attack maps
+6.74, paired difference -0.020 plies with a standard error of 0.021, and seldepth +0.023 with a
+standard error of 0.094. Per position, attack maps is deeper on 16, equal on 263 and shallower on 21 of
+300. So at a fixed node budget the term changes nothing about how deep the search gets, which means
+the game-level depth gap of -0.190 plies is the slower evaluation and not a change in which moves get
+searched or pruned.
+
+Two consequences, both worth having on the record. The escalation to 6 or 8 cp is allowed by the rule,
+but at fixed nodes the depth cost scales with the speed cost, so doubling the dose roughly doubles the
+cost: the escalation is predicted to make the deficit worse rather than better, and its expected value
+is now low. And the speed cost alone does not explain the result. 5.75% of NPS is about 4 to 6 modeled
+Elo, while the deficit is -18.0, so on the order of 12 to 14 modeled Elo is the term making worse
+decisions rather than the term being expensive. That is consistent with the middle band, the only
+band where the term is active, being the worst band in the match.
+
+### Two checkpoints that looked like recovery and were not
+
+The attribution match's middlegame band read +11.2 at 1200 games and +0.7 at 1600, a signal that
+evaporated in the last 400 games. The attack-maps overall read -23.5 at 400, -21.7 at 800, -13.3 at
+1200 and -18.0 at 1600, a recovery that reversed. Two examples in one day of the same thing: the
+checkpoints are for spotting gross breakage, not for reading trends, and a 400-game move inside a
+1-sigma band is not information about where the match will end.
+
+Rows, log and PGN are in `tools/results/attackmaps_clock_1600.jsonl`, `.log` and `.pgn`. The rows file
+holds 1602 games; the verdict is computed on the first 1600. Nothing is merged, the default is not
+flipped, master is still eaf3f98, and v4 remains the reference build at +16.1 modeled over v3 and
+about +33 modeled over the default build.
