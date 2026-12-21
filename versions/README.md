@@ -1994,3 +1994,37 @@ attack maps add a new signal, so the reweighting rule does not reach it.
 
 Sequence: the attribution match of v4 against v4a runs first and its result is recorded before the
 attack-maps build starts, so the machine does one thing at a time.
+
+## Pre-registered decision rules, 21 December
+
+Two rules recorded before the attack-maps match, so neither is chosen after seeing a number.
+
+### Doubled's dose-response is gated on hardware, not on queue position
+
+`doubled` at -12 is a single tested point, not an optimum. -18 and -6 are both untested, and testing
+them is gated on a faster host rather than on finding a slot in the sequence. The reason is power:
+800 games gives a standard error of 9.2 modeled, and detecting an +8 effect at 95% confidence needs
+about 4000 games, which is ten or more hours on this machine for one match. Until a host makes that
+cheap, -12 stands as the one measured value and the dose-response stays open.
+
+### Attack maps: the ladder
+
+Primary endpoint is the overall score. The bands are recorded as exploratory and not confirmatory,
+because making the long band primary costs about 40% of the power for a correction that is not worth
+it. At 1600 games the standard error is about 6.3 modeled.
+
+| modeled result at 1600 | decision |
+| --- | --- |
+| +12.6 or better, 95% interval clear of zero | accept immediately |
+| +10.1 to +12.6 | extend to 2400, the only zone where extending can change the answer |
+| +6.3 to +10.1, one to two sigma | record as positive but unconfirmed; the extension will not resolve it and resolving it needs 3200 or more, about eight hours on this host |
+| below +6.3 | no signal, reject and move to the other features |
+
+The middle rung is arithmetic rather than taste: 2400 games gives a standard error of about 5.14 and
+a 95% interval of plus or minus 10.1, so a result below +10.1 cannot exclude zero even after the
+extension, and extending there spends hours to change nothing. The one-to-two-sigma band is not
+statistical at all, so it is decided on the bands and recorded honestly as unconfirmed rather than
+dressed up as a result.
+
+This ladder supersedes the version of an hour earlier (+12.5 accept, +10 to +12 extend, below +5
+close). Where they disagree the ladder above is the rule.
