@@ -2265,3 +2265,79 @@ Rows, log and PGN are in `tools/results/attackmaps_clock_1600.jsonl`, `.log` and
 holds 1602 games; the verdict is computed on the first 1600. Nothing is merged, the default is not
 flipped, master is still eaf3f98, and v4 remains the reference build at +16.1 modeled over v3 and
 about +33 modeled over the default build.
+
+## King safety closed, and a correction to the NPS measurements
+
+King safety is closed by the user's decision on 21 December: attack maps is rejected at -18.0 modeled
+and the permitted 8 cp escalation is not being spent, because the fixed-node check says the depth cost
+scales with the speed cost and the escalation would make the deficit worse rather than better. Nothing
+in the tree changes: the feature stays compiled out behind `ATTACKMAPS_W`, which is 0 by default.
+
+The NPS figures in this record were measured badly and are corrected here. The earlier protocol ran 40
+positions once, always with the baseline binary first, which lets cache warmth and host noise land on
+the second build. Re-measured with 80 positions, three trials each and the binary order alternated:
+
+| build | cost of one trial-run set | three trials, order alternated |
+| --- | --- | --- |
+| attack maps | 5.75% (single run, baseline first) | 6.20, 2.84, 3.28, mean 4.11% |
+| rook on open file | 4.21, 5.66 (baseline first) | 2.07, 2.87, 1.06, mean 2.00% |
+
+So attack maps costs about 4.1% and not 5.75%, and the single-order measurement is biased upward. The
+consequence for the attack-maps arithmetic, corrected in place: 4.1% of nodes per second is 0.060
+doublings, which at 50 to 70 Elo per doubling is 3 to 4 modeled Elo, so of the -18.0 total about 14 to
+15 points are the term making worse decisions rather than the term being expensive. The conclusion
+does not change, it strengthens.
+
+## Rook on an open or semi-open file: built and verified
+
+The build, to the user's design. An open file has no pawns of either colour, a semi-open file has no
+pawn of the rook's own colour. Flat +25 for a rook on an open file and +12 for a semi-open one, no
+diminishing, so the ceiling is +50 with both rooks on open files. The term is on in every phase and
+carries its cp in the feature itself, so there is no weight to ramp. The pawn file counts it needs are
+already computed for `doubled` and `isolated`, so the cost is one pass over at most ten rook squares.
+Built as v4 plus `-DTAPER_ROOKOPEN`, md5 `9db1fb9ad4311aee1b45723aeccc8835`. The +25/+15 variant was
+considered and rejected by the user for want of a clear justification.
+
+Verification, with the invariants as the gate and the hand-picked positions as diagnosis only.
+
+A position in which every file carries pawns of both colours must evaluate bit-identically to v4. On
+the 4885 sampled positions, 1920 have the term at exactly zero and the build is bit-identical to v4 on
+all 1920. On the other 2965 the difference matches the term exactly on all 2965. The default path still
+matches the `conf_a` baseline on 4885 of 4885 and the v4 path still matches the v4 binary on 4885 of
+4885.
+
+The symmetry test, which is the part worth keeping. On 200 sampled positions and their colour mirrors,
+the feature satisfies f(mirror) = -f on all 200 and the full stm-relative evaluation satisfies
+eval(mirror) = eval(original) on all 200, for both v4 and the rook-open build. An asymmetric term is
+exactly the `pst_kmg` failure mode from earlier in this project, so this is now part of the standard
+for every new term rather than a one-off check.
+
+The both-rooks case, which the user asked about. On the sampled positions the term's absolute value has
+median 12, p90 25, p99 50 and maximum 50, which is the ceiling by construction. 28.9% of positions carry
+at least 25 cp and 2.4% carry the full 50. For scale, the absolute v4 static evaluation on the same
+positions has median 181 cp and p90 751 cp, so the maximum the term can contribute is about 28% of a
+median evaluation and 7% of the 90th percentile. That agrees with the user's own figure of 35 to 54
+percent of one standard deviation: noticeable, not dominant.
+
+Two diagnostic numbers, recorded and not gating. Gate 0 as a first look, correlation with Stockfish's
+static eval, v4 against rook-open: opening 0.537 to 0.540, middlegame 0.837 to 0.838, endgame 0.919 to
+0.920, all 0.864 to 0.865, so slightly positive in every phase. NPS cost 2.00% by the corrected
+protocol, which is 0.029 doublings or about 1.5 to 2 modeled Elo, so the term needs very little gross
+gain to pay for itself.
+
+### Pre-registered ladder, locked before the first game
+
+Locked at 10:09 PM on 21 December and not to be changed after seeing a result.
+
+At 1600 games: accept at +12.6 or better, reject at +6.3 or below, and extend to 3200 games only
+between +6.3 and +12.6.
+
+At 3200 combined games: accept at +8.9 or better, treat +6.3 to +8.9 as positive-but-unconfirmed, and
+reject below +6.3. Positive-but-unconfirmed is a practical verdict rather than a statistical one, taken
+on the band pattern, and it is legitimate only because it was written down before the match; it must
+not drift into a judgement call after the fact.
+
+Reporting: 800, 1200 and 1600 games with the same band breakdown as the attack-maps match so the
+numbers are comparable, and with the band sample sizes next to the band estimates, because in the
+positive-but-unconfirmed zone the decision rests on band-level numbers that are much noisier than the
+overall.
