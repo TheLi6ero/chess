@@ -1774,7 +1774,8 @@ unchanged from v3 above fullmove 60 by construction. `pst_kmg` is untouched at 8
 middlegame. The user chose the structural change over halving `pst_kmg` on the grounds that
 `doubled` and `isolated` did not replicate at all across split halves while `pst_kmg` merely
 replicated at 3.83 and 3.96: a term that cannot hold a sign is weaker evidence than one that holds a
-value.
+value. See the correction after the v4 verdict: the direction of this change was not uniform, and the
+split-half zeros it rests on are an unconfirmed reading of a re-implemented fitter.
 
 Verification, before any game was played. 4885 positions taken from the 347 games of the v3 match
 that carry move lists, at plies 16 to 120 every 6 plies. 1368 of them have no doubled and no
@@ -1870,6 +1871,38 @@ match was run under `timeout`, which killed the harness before Python flushed it
 none of the per-game console output survived. The rows file is complete and is the authoritative
 record, one JSON object per game, and every number in this section was computed from it; what is lost
 is the harness's own progress and summary lines.
+
+### Correction, 21 December: the direction of the change, and the stability caveat
+
+Two corrections to how the v4 result above must be read. Both come from the user and both change the
+reading rather than the measurement.
+
+Direction. The heading of the v4 section says the build restores the pawn-structure penalties, and
+that is wrong for three of the four values. The defaults are doubled -12 and isolated -15. The fitted
+vector has doubled at -28.5091 in the opening and 0.0000 in the middlegame, and isolated at -17.4283
+and -34.2961. So v4 moved each term to the default from whichever side the fit had pushed it, and the
+two directions are opposite:
+
+| term | set | fitted | v4 | what v4 did |
+| --- | --- | --- | --- | --- |
+| doubled | opening | -28.5091 | -12 | weaker penalty |
+| doubled | middlegame | 0.0000 | -12 | stronger penalty |
+| isolated | opening | -17.4283 | -15 | weaker penalty, slightly |
+| isolated | middlegame | -34.2961 | -15 | weaker penalty, less than half |
+
+The accurate description is that v4 moved the whole pawn-structure block to the default values from
+wherever the fit had pushed it, not that it restored caution about pawn structure. The consequence is
+material: the long-band gain of +24.2 may come from weakening an over-punitive isolated term in the
+middlegame rather than from adding structure caution, and the attribution match now running is what
+separates those two readings rather than an optional follow-up.
+
+Stability caveat. The split-half stability test was run with a re-implemented fitter because the
+original was never saved, and the re-implementation applies a ridge toward the default at lambda 1.
+The shipped vector came from the original fit, which may not have carried that ridge. The finding
+that doubled and isolated were pinned at zero in both halves of both fitted phases may therefore be a
+regularisation artefact rather than the fit's verdict, and the claim that the fit wanted those
+penalties gone is unconfirmed, not established. This does not touch the measured v4 result, which
+stands on its own match, but the zeros should no longer be cited as the reason the build was right.
 
 ## Reference build: v4, and the chain behind it
 
