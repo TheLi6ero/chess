@@ -2087,3 +2087,50 @@ Rows, log and PGN are in `tools/results/v4a_clock_1600.jsonl`, `.log` and `.pgn`
 1604 games because the book runs to 806 openings from both colours; the verdict is computed on the
 first 1600, as before. The log this time carries a line per game, which is the harness fix from
 earlier today working. Nothing is merged, the default is not flipped, and master is still eaf3f98.
+
+## Attack maps: built, verified, and matched against v4
+
+The build, to the spec recorded earlier today. Attack counters come from the same mobility loop that
+already walks every ray: a piece counts once if any square of the enemy king zone is in its attack
+set, weighted knight 1, bishop 2, rook 3, queen 5. The king zone is the 3x3 block around the king,
+which contains the king's own square. The term is white-positive, the weighted attacks white makes on
+black's zone minus the weighted attacks black makes on white's, and it rides the middlegame ramp, so
+it is exactly zero in the opening and exactly zero in the endgame. Built as v4 plus
+`-DTAPER_ATTACKMAPS -DATTACKMAPS_W=4`, md5 `1d7667952eb4b90ff78b67c9baef70ef`.
+
+The dose. `ATTACKMAPS_W` is 4 cp per weighted attacker, and it is a design choice, not a fitted
+number, so it is a single untested point in exactly the way `doubled` at -12 is. The rule behind the
+number: on the labelled middlegame positions the term's absolute value has median 1, p75 3, p90 5 and
+p99 7, so 4 cp puts the 90th percentile at 20 cp, a full heavy-piece attack of queen, rook and knight
+(9 units) at 36 cp, and the top percentile at 28 cp. That is the same order as the earlier king-safety
+term's typical contribution and well under a pawn for a single attacker. -6 and +8 are untested.
+
+The feature itself, on the 3495 labelled positions: nonzero in 70.3% of middlegame positions and
+64.6% of endgame positions, with correlation against Stockfish's static eval (white-positive) of
++0.320 in the middlegame, +0.695 in the endgame and -0.039 in the opening. The sign is right in the
+phase where the term is in force. That the endgame correlates better is noted and unused, since the
+spec puts the term off there.
+
+Gate 0, as a cheap first look and not a veto, per the pre-registered rule. Correlation with
+Stockfish's static eval, v4 against attack maps: opening 0.537 against 0.536, middlegame 0.837 against
+0.838, endgame 0.919 against 0.920, all 0.864 against 0.865. So the term is flat to +0.001, which is
+the outcome the pre-registration anticipated and precisely the case where the static correlation is
+the wrong instrument.
+
+NPS cost, measured rather than assumed: 40 positions at 100 ms a move, 3,278,768 nodes for v4 against
+3,090,343 for attack maps, a cost of 5.75%. At 50 to 70 Elo per doubling that is 0.085 doublings, or
+4.3 to 6.0 modeled Elo, so the term has to clear about 5 Elo of gross gain to pay for itself. The
+spec predicted 8 to 12%; the measurement is at the low end of that and the estimate should be updated
+to about 6%.
+
+Verification, the standard v4 and v4a used. The default path still matches the `conf_a` baseline on
+4885 of 4885 positions, and the v4 path still matches the v4 binary that played on 4885 of 4885, so
+the two baselines are untouched by the new feature. Against v4, attack maps is bit-identical on all
+1385 sampled positions where neither king zone has an attacker, bit-identical on all 243 positions
+where the ramp is exactly zero (fullmove 8 or earlier, or 60 or later), and on the remaining 3312 the
+difference matches the predicted 4 f wmi within 1 cp on all of them, exactly on 3066, with a mean
+residual of +0.003 cp. That pins the index, the sign, the weight and the ramp.
+
+The match: A is v4, B is attack maps, 0.1 s a move, book-limit 4000, 1600 games, fixed length,
+futility off, checkpoints at 400, 800 and 1200 with the long band reported first. The decision rule is
+the pre-registered ladder above, with the overall as the primary endpoint and the bands exploratory.

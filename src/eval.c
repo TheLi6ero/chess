@@ -163,12 +163,20 @@ static int mobility(const Position *p, int sq, int t, int side,
 #define KINGSAFE_W 0
 #endif
 
+/* Attack maps: cp per weighted attacker standing in the enemy king zone, with
+   knight 1, bishop 2, rook 3, queen 5. Counted from the same mobility loop the
+   other terms use. 0 makes the term exactly inert, which is the default. */
+#ifndef ATTACKMAPS_W
+#define ATTACKMAPS_W 0
+#endif
+
 /* feature indices */
 enum {
     F_MAT_P = 0, F_MAT_N, F_MAT_B, F_MAT_R, F_MAT_Q,
     F_PST_P, F_PST_N, F_PST_B, F_PST_R, F_PST_Q, F_PST_KMG, F_PST_KEG,
     F_MOB_N, F_MOB_B, F_MOB_R, F_MOB_Q,
     F_DOUBLED, F_ISOLATED, F_PASSED, F_BISHOPPAIR, F_SHIELD, F_DEVELOP, F_KINGSAFE, F_TEMPO,
+    F_ATTACKMAPS,
     NFEAT
 };
 
@@ -180,14 +188,15 @@ double eval_w[NFEAT] = {
     -12, -15, 1.0, 30, 1.0,           /* doubled, isolated, passed scale, bishop pair, shield scale */
     DEVELOP_W,                        /* development: cp per minor still on its home square */
     KINGSAFE_W,                       /* king safety: cp per unit of weighted attackers */
-    10                                /* tempo */
+    10,                               /* tempo */
+    ATTACKMAPS_W                      /* attack maps: cp per weighted attacker in the enemy zone */
 };
 
 int eval_nfeatures(void) { return NFEAT; }
 const char *eval_feature_name(int i) {
     static const char *n[NFEAT] = {"mat_p","mat_n","mat_b","mat_r","mat_q",
         "pst_p","pst_n","pst_b","pst_r","pst_q","pst_kmg","pst_keg",
-        "mob_n","mob_b","mob_r","mob_q","doubled","isolated","passed","bishoppair","shield","develop","kingsafe","tempo"};
+        "mob_n","mob_b","mob_r","mob_q","doubled","isolated","passed","bishoppair","shield","develop","kingsafe","tempo","attackmaps"};
     return (i >= 0 && i < NFEAT) ? n[i] : "?";
 }
 
@@ -205,11 +214,12 @@ void eval_features(const Position *p, double *f) {
 
     /* King zones are needed while the pieces are scanned; the king squares are
        already cached on the position, so there is no pre-scan to pay for. */
-    uint64_t zWhite = (KINGSAFE_W != 0) ? zone_mask(p->king[WHITE]) : 0;
-    uint64_t zBlack = (KINGSAFE_W != 0) ? zone_mask(p->king[BLACK]) : 0;
+    uint64_t zWhite = ((KINGSAFE_W != 0) || (ATTACKMAPS_W != 0)) ? zone_mask(p->king[WHITE]) : 0;
+    uint64_t zBlack = ((KINGSAFE_W != 0) || (ATTACKMAPS_W != 0)) ? zone_mask(p->king[BLACK]) : 0;
     int ksAtt[2] = {0, 0};   /* ksAtt[c]: weighted attackers against c's king */
     int ksDef[2] = {0, 0};   /* ksDef[c]: weighted own pieces covering c's own zone */
     int ksShield[2] = {0, 0};
+    int amAtt[2] = {0, 0};   /* amAtt[c]: weighted attack units by c into the enemy king zone */
 
     for (int sq = 0; sq < 64; sq++) {
         int pc = p->board[sq];
@@ -252,6 +262,11 @@ void eval_features(const Position *p, double *f) {
         else if (t == BISHOP) f[F_MOB_B] += sgn * m;
         else if (t == ROOK) f[F_MOB_R] += sgn * m;
         else if (t == QUEEN) f[F_MOB_Q] += sgn * m;
+        if (ATTACKMAPS_W != 0 && (t == KNIGHT || t == BISHOP || t == ROOK || t == QUEEN)) {
+            int w = (t == QUEEN) ? 5 : (t == ROOK) ? 3 : (t == BISHOP) ? 2 : 1;
+            if (c == WHITE && hitB > 0) amAtt[WHITE] += w;
+            if (c == BLACK && hitW > 0) amAtt[BLACK] += w;
+        }
         if (hitW | hitB) {
             /* a queen pressing a king zone counts for more than a knight */
             int w = (t == QUEEN) ? 4 : (t == ROOK) ? 3 : 2;
@@ -259,6 +274,9 @@ void eval_features(const Position *p, double *f) {
             if (hitB) { if (c == BLACK) ksDef[BLACK] += w; else ksAtt[BLACK] += w; }
         }
     }
+
+    /* white-positive: how much more of the enemy king zone white covers than black */
+    f[F_ATTACKMAPS] = (double)(amAtt[WHITE] - amAtt[BLACK]);
 
     if (bishops[WHITE] >= 2) f[F_BISHOPPAIR] += 1;
     if (bishops[BLACK] >= 2) f[F_BISHOPPAIR] -= 1;
@@ -358,9 +376,9 @@ void eval_features(const Position *p, double *f) {
    used for the fit (opening up to move 12, endgame by material) without a second
    pass over the board. */
 #ifdef TAPER_WEIGHTS
-static const double w_open[NFEAT] = {100.0000, 320.0000, 330.0000, 500.0000, 900.0000, 1.7112, 1.4375, 0.8728, 0.0000, 0.0000, 8.0000, 0.0000, 0.0000, 2.8878, 1.2394, 0.0000, -28.5091, -17.4283, 3.7780, 33.0555, 0.0000, 0.0000, 0.0000, 15.5384};
-static const double w_mid[NFEAT]  = {100.0000, 320.0000, 330.0000, 500.0000, 900.0000, 0.6778, 1.9651, 4.7899, 0.0000, 6.1422, 3.6848, 0.6398, 9.0757, 7.6386, 7.5146, 2.8111, -0.0000, -34.2961, 0.9674, 118.3035, 0.4876, 0.0000, 0.0000, 41.6011};
-static const double w_end[NFEAT]  = {100.0000, 320.0000, 330.0000, 500.0000, 900.0000, 0.5309, 0.0000, 2.0478, 2.4767, 8.0000, 0.0000, 3.6882, 0.0000, 0.0000, 0.0000, 0.0000, -0.0000, -79.2037, 1.0736, 3.0000, 0.0000, 0.0000, 0.0000, 11.5739};
+static const double w_open[NFEAT] = {100.0000, 320.0000, 330.0000, 500.0000, 900.0000, 1.7112, 1.4375, 0.8728, 0.0000, 0.0000, 8.0000, 0.0000, 0.0000, 2.8878, 1.2394, 0.0000, -28.5091, -17.4283, 3.7780, 33.0555, 0.0000, 0.0000, 0.0000, 15.5384, 0.0};
+static const double w_mid[NFEAT]  = {100.0000, 320.0000, 330.0000, 500.0000, 900.0000, 0.6778, 1.9651, 4.7899, 0.0000, 6.1422, 3.6848, 0.6398, 9.0757, 7.6386, 7.5146, 2.8111, -0.0000, -34.2961, 0.9674, 118.3035, 0.4876, 0.0000, 0.0000, 41.6011, 0.0};
+static const double w_end[NFEAT]  = {100.0000, 320.0000, 330.0000, 500.0000, 900.0000, 0.5309, 0.0000, 2.0478, 2.4767, 8.0000, 0.0000, 3.6882, 0.0000, 0.0000, 0.0000, 0.0000, -0.0000, -79.2037, 1.0736, 3.0000, 0.0000, 0.0000, 0.0000, 11.5739, 0.0};
 /* TAPER_END_ORIG keeps the third set at the original hand-written weights instead
    of the fitted endgame set. The fitted endgame set zeroed mobility for knights
    and bishops, the pawn and piece PSTs and isolated, and the confirming match
@@ -370,8 +388,7 @@ static const double w_end_orig[NFEAT] = {
     1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0,
     MOB_N, MOB_B, MOB_R, MOB_Q,
     -12, -15, 1.0, 30, 1.0,
-    DEVELOP_W, KINGSAFE_W, 10
-};
+    DEVELOP_W, KINGSAFE_W, 10, 0.0};
 #endif
 
 int evaluate(const Position *p) {
@@ -400,6 +417,11 @@ int evaluate(const Position *p) {
     /* v4a: halve pst_kmg in the two fitted sets only, so the original endgame set
        (and therefore every position above fullmove 60) is untouched. */
     s -= 0.5 * f[F_PST_KMG] * (wo * w_open[F_PST_KMG] + wmi * w_mid[F_PST_KMG]);
+#endif
+#ifdef TAPER_ATTACKMAPS
+    /* attack maps ride the middlegame ramp, so the term is exactly zero in the
+       opening and exactly zero in the endgame, which is the spec. */
+    s += ATTACKMAPS_W * f[F_ATTACKMAPS] * wmi;
 #endif
 #ifdef TAPER_PAWNSTRUCT
     /* v4: restore the two pawn-structure penalties to their hand-written values in
