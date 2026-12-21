@@ -2148,6 +2148,13 @@ and the first result cannot tell them apart. One escalation, to 6 or 8 cp, is al
 is closed. If the escalated dose also lands below +6.3, the signal does not convert into play and king
 safety closes.
 
+One limit on that escalation, so it is not read as a second opinion. The 4 cp match and the 8 cp match
+are not independent evidence: they share the opening book and the same positions, so their errors are
+correlated, and treating them as two tests that agree would over-count the evidence. The escalation
+reads as how far the larger dose moves the result, not as confirmation. The 8 cp build has to clear
++6.3 gross on its own to be recorded at all, and with the slightly higher NPS cost at the doubled dose,
+around 7 to 8% rather than the 5.75% measured at 4 cp, +6.3 is a floor rather than a target.
+
 The long band is the tell for whether the term is doing what it claims, because king safety is a
 middlegame property. Four readings, fixed in advance:
 
