@@ -1855,3 +1855,9 @@ Nothing is flipped and nothing is merged: master is still eaf3f98, the taper is 
 `-DTAPER_WEIGHTS`, and v3 remains the baseline until the user says otherwise. Rows, log and PGN are in
 `tools/results/v4_clock_1600.jsonl`, `.log` and `.pgn`. The rows file holds 1612 games because the
 book ran to 806 openings from both colours; the verdict is computed on the first 1600, as v3's was.
+
+The `.log` file is empty, and that is a real gap rather than a formatting choice: every chunk of this
+match was run under `timeout`, which killed the harness before Python flushed its buffered stdout, so
+none of the per-game console output survived. The rows file is complete and is the authoritative
+record, one JSON object per game, and every number in this section was computed from it; what is lost
+is the harness's own progress and summary lines.
