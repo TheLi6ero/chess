@@ -2537,3 +2537,66 @@ means the reduction is not behaving as modelled.
 **Tactical sanity check, not a gate.** 100 WAC positions, about ten minutes, run next to the result. LMR
 should not break tactics; if ten or more positions solve worse than the baseline, that is a signal the
 reduction is over-aggressive and it is reported with the result rather than blocking anything.
+
+## LMR table at 1600: a null, -0.9 modeled, with the node saving real and the depth gain much smaller than predicted
+
+A = v4 (`367fc57a236bf3878c3a39f23e9a296e`), B = v4 plus `-DLMR_TABLE`, 0.1 s a move, book-limit
+4000, `--no-sprt`, the same openings played with colours swapped. 1601 games recorded, verdict on the
+first 1600; all 1601 rows carry unique (opening, colour) keys.
+
+| reading | n | B modeled | 1 sigma |
+| --- | --- | --- | --- |
+| OVERALL | 1600 | -0.9 | 6.5 |
+| LONG 100+ plies | 1015 | +5.8 | 8.2 |
+| MIDDLE 60-99 plies | 507 | -12.3 | 11.3 |
+| UNDER 60 plies | 78 | -13.4 | 28.7 |
+
+B scored 49.88% (A 447 wins, 710 draws, B 443), modeled -0.9 with a 1 sigma of 6.5 and a 95% interval of
+-13.6 to +11.8. Draws 44.4%, mean game length 112.3 plies, 890 games decided by mate. The ladder,
+applied as pre-registered: -0.9 is below +6.3, reject at the bottom rung, and the interval spans zero.
+
+**The band split is a diagnostic, not a finding.** Two independent nulls on the same book have now
+produced opposite band signatures: rook-open read -20.9 in the long band and +21.8 in the middle,
+this build reads +5.8 in the long band and -12.3 in the middle. With one sigma of 8 to 11 on bands of
+500 to 1000 games, that is what noise looks like, and the split is recorded here only so the next
+reader can see it was checked.
+
+### What the change did to the tree
+
+| quantity | A (v4) | B (LMR table) | difference |
+| --- | --- | --- | --- |
+| nodes per move at the match | 80990 | 79416 | -1.94% |
+| depth per move at the match | 8.59 | 8.59 | paired +0.009 plies, 1 sigma 0.010 |
+| depth at 100,000 fixed nodes | 6.76 | 6.81 | paired +0.050 plies, sem 0.025 |
+| seldepth at 100,000 fixed nodes | 17.75 | 17.93 | paired +0.173, sem 0.094 |
+| per position at fixed nodes | | | B deeper on 33, equal on 247, shallower on 20 of 300 |
+| throughput before the match | | | 2.30% +/- 0.70% difference, 6 interleaved reps |
+
+So the reduction does save nodes, 1.94% of them at the match and with the same depth in hand, and at a
+fixed node budget it converts a little of that into depth: +0.050 plies, two standard errors from zero.
+The pre-registered expectation for a search change of this kind was +0.1 to +0.3 plies, and the measured
+value is about a third of the lower bound. Against the reading table fixed before the match, this is
+depth flat with nodes down and modeled Elo flat, which is not the expected row (depth up, nodes down,
+Elo up) and not the over-aggression row either (depth up, nodes down, Elo flat or negative): the
+reduction is saving nodes without turning them into measurable depth at the time control played.
+
+The fixed-node set question does not arise the way it did for rook-open. An eval term is zero wherever
+its feature is absent, which is why the standard 300 positions saw the rook-open term on only 47 of them.
+LMR fires on every quiet late move of every search, so every position is affected: at depth 8 the two
+builds return different node counts on 300 of 300 positions. There is no inert subset to separate out,
+and the standard set is the right set here.
+
+### WAC tactical check, reported as a signal and gating nothing
+
+First 100 positions of the standard WAC suite, 500 ms a position, both builds, best move compared to the
+recorded solution after converting SAN to UCI: baseline solves 87, the LMR build solves 90. No position
+solves for the baseline and not for LMR; three solve for LMR and not the baseline. On this suite the
+reduction is not losing tactics, and there is no over-aggression signal to report.
+
+Castling: A any 54.3% (kingside 43.5, queenside 10.8, none 45.7); B any 54.8% (kingside 43.7, queenside
+11.1, none 45.2). Colour split: A 51.2% as white and 49.1% as black.
+
+Rows, log and PGN are in `tools/results/lmr_table_1600.jsonl`, `.log` and `.pgn`. Nothing is merged, the
+default is not flipped, master is still eaf3f98, and v4 remains the reference build at +16.1 modeled over
+v3. The table stays behind `-DLMR_TABLE`, off by default. The WAC suite was taken from the published
+`wac.epd` and only its FEN and best-move fields were read.
