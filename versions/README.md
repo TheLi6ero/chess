@@ -2388,3 +2388,81 @@ confidence interval, the middle band of 60 to 99 plies as the place open files s
 where the gain should appear, the long band at 100 or more as neutral because open files matter less in
 the endgame, castling unchanged since the term does not touch it, and no depth gap beyond the speed
 cost.
+
+## Rook on an open file at 1600: rejected, -3.0 modeled, and the term is inert where it is supposed to work
+
+A = v4 (`367fc57a236bf3878c3a39f23e9a296e`), B = the rook-open build (`9db1fb9ad4311aee1b45723aeccc8835`),
+0.1 s a move, book-limit 4000, the same openings played with colours swapped, `--no-sprt`. 1605 games
+were recorded and the verdict is computed on the first 1600; all 1605 rows carry unique (opening,
+colour) keys, so nothing was duplicated or lost across the chunked runs.
+
+| reading | n | B modeled | 1 sigma |
+| --- | --- | --- | --- |
+| OVERALL | 1600 | -3.0 | 6.5 |
+| LONG 100+ plies | 1016 | -20.9 | 8.4 |
+| MIDDLE 60-99 plies | 510 | +21.8 | 11.0 |
+| UNDER 60 plies | 74 | +71.4 | 31.2 |
+
+B scored 49.56% (A 459 wins, 696 draws, B 445), modeled -3.0 with a 1 sigma of 6.5 and a 95% interval of
+-15.8 to +9.8. Draws 43.5%, mean game length 111.7 plies, 904 games decided by mate.
+
+The ladder, applied as pre-registered: -3.0 is below +6.3, so this is the bottom rung, reject. The
+interval spans zero in both directions, so it is not a borderline call. Nothing enters the extension
+zone, which means the band rules never come into play: the middle band at +21.8 on a 1 sigma of 11.0 is
+1.98 sigma on its own error, short of the 2 sigma bar, so even had the overall landed in +6.3 to +12.6
+this band would have read neutral rather than a win, and the band pattern cannot reject in any case.
+The under-60 band has 74 games, under the 800-game minimum, so it is not a band reading at all.
+
+Predictions scored, as recorded before the match: overall +10 to +20 (actual -3.0, missed, and the
+interval excludes the predicted range), the middle band of 60 to 99 plies as the place the gain should
+appear (actual +21.8, the only prediction that landed), the long band neutral (actual -20.9, missed),
+castling unchanged (actual 53.7% any for A against 56.6% for B, a 2.9 point shift rather than none), and
+no depth gap beyond the speed cost (held, see below).
+
+Castling, four ways: A any 53.7%, kingside 42.2%, queenside 11.5%, none 46.3%; B any 56.6%, kingside
+43.1%, queenside 13.5%, none 43.4%. Colour split: A scored 50.9% as white and 50.0% as black, so the
+result is not a colour artefact.
+
+### The game-level depth gap is the speed cost, and the fixed-node check says so
+
+Game level: paired depth per move B minus A is -0.089 plies with a 1 sigma of 0.011, at 80735 nodes and
+depth 8.56 for A against 78423 nodes and depth 8.47 for B. The reading rule recorded before the match is
+0.046 ply per percent of NPS cost, and the measured cost of this term is 2.00%, which predicts about
+-0.09. The gap is the predicted size.
+
+Fixed nodes, run on a quiet machine after the match ended, both builds instrumented and searching the
+same positions at 100,000 nodes a search, 300 positions:
+
+| position set | v4 depth | rook-open depth | paired B-A | sem | seldepth | sem | deeper / equal / shallower |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| first 300 of the 3800-position file, as for attack maps | 6.76 | 6.74 | -0.017 | 0.024 | +0.027 | 0.113 | 20 / 255 / 25 |
+| first 300 positions where the term is nonzero | 7.23 | 7.33 | +0.093 | 0.030 | +0.240 | 0.114 | 50 / 226 / 24 |
+
+The second set exists because the term is nonzero on only 47 of the first 300 positions: quiet
+middlegame positions mostly have rooks behind their own pawns, so the standard set cannot see the term
+at all. Across the whole 3800-position file it is nonzero on 1570 of 3800, with contributions of 12 and
+25 cp per rook in the expected distribution. On the positions where it fires, the build searches
+slightly deeper at a fixed node budget, not shallower, so the game-level -0.089 is the slower evaluation
+and not a change in which moves the search chooses.
+
+### Build recipe, recorded because leaving out one flag silently deletes the term
+
+The v4 recipe is `-DTAPER_WEIGHTS -DTAPER_PAWNSTRUCT -DTAPER_END_ORIG`, and the rook-open build is that
+plus `-DTAPER_ROOKOPEN`. In `evaluate()` the line that adds `f[F_ROOKOPEN]` to the score sits inside the
+`#ifdef TAPER_END_ORIG` branch, so a build with `-DTAPER_ROOKOPEN` but without `-DTAPER_END_ORIG`
+compiles the feature in, fills it, and then never adds it: the result is v4 with no term at all. That
+was caught while setting up the fixed-node check, when a first instrumented build showed an identical
+static eval to v4 on all 3800 positions and an identical search on all 300. The two match binaries are
+not affected; both were built with the full recipe, their md5s are above, and the instrumented builds
+were confirmed to reproduce the match pair's eval exactly on the check positions before any of the
+numbers above were taken.
+
+One caveat for a reader of the counters block: `src/main.c` prints three fields past the end of a
+`uint64_t v[23]` array in the `counters` command, which gcc flags with -Warray-bounds. It is diagnostic
+output only, never read by the search, and the fixed-node script takes null_try, null_cut and research
+from the `info string extra` line instead. Left unfixed so the record matches what was run.
+
+Rows, log and PGN are in `tools/results/rookopen_clock_1600.jsonl`, `.log` and `.pgn`. Nothing is
+merged, the default is not flipped, master is still eaf3f98, and v4 remains the reference build at
++16.1 modeled over v3 and about +33 modeled over the default build. The term stays behind
+`TAPER_ROOKOPEN`, off by default.
