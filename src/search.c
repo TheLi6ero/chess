@@ -13,6 +13,36 @@
 #define FUT_SLOPE 120
 #endif
 
+/* Late move reductions as a depth by move-index table. Off by default: without
+   LMR_TABLE the coarse rule inside negamax_inner is used unchanged, so the
+   default build is untouched. The table is r(d, m) = 0.75 + ln(d) * ln(m) / 2.25,
+   truncated to whole plies, and zero below depth 3 or the fourth legal move,
+   which are the guards the coarse rule already carried.
+   LMR_TABLE_INVARIANT fills the same table with the coarse rule instead, so the
+   search has to come out bit-identical to the baseline: that separates the table
+   plumbing from the numbers it carries. */
+#ifdef LMR_TABLE
+#include <math.h>
+#define LMR_MAXD 64
+#define LMR_MAXM 64
+static int lmr_tab[LMR_MAXD + 1][LMR_MAXM + 1];
+
+static void lmr_init(void) {
+    for (int d = 0; d <= LMR_MAXD; d++)
+        for (int m = 0; m <= LMR_MAXM; m++) {
+            int r = 0;
+            if (d >= 3 && m >= 4) {
+#ifdef LMR_TABLE_INVARIANT
+                r = 1 + (m > 8) + (d >= 6);
+#else
+                r = (int)(0.75 + log((double)d) * log((double)m) / 2.25);
+#endif
+            }
+            lmr_tab[d][m] = r;
+        }
+}
+#endif
+
 #ifdef INSTRUMENT
 #define CINC(x)    ((x)++)
 #define CADD(x, v) ((x) += (v))
@@ -105,6 +135,9 @@ void search_init(void) {
     S.hash_mb = 16;
     tt_init(S.hash_mb);
     eval_init();
+#ifdef LMR_TABLE
+    lmr_init();
+#endif
 }
 
 int search_is_stopped(void) { return S.stopped; }
@@ -458,8 +491,16 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
             sc = -negamax(p, depth - 1, -beta, -alpha, ply + 1);
         } else {
             int red = 0;
+#ifdef LMR_TABLE
+            if (depth >= 3 && legal > 3 && !(list[i].flags & FLAG_CAP) && !list[i].promo && !inChk) {
+                int ld = depth > LMR_MAXD ? LMR_MAXD : depth;
+                int lm = legal > LMR_MAXM ? LMR_MAXM : legal;
+                red = lmr_tab[ld][lm];
+            }
+#else
             if (depth >= 3 && legal > 3 && !(list[i].flags & FLAG_CAP) && !list[i].promo && !inChk)
                 red = 1 + (legal > 8) + (depth >= 6);
+#endif
             if (red > depth - 2) red = depth - 2;
             if (red < 0) red = 0;
             sc = -negamax(p, depth - 1 - red, -alpha - 1, -alpha, ply + 1);

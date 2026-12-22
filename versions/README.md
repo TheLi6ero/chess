@@ -2466,3 +2466,74 @@ Rows, log and PGN are in `tools/results/rookopen_clock_1600.jsonl`, `.log` and `
 merged, the default is not flipped, master is still eaf3f98, and v4 remains the reference build at
 +16.1 modeled over v3 and about +33 modeled over the default build. The term stays behind
 `TAPER_ROOKOPEN`, off by default.
+
+## LMR table: pre-registration, 22 December
+
+The next term is a late-move-reduction table, chosen by the user at 2:44 PM on the reasoning that the
+current LMR is conservative, a depth by move-index table is a search lever, and search changes have paid
+where eval terms have not: five of seven eval attempts have now failed. His expected gain is +30 to +50
+in two to three hours of work.
+
+**The change.** The reduction is currently a coarse rule inside `negamax_inner`: a quiet non-promotion
+move searched outside check, once depth is at least 3 and the move is the fourth legal move or later,
+gets `1 + (legal > 8) + (depth >= 6)` plies, so the rule can only return 1, 2 or 3. The table replaces
+the rule with `r(d, m) = trunc(0.75 + ln(d) * ln(m) / 2.25)`, indexed by search depth `d` and by `m`,
+the number of legal moves already tried, saturating at 64 in both indices. The guards are unchanged, the
+existing clamp to `depth - 2` is unchanged, and the re-search conditions are unchanged, so the change is
+the reduction schedule and nothing else.
+
+Behind `-DLMR_TABLE`, off by default. The baseline is the source at 41df16e compiled with the v4 recipe,
+`-DTAPER_WEIGHTS -DTAPER_PAWNSTRUCT -DTAPER_END_ORIG`, which is the build the last three matches used
+(reference md5 `367fc57a236bf3878c3a39f23e9a296e`). The LMR build is that plus `-DLMR_TABLE`;
+`-DLMR_TABLE -DLMR_TABLE_INVARIANT` fills the same table with the old coarse rule instead.
+
+**Verification, before any match.**
+
+| check | result |
+| --- | --- |
+| invariant: table filled with the old rule, must be bit-identical to the baseline | 10 positions at depth 10, same bestmove, same score, same node count, 7573416 nodes against 7573416 |
+| static eval unchanged, 3800 positions | 0 differ |
+| Gate 0, correlation of our static eval with Stockfish's, 3495 positions | +0.864 overall (+0.537 opening, +0.837 middlegame, +0.919 endgame), identical to the baseline because the eval is untouched |
+| throughput, 20 positions at 100 ms, 6 interleaved reps with alternating binary order | ratio 0.9770 +/- 0.0070, a 2.30% +/- 0.70% throughput difference (95% 0.94% to 3.66%) |
+
+The mirror test needs a note. The symmetry test used for eval terms is `eval(mirror) = eval`, and it
+still holds here because the eval is bit-identical. The search-level version of it, searching a position
+and its mirror and expecting the same node count, does not hold in this engine at all: the baseline
+itself returns different node counts on all 100 mirrored pairs tested and mirrors the best move on 81 of
+100, because move generation order breaks ties differently for the two colours. So that test cannot gate
+a search change, and it is recorded as a limit rather than a pass. What stands in its place: the
+reduction inputs are depth, legal-move index, the capture and promotion flags and the in-check flag, none
+of which depends on colour, and the median node ratio of the LMR build to the baseline is 0.972 on 100
+positions and 0.984 on their mirrors, a 1.2 point difference on a statistic with a standard error of
+about 2.5 points.
+
+**The match.** 1600 games at 0.1 s a move, book-limit 4000, `--no-sprt`, the same opening book and
+protocol as the rook-open match, colours swapped on the same openings.
+
+**The ladder, unchanged and comparable to the last three matches.** At 1600 games: accept at +12.6 or
+better, reject at +6.3 or below, extend to 3200 only between +6.3 and +12.6. At 3200: accept at +8.9 or
+better, ship at +6.3 to +8.9, reject below +6.3. The band rules from 21 December carry over unchanged:
+a band needs at least 800 games, counts as a win only at 2 sigma, and under that it is band pattern
+inconclusive or band neutral, both leading to provisional acceptance; the band pattern can never reject.
+Bands stay exploratory, because game length is known only after the game and can itself change with the
+build.
+
+**What gets recorded at every checkpoint**, because this is a search change: the node difference at the
+match, the depth difference at the match, the fixed-node depth, and NPS, next to the modeled Elo and its
+interval.
+
+**Fixed-node depth is expected positive here, and that is the opposite of an eval term.** LMR saves
+nodes rather than spending them, so at a fixed node budget the search should reach roughly +0.1 to +0.3
+plies more than the baseline. A negative fixed-node result is a bug signal, meaning the reduction is
+misfiring or the re-search is consuming what the reduction saved, and it gets investigated rather than
+reported as a normal cost.
+
+**How the combination is read**, as the user set it out: depth up, nodes down and modeled Elo up is a
+depth gain and is the expected outcome. Depth up, nodes down and Elo flat or negative means the
+reductions are too aggressive and are missing tactics. Depth flat, nodes down and Elo up means better
+decisions, which is unexpected for LMR and needs a look. Depth down, nodes down and Elo up is odd and
+means the reduction is not behaving as modelled.
+
+**Tactical sanity check, not a gate.** 100 WAC positions, about ten minutes, run next to the result. LMR
+should not break tactics; if ten or more positions solve worse than the baseline, that is a signal the
+reduction is over-aggressive and it is reported with the result rather than blocking anything.
