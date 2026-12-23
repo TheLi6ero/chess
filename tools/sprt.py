@@ -285,6 +285,12 @@ def main():
                          "differ in a compile-time flag by design, e.g. a futility A/B test")
     ap.add_argument("--require-build-b", action="append", default=[],
                     help="FLAG=VALUE only binary B must report")
+    ap.add_argument("--require-md5-a", default="",
+                    help="md5 binary A must have. For a pinned reference built before "
+                         "buildinfo existed: its provenance is then its content hash, checked "
+                         "by a script rather than asserted in prose")
+    ap.add_argument("--require-md5-b", default="",
+                    help="md5 binary B must have")
     ap.add_argument("--skip-kat", action="store_true",
                     help="do not run the known-answer test first; only for debugging the KAT itself")
     ap.add_argument("--test-side", choices=["a", "b"], default="b",
@@ -355,6 +361,20 @@ def main():
             if r.returncode != 0:
                 print("REFUSING TO START: build check failed for side %s\n%s" % (tag, r.stdout))
                 return 2
+            want_md5 = args.require_md5_a if tag == "a" else args.require_md5_b
+            if want_md5:
+                import hashlib
+                exe = cmd.split()[0]
+                try:
+                    got = hashlib.md5(open(exe, "rb").read()).hexdigest()
+                except Exception as e:
+                    print("REFUSING TO START: cannot hash side %s binary %s (%s)" % (tag, exe, e))
+                    return 2
+                build_lines.append("MD5_%s %s" % (tag.upper(), got))
+                if got != want_md5:
+                    print("REFUSING TO START: side %s binary md5 %s, required %s"
+                          % (tag, got, want_md5))
+                    return 2
         except Exception as e:
             build_lines.append("BUILD_%s unreadable (%s)" % (tag.upper(), e))
     for line in build_lines:

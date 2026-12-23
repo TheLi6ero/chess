@@ -1,0 +1,3 @@
+BUILD_A /tmp/eval/net42m_nofut.sh: TAPER_WEIGHTS=1 TAPER_PAWNSTRUCT=1 TAPER_END_ORIG=1 NNUE_V2=1 NNUE_AVX2=1 FUTILITY=0 FUT_BASE=0 FUT_SLOPE=0 RAZOR=0 LMR_TABLE=0
+BUILD_B /tmp/eval/net42m.sh: TAPER_WEIGHTS=1 TAPER_PAWNSTRUCT=1 TAPER_END_ORIG=1 NNUE_V2=1 NNUE_AVX2=1 FUTILITY=1 FUT_BASE=100 FUT_SLOPE=120 RAZOR=0 LMR_TABLE=0
+MANIFEST side_llr=b score_recorded=A h1_defined_on=b elo0=+0.0 elo1=+25.0 alpha=0.05 beta=0.05 a='/tmp/eval/net42m_nofut.sh' b='/tmp/eval/net42m.sh' book=2moves_v1.epd book_limit=4000 nodes=0 movetime=0.100 tc='' hash=128 max_games=800 kat=enforced require_a=['FUTILITY=0'] require_b=['FUTILITY=1']

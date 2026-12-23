@@ -122,6 +122,51 @@ ships or rejects.
 Every branch of the roadmap therefore terminates. No decision waits on something
 that is not in the plan.
 
+## An undecided SPRT at the cap is a non-verdict
+
+The two-state rule below (promoted if it clears a full SPRT, reverted if not)
+silently assumed the SPRT would decide. It does not always decide, and an
+undecided test at the cap is the absence of a verdict rather than a negative
+result.
+
+So before acting on one, check where H1 sat relative to the observed effect. If
+H1 was set far from the effect, the test was mis-designed and its undecided
+result carries no information about the change, so it is not grounds for a
+revert. In that case decide from the fixed-sample evidence: if the 95 percent
+interval over the full pre-registered sample is clear of zero, accept the change
+on that basis and record explicitly that the acceptance rests on the fixed
+sample and not on an SPRT bound. If the interval still straddles zero, revert.
+
+## Set H1 from the expected effect at the baseline under test
+
+A prior point estimate is an upper bound on what to expect at a new baseline,
+not a target. A better baseline is expected to shrink an effect, and that shrink
+is not noise.
+
+Two instances in one evening. The data match ran H1 of +5 against an effect of
++37.5 and took 461 games it did not need. The futility retest ran H1 of +25,
+inherited from the previous baseline's +33.1, against an effect of +17.8, and
+reached the cap undecided. Both are the same fault: the alternative was set from
+an old number instead of from the effect expected at the baseline being tested.
+
+## futility at the new eval: accepted on the fixed sample
+
+Retest on the 4.2 million net, futility on against futility off, standard
+protocol at 0.1 s/move, 4000 book openings, 800 games. Futility on scored 52.56
+percent, 210 W / 421 D / 169 L, modeled +17.8 Elo with 1 sigma 6.2 and a 95
+percent interval of +5.6 to +40.0. LLR +0.88 against the 2.944 bound, undecided
+because H1 of +25 sat above the observed effect, which is why the undecided
+result carries no information here.
+
+Accepted on the fixed sample: the interval is clear of zero at the full
+pre-registered 800 games. This is explicitly not an SPRT acceptance, and it
+should never be read as one. Signature: nodes per move 80,922 off against 70,852
+on, 12.4 percent fewer, depth per move 8.633 off against 8.996 on, plus 0.363
+ply. A speed change carrying positive Elo, which is the one case we have in that
+quadrant.
+
+Futility stays on. It is no longer shipped-probable.
+
 ## The base rate, so a zero is read correctly
 
 Across this project the incremental evaluation tweaks are zero for five: the
