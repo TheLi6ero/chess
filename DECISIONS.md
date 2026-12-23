@@ -160,17 +160,42 @@ interval over the full pre-registered sample is clear of zero, accept the change
 on that basis and record explicitly that the acceptance rests on the fixed
 sample and not on an SPRT bound. If the interval still straddles zero, revert.
 
-## Set H1 from the expected effect at the baseline under test
+## H1 is the minimum effect worth shipping, not the expected effect
 
-A prior point estimate is an upper bound on what to expect at a new baseline,
-not a target. A better baseline is expected to shrink an effect, and that shrink
-is not noise.
+The test should answer the question we actually have: is this change worth
+taking. With H1 at the minimum worth shipping, accepting H1 answers that
+question. With H1 at the expected effect, failing to accept it does not mean the
+change is not worth shipping, which is the trap we fell into twice in one
+evening: H1 of +5 against an effect of +37.5 (undecided at 800 games), and H1 of
++25 against +17.8 (undecided at the cap).
 
-Two instances in one evening. The data match ran H1 of +5 against an effect of
-+37.5 and took 461 games it did not need. The futility retest ran H1 of +25,
-inherited from the previous baseline's +33.1, against an effect of +17.8, and
-reached the cap undecided. Both are the same fault: the alternative was set from
-an old number instead of from the effect expected at the baseline being tested.
+And H1 far from the truth always misbehaves, in whichever direction. The
+per-game LLR growth is (e1 - e0) times (p - (e0 + e1)/2) over the variance,
+whose maximum over e1 is at e1 = p, so the ratio grows fastest when H1 sits on
+the true effect and slower as H1 moves away either way. An H1 below the effect
+crawls; an H1 above it crosses early and can cross the wrong way. Both were
+observed here, and the simulation below is the check that this is theory and not
+an artefact.
+
+## The LLR instrument is validated against theory
+
+Synthetic games at a known true score through the harness's own SPRT class
+(tools/sim_sprt_llr.py), 1000 trials per cell, upper bound +2.944, H0 at 0:
+
+    true   H1     P(acc H1)  P(acc H0)  median games  LLR/game  closed form
+    +37.5    +5      1.000      0.000          1969   +0.00157   +0.00146
+    +37.5   +37.5    0.954      0.046           350   +0.00611   +0.00585
+    +37.5  +150      0.295      0.705            26   -0.03684   -0.03945
+      0     +25      0.050      0.950           856   -0.00312   -0.00258
+   +182.8  +150      0.970      0.030            12   +0.15430   +0.14793
+
+Measured over closed form is 1.045 to 1.074 where the comparison is well
+conditioned, so the likelihood ratio is not mis-scaled: not the variance floor,
+not the Elo-to-score conversion, not the per-game scaling. The cells whose ratio
+looks off are the ones where the compared quantity is a near-cancelling
+difference and the empirical mean dominates, which is a property of the check.
+
+The instrument is sound. A crawl is a placement, not a fault.
 
 ## futility at the new eval: accepted on the fixed sample
 
@@ -189,6 +214,35 @@ ply. A speed change carrying positive Elo, which is the one case we have in that
 quadrant.
 
 Futility stays on. It is no longer shipped-probable.
+
+What that acceptance covers, stated narrowly because it is easy to overstate:
+the Elo question, on a fixed sample, at this evaluation. The signature
+confirms it is a speed change carrying positive Elo, which is evidence on the
+speed axis and on the Elo axis and nothing else. It is not a claim that futility
+is unconditionally safe to ship.
+
+## The bank, 24 December: +182.8
+
+The whole current configuration measured against the classical v4 reference in
+one match, which replaces summing the component steps.
+
+A classical v4 (md5 `367fc57a236bf3878c3a39f23e9a296e`), B the 4.2M net with
+futility on. Fixed pre-registered sample, 400 games, no SPRT, 0.1 s/move, 4000
+book openings, KAT gate enforced, B's flags verified NNUE_V2=1 FUTILITY=1.
+
+    B 217 W / 159 D / 24 L, score 74.1 percent
+    modeled +182.8 Elo, 1 sigma 9.9, 95 percent interval +163.0 to +202.6
+
+This is the bank figure and it is read as an interval, never as an SPRT bound.
+
+Composition check, which only this match can make: the steps sum to
++138.7 + 17.8 + 37.5 = +194.0. Measured is 11.2 below the sum, and the sum sits
+inside the interval (+202.6 upper). The shortfall is 11.2 with about 13.2 of
+combined uncertainty, so it is not resolvable at this sample: the data are
+consistent both with the steps composing independently and with a small overlap
+between data and futility, both of which reduce pruning error. The sign is what
+the overlap story predicts and the size is not evidence either way. No claim of
+additivity, no claim of overlap.
 
 ## The base rate, so a zero is read correctly
 
