@@ -24,6 +24,7 @@ Example:
 """
 
 import argparse
+import subprocess
 import json
 import math
 import os
@@ -277,6 +278,8 @@ def main():
     ap.add_argument("--nodes", type=int, default=0, help="node limit per move")
     ap.add_argument("--tc", default="", help="time control base+inc in seconds, e.g. 0.5+0.005; used when --nodes is 0")
     ap.add_argument("--movetime", type=float, default=0.0, help="fixed seconds per move, e.g. 0.1")
+    ap.add_argument("--skip-kat", action="store_true",
+                    help="do not run the known-answer test first; only for debugging the KAT itself")
     ap.add_argument("--test-side", choices=["a", "b"], default="b",
                     help="whose advantage the SPRT tests: H1 is this side being --elo1 better. "
                          "The score is always recorded as A's, but the LLR is computed from the "
@@ -331,6 +334,25 @@ def main():
         n, w, d_, l, pct, elo, err, llr = test.report()
         print("replayed %d games: W %d D %d L %d score %.1f%% elo %+.1f LLR %+.2f"
               % (n, w, d_, l, pct, elo, llr), flush=True)
+    manifest = ("MANIFEST side_llr=%s score_recorded=A h1_defined_on=%s elo0=%+.1f elo1=%+.1f "
+                "alpha=%.2f beta=%.2f a=%r b=%r book=%s book_limit=%d nodes=%d movetime=%.3f "
+                "tc=%r hash=%d max_games=%d"
+                % (args.test_side, args.test_side, args.elo0, args.elo1, args.alpha, args.beta,
+                   args.a, args.b, os.path.basename(args.book), args.book_limit, args.nodes,
+                   args.movetime, args.tc, args.hash, args.max_games))
+    print(manifest, flush=True)
+    if args.out:
+        with open(args.out + ".log", "a") as lf:
+            lf.write(manifest + "\n")
+    if not args.skip_kat:
+        kat = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "kat_sprt.py"),
+                              "--engine", args.b, "--test-side", args.test_side],
+                             capture_output=True, text=True)
+        print(kat.stdout.strip(), flush=True)
+        if kat.returncode != 0:
+            print("REFUSING TO START: the SPRT known-answer test failed. The LLR orientation or the "
+                  "variance floor is wrong, so this match could not be read.\n" + kat.stdout + kat.stderr)
+            return 2
     out = open(args.out, "a") if args.out else None
 
     t0 = time.time()
