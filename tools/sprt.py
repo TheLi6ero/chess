@@ -306,6 +306,10 @@ def main():
     ap.add_argument("--alpha", type=float, default=0.05)
     ap.add_argument("--beta", type=float, default=0.05)
     ap.add_argument("--max-games", type=int, default=4000)
+    ap.add_argument("--min-games", type=int, default=0,
+                    help="do not report an SPRT decision before this many games. An H1 set near "
+                         "the true effect makes the LLR cross on a handful of games, which is a "
+                         "stopping-rule artefact rather than a measurement")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--out", default="")
     ap.add_argument("--quiet", action="store_true")
@@ -386,7 +390,8 @@ def main():
                    args.a, args.b, os.path.basename(args.book), args.book_limit, args.nodes,
                    args.movetime, args.tc, args.hash, args.max_games)
                 + (" kat=BYPASSED" if args.skip_kat else " kat=enforced")
-                + " require_a=%r require_b=%r" % (list(args.require_build_a or []), list(args.require_build_b or [])))
+                + " require_a=%r require_b=%r" % (list(args.require_build_a or []), list(args.require_build_b or []))
+                + " min_games=%d" % args.min_games)
     print(manifest, flush=True)
     if args.out:
         with open(args.out + ".log", "a") as lf:
@@ -494,7 +499,8 @@ def main():
                     n, w, d, l, pct, elo, err, llr = test.report()
                     print("games %5d  W %4d D %4d L %4d  score %5.1f%%  elo %+6.1f +/- %4.1f  LLR %+7.2f  capped %d  %.0f g/h"
                           % (n, w, d, l, pct, elo, err, llr, capped, n / max(time.time() - t0, 1e-9) * 3600), flush=True)
-                if (not args.no_sprt and test.decision() != "continue") or test.n >= args.max_games:
+                if (not args.no_sprt and test.n >= args.min_games
+                        and test.decision() != "continue") or test.n >= args.max_games:
                     raise StopIteration
     except StopIteration:
         pass
@@ -503,8 +509,14 @@ def main():
             out.close()
     n, w, d, l, pct, elo, err, llr = test.report()
     secs = time.time() - t0
+    if args.no_sprt:
+        verdict = "none(no-sprt)"
+    elif n < args.min_games:
+        verdict = "continue(min-games %d)" % args.min_games
+    else:
+        verdict = test.decision()
     print("FINAL games %d W %d D %d L %d score %.1f%% elo %+.1f +/- %.1f LLR %+.2f decision %s capped %d"
-          % (n, w, d, l, pct, elo, err, llr, test.decision(), capped))
+          % (n, w, d, l, pct, elo, err, llr, verdict, capped))
     print("bounds: upper %+.3f lower %+.3f  (alpha %.2f beta %.2f, H0 elo %+.1f, H1 elo %+.1f)"
           % (test.upper, test.lower, args.alpha, args.beta, args.elo0, args.elo1))
     # the rate must describe this invocation. A resumed match that prints

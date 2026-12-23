@@ -122,6 +122,29 @@ ships or rejects.
 Every branch of the roadmap therefore terminates. No decision waits on something
 that is not in the plan.
 
+## SPRT decides, a fixed sample measures
+
+SPRT answers one question: is A better than B, in as few games as possible. It
+is built to stop early, and its stopping point carries no usable interval. It
+does not answer by how much.
+
+So the two tools are not interchangeable, and using one for the other's job is
+the same fault family as the rest of this list:
+
+- SPRT is for the ship-or-not decision on an individual change.
+- The bank figure comes from a fixed pre-registered sample read as an interval.
+  It is never an SPRT bound.
+
+Instance: on 23 December the clean total match was run with H1 at +150 against
+an effect near +160 and accepted H1 at ten games, 7 W / 3 D / 0 L, +301 modeled
+with an interval of plus or minus 154. The procedure worked exactly as designed;
+it was simply the wrong procedure for producing a number. The bank match was
+re-run as a fixed 400-game sample with no SPRT and read as an interval.
+
+The harness has a --min-games floor, and its job is narrow: it stops a stopping
+point being quoted as a strength figure. It does not make an early decision
+valid or invalid; the decision was valid and irrelevant to the bank.
+
 ## An undecided SPRT at the cap is a non-verdict
 
 The two-state rule below (promoted if it clears a full SPRT, reverted if not)
