@@ -96,6 +96,32 @@ if it clears a full SPRT at that eval, or reverted to off if it does not. There
 is no permanent shipped-probable. If the retest does not happen at the first
 eval change, the change is reverted rather than carried.
 
+## Bias, axes, and when a deferral is available
+
+A known bias direction makes a decision rule asymmetric: a result the bias
+reinforces is more trustworthy, and a result the bias weakens needs confirming.
+The missing condition is that the bias's axis must still be able to move. If the
+axis has reached its endpoint, the bias is already spent and the rule returns to
+symmetric.
+
+The operational form, which is the version to check a proposed deferral
+against: each axis can be consumed once, either to position the test fairly or
+to defer its result, but not both.
+
+H2 downward: the axis is bucketing, a planned future change, so it is still
+movable and the zero-to-ten deferral is available.
+
+King bucketing: the axis is data, and 8.4 million is its endpoint with nothing
+planned beyond it. Choosing 8.4 million as the test point is itself spending the
+more-data deferral in advance, because that point was chosen to give bucketing
+its best chance. So a negative bucketing result at 8.4 million means the
+data-starvation explanation was tested and failed at the highest level we can
+reach. Bucketing has no middle branch: below zero rejects, and a narrow positive
+ships or rejects.
+
+Every branch of the roadmap therefore terminates. No decision waits on something
+that is not in the plan.
+
 ## The base rate, so a zero is read correctly
 
 Across this project the incremental evaluation tweaks are zero for five: the
