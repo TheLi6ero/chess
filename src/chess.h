@@ -38,6 +38,7 @@ typedef struct {
 
 typedef struct {
     int captured;
+    int moved;      /* piece that left its square, before any promotion */
     int castling;
     int ep;
     int halfmove;
@@ -67,6 +68,20 @@ uint64_t perft(Position *p, int depth);
 
 void move_to_str(const Move *m, char *buf);
 int parse_move(const Position *p, const char *s, Move *out);
+
+/* opening book: off unless a BookFile is loaded */
+/* incremental NNUE accumulator: a stack of accumulators, one per ply, per side */
+void nnue_sync(const Position *p);      /* full recompute at ply 0, from p */
+void nnue_push(const Move *m, const Undo *u);   /* apply the delta of a made move */
+void nnue_push_null(void);              /* null move: copy, no delta */
+void nnue_pop(void);                    /* unmake: decrement the stack pointer */
+int  nnue_gate(const Position *p);      /* 1 when the incremental state matches a full recompute */
+
+int book_load(const char *path);
+int book_probe(const Position *p, Move *out);
+int book_size(void);
+int book_enabled(void);
+void book_set_enabled(int on);
 
 #define START_FEN "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 

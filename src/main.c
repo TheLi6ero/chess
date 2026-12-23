@@ -89,6 +89,8 @@ static void uci_loop(void) {
             printf("option name SearchType type combo default alpha-beta var alpha-beta var mcts\n");
             printf("option name Eval type combo default handcrafted var handcrafted var nnue\n");
             printf("option name MultiPV type spin default 1 min 1 max 8\n");
+            printf("option name OwnBook type check default true\n");
+            printf("option name BookFile type string default \n");
             printf("uciok\n");
         } else if (!strcmp(tok, "isready")) {
             printf("readyok\n");
@@ -116,6 +118,10 @@ static void uci_loop(void) {
                 g_use_nnue = !strcasecmp(val, "nnue");
             } else if (!strcasecmp(name, "SearchType")) {
                 use_mcts = !strcasecmp(val, "mcts");
+            } else if (!strcasecmp(name, "OwnBook")) {
+                book_set_enabled(!strcasecmp(val, "true"));
+            } else if (!strcasecmp(name, "BookFile")) {
+                book_load(val);
             }
         } else if (!strcmp(tok, "position")) {
             char *kind = strtok_r(NULL, " ", &save);
@@ -177,7 +183,14 @@ static void uci_loop(void) {
                 movetime = t_alloc / 1000.0;
             }
             if (infinite) { nodes = 5000000; }
-            if (use_mcts) {
+            Move bookmv;
+            if (book_enabled() && book_probe(&pos, &bookmv)) {
+                char b[8];
+                move_to_str(&bookmv, b);
+                printf("info string book move %s\n", b);
+                printf("bestmove %s\n", b);
+                fflush(stdout);
+            } else if (use_mcts) {
                 Move best;
                 uint64_t sims = 0;
                 memset(&best, 0, sizeof(best));
@@ -533,6 +546,57 @@ int main(int argc, char **argv) {
         uint64_t nodes = perft(&p, d);
         printf("%llu %.3f\n", (unsigned long long)nodes, now_sec() - t0);
         return 0;
+    }
+    if (argc > 2 && !strcmp(argv[1], "nnuegate")) {
+        /* walk random legal lines from each position and check the incremental
+           accumulator against a full recompute at every step, both perspectives */
+        const char *path = argv[2];
+        int npos = argc > 3 ? atoi(argv[3]) : 1000;
+        int plies = argc > 4 ? atoi(argv[4]) : 8;
+        FILE *fp = fopen(path, "r");
+        if (!fp) { printf("bad file\n"); return 2; }
+        g_use_nnue = 1;
+        char line[512];
+        int tested = 0, bad = 0, checks = 0;
+        int n_cap = 0, n_ep = 0, n_promo = 0, n_under = 0, n_castle = 0;
+        uint64_t rng = 0x243F6A8885A308D3ULL;
+        while (fgets(line, sizeof(line), fp) && tested < npos) {
+            char *bar = strchr(line, '|');
+            if (bar) *bar = 0;
+            size_t L = strlen(line);
+            while (L && (line[L-1] == '\n' || line[L-1] == '\r' || line[L-1] == ' ')) line[--L] = 0;
+            if (!L) continue;
+            Position p;
+            if (!pos_set_fen(&p, line)) continue;
+            nnue_sync(&p);
+            checks++; if (!nnue_gate(&p)) bad++;
+            tested++;
+            int exhaustive = (plies <= 2);
+            for (int k = 0; k < plies; k++) {
+                Move list[MAX_MOVES];
+                int n = gen_legal(&p, list);
+                if (n <= 0) break;
+                for (int mi = 0; mi < (exhaustive ? n : 1); mi++) {
+                rng ^= rng << 13; rng ^= rng >> 7; rng ^= rng << 17;
+                Move m = exhaustive ? list[mi] : list[(int)(rng % (uint64_t)n)];
+                if (m.flags & FLAG_CAP) n_cap++;
+                if (m.flags & FLAG_EP) n_ep++;
+                if (m.flags & FLAG_CASTLE) n_castle++;
+                if (m.promo) { n_promo++; if (m.promo != QUEEN) n_under++; }
+                Undo u;
+                make_move(&p, &m, &u);
+                checks++; if (!nnue_gate(&p)) bad++;
+                unmake_move(&p, &m, &u);
+                checks++; if (!nnue_gate(&p)) bad++;
+                }
+            }
+        }
+        fclose(fp);
+        g_use_nnue = 0;
+        printf("nnuegate positions %d, plies %d, checks %d, mismatches %d\n", tested, plies, checks, bad);
+        printf("moves exercised: captures %d, en passant %d, promotions %d (underpromotions %d), castles %d\n",
+               n_cap, n_ep, n_promo, n_under, n_castle);
+        return bad ? 1 : 0;
     }
     if (argc > 2 && !strcmp(argv[1], "benchnnue")) {
         Position p;

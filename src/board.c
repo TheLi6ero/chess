@@ -174,6 +174,7 @@ void make_move(Position *p, const Move *m, Undo *u) {
 
     int pc = p->board[m->from];
     int t = PT(pc);
+    u->moved = pc;
     int capSq = m->to;
     if (m->flags & FLAG_EP) capSq = (side == WHITE) ? m->to - 8 : m->to + 8;
     int cap = p->board[capSq];
@@ -216,9 +217,11 @@ void make_move(Position *p, const Move *m, Undo *u) {
     if (p->ep >= 0) k ^= zob_ep[p->ep & 7];
     k ^= zob_side;
     p->key = k;
+    nnue_push(m, u);
 }
 
 void unmake_move(Position *p, const Move *m, const Undo *u) {
+    nnue_pop();
     p->side ^= 1;
     int side = p->side;
     if (side == BLACK) p->fullmove--;
@@ -264,9 +267,11 @@ void make_null(Position *p, Undo *u) {
     p->side ^= 1;
     k ^= zob_side;
     p->key = k;
+    nnue_push_null();
 }
 
 void unmake_null(Position *p, Undo *u) {
+    nnue_pop();
     p->side ^= 1;
     p->ep = u->ep;
     p->halfmove = u->halfmove;

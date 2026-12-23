@@ -707,6 +707,7 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
 #endif
     S.rvalid = 0;
     tt_new_search();
+    nnue_sync(p);
 
     int nmulti = g_multipv > 1 ? g_multipv : 1;
     if (nmulti > 8) nmulti = 8;
