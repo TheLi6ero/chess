@@ -45,7 +45,9 @@ def main():
            "--b", a.engine,
            "--book", os.path.join(HERE, "book/2moves_v1.epd"), "--book-limit", "24",   # 24 openings x 2 colours = 48 pairs, comfortably more than --games
            "--nodes", str(a.nodes), "--no-sprt", "--max-games", str(a.games),
-           "--test-side", a.test_side, "--out", out, "--quiet"]
+           "--test-side", a.test_side, "--out", out, "--quiet",
+           # without this the inner run would re-enter this test and recurse
+           "--skip-kat"]
     subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
 
     import json

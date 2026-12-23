@@ -339,7 +339,8 @@ def main():
                 "tc=%r hash=%d max_games=%d"
                 % (args.test_side, args.test_side, args.elo0, args.elo1, args.alpha, args.beta,
                    args.a, args.b, os.path.basename(args.book), args.book_limit, args.nodes,
-                   args.movetime, args.tc, args.hash, args.max_games))
+                   args.movetime, args.tc, args.hash, args.max_games)
+                + (" kat=BYPASSED" if args.skip_kat else " kat=enforced"))
     print(manifest, flush=True)
     if args.out:
         with open(args.out + ".log", "a") as lf:
