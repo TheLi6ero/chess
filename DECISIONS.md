@@ -109,6 +109,25 @@ the method is wrong. King bucketing is neither tuning nor replacement but a
 representation change, a third category with an unknown base rate, whose one
 prior was negative for a data reason rather than an idea reason.
 
+## Where capacity goes: widen the features, never the hidden layer
+
+The first layer is sparse. A position touches at most sixteen rows per
+perspective, so a feature table four times wider costs essentially nothing per
+evaluation beyond cache pressure. The second layer is dense: all 512 inputs
+multiply every output, so its cost is linear in its width, and it already
+dominates the eval cost.
+
+The arithmetic that settles it: H2 of 32 against H2 of 16 adds 8192 weights
+while the first layer stays 196608, so the net goes from 205,089 to 213,281
+parameters, four percent more capacity, while the measured evaluation cost goes
+from 372 to 703 nanoseconds per node, 89 percent more. H2 of 32 is off the
+roadmap for that reason, not because it is wrong.
+
+So capacity belongs in layer one. King bucketing multiplies the feature table by
+four for no meaningful eval cost, which is the opposite trade, and it is the
+only capacity lever in the plan worth having. Widen the features before the
+hidden layer, and do not spend eval time on H2.
+
 ## Precondition for king bucketing
 
 Four king buckets over the real 768-feature set (twelve piece-colour by 64
