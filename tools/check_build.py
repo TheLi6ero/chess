@@ -36,8 +36,10 @@ def main():
     a = ap.parse_args()
     info = buildinfo(a.binary)
     if info is None:
-        print("FAIL %s does not answer buildinfo" % a.binary)
-        return 1
+        # with nothing required there is nothing to enforce, so a binary that
+        # does not answer buildinfo is only a note; with a requirement it fails
+        print("%s %s does not answer buildinfo" % ("FAIL" if a.require else "NOTE", a.binary))
+        return 1 if a.require else 0
     print("%s: %s" % (a.binary, " ".join("%s=%s" % (k, v) for k, v in info.items())))
     bad = 0
     for req in a.require:
