@@ -128,6 +128,25 @@ four for no meaningful eval cost, which is the opposite trade, and it is the
 only capacity lever in the plan worth having. Widen the features before the
 hidden layer, and do not spend eval time on H2.
 
+## Queued cheap experiment: H2 downward (hypothesis, not a plan)
+
+The same layer arithmetic that removed H2 of 32 points the other way. First
+layer is about 4096 operations, sixteen active features times 256. Second layer
+at H2 of 16 is 512 times 16, which is 8192, so the dense layer is roughly two
+thirds of the eval. H2 of 8 halves it to 4096 and takes the total to about 8192,
+a third less work, perhaps 25 percent faster evaluation, for 205,089 down to
+201,153 parameters, about 1.9 percent less capacity.
+
+The objection is that parameters understate it: the second layer is where the
+features are combined into a decision, so halving it removes expressiveness
+exactly where the combination happens, which could cost far more than 1.9
+percent of the numbers suggests. So this is a hypothesis. It needs a match, H2
+of 8 against H2 of 16 on the same data with everything else identical, depth and
+nodes reported as the signature and Elo as the decision.
+
+Queued behind the futility retest, the clean total match, the data to 8.4
+million and bucketing. Not started, not rejected.
+
 ## Precondition for king bucketing
 
 Four king buckets over the real 768-feature set (twelve piece-colour by 64
