@@ -197,6 +197,18 @@ difference and the empirical mean dominates, which is a property of the check.
 
 The instrument is sound. A crawl is a placement, not a fault.
 
+The consequence, which the H1 rule does not cover and which has to be recorded
+with it: H1 at the minimum worth shipping answers the right question and is slow
+whenever the true effect is much larger than that minimum. At H1 of +5 against a
++37.5 effect the test needs about 1969 games, which is worse than a fixed
+400-game sample. So the rule is justified by meaning, never by speed.
+
+The practical split: the fixed pre-registered sample read as an interval is the
+workhorse for anything we intend to bank or decide on a number, and SPRT is
+reserved for a fast yes-or-no where no estimate is needed. Do not set H1 low and
+expect the SPRT to save games when the effect turns out to be large, because it
+will not.
+
 ## futility at the new eval: accepted on the fixed sample
 
 Retest on the 4.2 million net, futility on against futility off, standard
