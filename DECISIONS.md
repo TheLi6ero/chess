@@ -256,6 +256,43 @@ between data and futility, both of which reduce pruning error. The sign is what
 the overlap story predicts and the size is not evidence either way. No claim of
 additivity, no claim of overlap.
 
+## Throughput, measured, and what it costs
+
+Training runs at 200 to 2,500 updates per second on this host depending on
+load, not the 17,800 we had been estimating from. One reported core, load
+average around 2 from outside the sandbox, and the rate swings by a factor of
+ten between chunks. A 5-epoch pass over 3.8 million positions is therefore 1 to
+4 hours of wall clock, and at the observed average tonight, nearer 5 to 10.
+
+This is a measured range, not an estimate, and every remaining stage is priced
+against it: generation to 8.4M unique about 4 hours, a 5-epoch retrain over 8.4M
+about 5 to 25 hours, and each standard match about 1 to 1.5 hours at 400 games.
+The whole remaining queue is tens of hours of compute, not one night.
+
+Corollary for the harness: a host that kills chunks means the trainer must
+checkpoint often. It now saves at every shard boundary rather than only when its
+time budget trips, because 20,000 positions were lost twice to a kill between
+budget stops.
+
+## The H2 screen threshold is a screen, not an affordability budget
+
+The H2-downward screen reads a fixed 400-game interval at 4.2M and calls the
+screen passed if the lower bound is above -10 Elo. That threshold means one
+thing only: catching a large loss cheaply so a second training run and match at
+8.4M is not spent on a clear loser. The real decision is at 8.4M under the three
+branches already recorded.
+
+It is not a budget for lost capacity. The match runs at fixed time, so the speed
+gain is already inside the score: a faster evaluation buys deeper search within
+the same clock, and the result already reflects it. A negative interval at fixed
+time means the configuration is worse in play after the speed benefit has been
+credited. There is no separate speed benefit sitting outside the measurement to
+trade against Elo.
+
+If this were a fixed-node match the threshold would have to be different and the
+speed conversion would have to be done separately. Do not apply -10 to a
+node-limited result.
+
 ## The base rate, so a zero is read correctly
 
 Across this project the incremental evaluation tweaks are zero for five: the
