@@ -144,8 +144,25 @@ percent of the numbers suggests. So this is a hypothesis. It needs a match, H2
 of 8 against H2 of 16 on the same data with everything else identical, depth and
 nodes reported as the signature and Elo as the decision.
 
-Queued behind the futility retest, the clean total match, the data to 8.4
-million and bucketing. Not started, not rejected.
+A capacity reduction tested at the current data volume is biased in favour of
+the reduction: at 4.2 million positions the net can use less capacity, so
+removing capacity costs it less than it would at 8.4 million. So a pass at 4.2
+million does not license shipping H2 of 8, while a fail at 4.2 million settles
+it, because it would certainly fail at more data. Recorded as: screen at 4.2
+million, ship only after confirmation at 8.4 million. The screen still answers
+the real question, whether H2 of 16 sits at the capacity floor or the ceiling.
+
+The screen has to be a retrain at H2 of 8 on the same data, not a truncation of
+the existing weights, because the layer shapes differ and truncation is not a
+meaningful reduction. Same data, same epochs, same schedule, same seeds. Match
+at the standard protocol behind the KAT gate, Elo as the decision with H1 near
+the expected effect, nodes and depth as the signature. The timing model predicts
+about 200 nanoseconds per eval at H2 of 8 against 372 at 16 and 703 at 32; if
+the measurement misses that, the model is wrong and that matters before anything
+is built on it.
+
+Queued behind the futility retest, the clean total match and the data to 8.4
+million, ahead of bucketing. Not started, not rejected.
 
 ## Precondition for king bucketing
 
