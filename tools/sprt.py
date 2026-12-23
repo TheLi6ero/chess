@@ -365,6 +365,12 @@ def main():
             for line in build_lines:
                 lf.write(line + "\n")
             lf.write(manifest + "\n")
+        # and a tracked file per match, so a change to what the match asked shows
+        # up as a git diff instead of being rotated away with the log
+        with open(args.out + ".manifest", "w") as mf:
+            for line in build_lines:
+                mf.write(line + "\n")
+            mf.write(manifest + "\n")
     if not args.skip_kat:
         kat = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "kat_sprt.py"),
                               "--engine", args.b, "--test-side", args.test_side],

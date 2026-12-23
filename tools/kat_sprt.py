@@ -35,16 +35,34 @@ def main():
     ap.add_argument("--games", type=int, default=20)
     ap.add_argument("--nodes", type=int, default=2000)
     ap.add_argument("--test-side", default="b")
+    ap.add_argument("--mode", choices=["saturated", "equal"], default="saturated",
+                    help="saturated: a random-move opponent must lose and the LLR must cross the upper bound. "
+                         "equal: the same engine on both sides, where the true difference is zero, so the "
+                         "LLR must wander without crossing either bound.")
     a = ap.parse_args()
 
     out = "/tmp/kat_sprt.jsonl"
     if os.path.exists(out):
         os.remove(out)
+    if a.mode == "equal":
+        # same engine both sides: the true difference is exactly zero, which is
+        # the regime every real match runs in. This is the case that catches a
+        # broken LLR update, a sign error visible only near an even score, or an
+        # accumulator that resets. A symmetric match should cross a bound about
+        # alpha of the time; crossing often means the test is miscalibrated.
+        side_a = a.engine
+        games = max(a.games, 200)
+    else:
+        side_a = "%s %s" % (sys.executable, os.path.join(HERE, "random_engine.py"))
+        games = a.games
     cmd = [sys.executable, os.path.join(HERE, "sprt.py"),
-           "--a", "%s %s" % (sys.executable, os.path.join(HERE, "random_engine.py")),
+           "--a", side_a,
            "--b", a.engine,
-           "--book", os.path.join(HERE, "book/2moves_v1.epd"), "--book-limit", "24",   # 24 openings x 2 colours = 48 pairs, comfortably more than --games
-           "--nodes", str(a.nodes), "--no-sprt", "--max-games", str(a.games),
+           "--book", os.path.join(HERE, "book/2moves_v1.epd"),
+           # openings x 2 colours must exceed the games asked for, or the harness
+           # hangs looking for an unplayed pair
+           "--book-limit", "300" if a.mode == "equal" else "24",
+           "--nodes", str(a.nodes), "--no-sprt", "--max-games", str(games),
            "--test-side", a.test_side, "--out", out, "--quiet",
            # without this the inner run would re-enter this test and recurse
            "--skip-kat"]
@@ -56,6 +74,15 @@ def main():
     for r in rows:
         t.update(r["score"] if a.test_side == "a" else 1.0 - r["score"])
     n, w, d, l, pct, elo, err, llr = t.report()
+    if a.mode == "equal":
+        ok = t.decision() == "continue"
+        print("KAT sprt equal: %d games, side %s scored %.1f%%, LLR %+.2f, decision %s -> %s"
+              % (n, a.test_side, pct, llr, t.decision(), "PASS" if ok else "FAIL"))
+        if not ok:
+            print("KAT FAILED: the same engine on both sides has a true difference of zero, so a "
+                  "bound crossing means the test is miscalibrated, not that one side is better.")
+            return 1
+        return 0
     ok = t.decision() == "accept-H1" and llr >= t.upper
     print("KAT sprt: %d games, side %s scored %.1f%%, LLR %+.2f, decision %s -> %s"
           % (n, a.test_side, pct, llr, t.decision(), "PASS" if ok else "FAIL"))
