@@ -1,3 +1,14 @@
+/* the futility constants live in search.c; mirror the same defaults here so
+   buildinfo can report them without a second definition */
+#ifdef FUTILITY
+#ifndef FUT_BASE
+#define FUT_BASE 100
+#endif
+#ifndef FUT_SLOPE
+#define FUT_SLOPE 120
+#endif
+#endif
+
 #ifdef NNUE_CHECK
 extern int nn_check_fail, nn_check_total, nn_check_ready0;
 #endif
@@ -257,6 +268,55 @@ static void uci_loop(void) {
 #else
             printf("info string counters not instrumented (build with -DINSTRUMENT)\n");
 #endif
+        } else if (!strcmp(tok, "buildinfo")) {
+            /* what this binary can actually do. A pruning flag that is silently
+               absent is a configuration fault with the code still correct, so it
+               has to be readable from the binary rather than from the build line. */
+            printf("info string build"
+#ifdef TAPER_WEIGHTS
+                   " TAPER_WEIGHTS=1"
+#else
+                   " TAPER_WEIGHTS=0"
+#endif
+#ifdef TAPER_PAWNSTRUCT
+                   " TAPER_PAWNSTRUCT=1"
+#else
+                   " TAPER_PAWNSTRUCT=0"
+#endif
+#ifdef TAPER_END_ORIG
+                   " TAPER_END_ORIG=1"
+#else
+                   " TAPER_END_ORIG=0"
+#endif
+#ifdef NNUE_V2
+                   " NNUE_V2=1"
+#else
+                   " NNUE_V2=0"
+#endif
+#ifdef NNUE_AVX2
+                   " NNUE_AVX2=1"
+#else
+                   " NNUE_AVX2=0"
+#endif
+#ifdef FUTILITY
+                   " FUTILITY=1 FUT_BASE=%d FUT_SLOPE=%d"
+#else
+                   " FUTILITY=0 FUT_BASE=0 FUT_SLOPE=0"
+#endif
+#ifdef RAZOR
+                   " RAZOR=1"
+#else
+                   " RAZOR=0"
+#endif
+#ifdef LMR_TABLE
+                   " LMR_TABLE=1"
+#else
+                   " LMR_TABLE=0"
+#endif
+#ifdef FUTILITY
+                   , FUT_BASE, FUT_SLOPE
+#endif
+                   );
         } else if (!strcmp(tok, "eval")) {
             printf("info string eval %d side %s\n", evaluate(&pos), pos.side == WHITE ? "white" : "black");
         } else if (!strcmp(tok, "terms")) {

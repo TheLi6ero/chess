@@ -278,6 +278,8 @@ def main():
     ap.add_argument("--nodes", type=int, default=0, help="node limit per move")
     ap.add_argument("--tc", default="", help="time control base+inc in seconds, e.g. 0.5+0.005; used when --nodes is 0")
     ap.add_argument("--movetime", type=float, default=0.0, help="fixed seconds per move, e.g. 0.1")
+    ap.add_argument("--require-build", action="append", default=[],
+                    help="FLAG=VALUE both binaries must report from buildinfo, e.g. FUTILITY=1")
     ap.add_argument("--skip-kat", action="store_true",
                     help="do not run the known-answer test first; only for debugging the KAT itself")
     ap.add_argument("--test-side", choices=["a", "b"], default="b",
@@ -334,6 +336,22 @@ def main():
         n, w, d_, l, pct, elo, err, llr = test.report()
         print("replayed %d games: W %d D %d L %d score %.1f%% elo %+.1f LLR %+.2f"
               % (n, w, d_, l, pct, elo, llr), flush=True)
+    # what each binary can actually do, recorded in the manifest: a pruning flag
+    # that is silently absent is the same class of fault as a bypassed gate
+    build_lines = []
+    for tag, cmd in (("a", args.a), ("b", args.b)):
+        try:
+            r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "check_build.py"),
+                                "--binary", cmd] + sum([["--require", q] for q in (args.require_build or [])], []),
+                               capture_output=True, text=True)
+            build_lines.append("BUILD_%s %s" % (tag.upper(), r.stdout.strip().replace("\n", " | ")))
+            if r.returncode != 0:
+                print("REFUSING TO START: build check failed for side %s\n%s" % (tag, r.stdout))
+                return 2
+        except Exception as e:
+            build_lines.append("BUILD_%s unreadable (%s)" % (tag.upper(), e))
+    for line in build_lines:
+        print(line, flush=True)
     manifest = ("MANIFEST side_llr=%s score_recorded=A h1_defined_on=%s elo0=%+.1f elo1=%+.1f "
                 "alpha=%.2f beta=%.2f a=%r b=%r book=%s book_limit=%d nodes=%d movetime=%.3f "
                 "tc=%r hash=%d max_games=%d"
@@ -344,6 +362,8 @@ def main():
     print(manifest, flush=True)
     if args.out:
         with open(args.out + ".log", "a") as lf:
+            for line in build_lines:
+                lf.write(line + "\n")
             lf.write(manifest + "\n")
     if not args.skip_kat:
         kat = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "kat_sprt.py"),
