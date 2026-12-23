@@ -1,5 +1,6 @@
 #include "chess.h"
 #include <string.h>
+#include <stdio.h>
 #include <time.h>
 
 /* Value-only network trained by distillation: 768 -> 64 -> 64 -> 1.
@@ -44,6 +45,9 @@ static void nn_synth_init(void) {
     for (int i = 0; i < NN_H2; i++) { r = r * 1664525u + 1013904223u; nn_b2_syn[i] = (int)((r >> 16) & 1023) - 512; }
     for (int i = 0; i < NN_H2; i++) { r = r * 1664525u + 1013904223u; nn_w3_syn[i] = (signed char)((int)((r >> 16) & 63) - 32); }
 }
+#elif defined(NNUE_V2)
+#include "nnue_weights_v2.h"
+#define NN_IN2 (NN_TWO_PERSP ? (2 * NN_H1) : NN_H1)
 #else
 #include "nnue_weights.h"
 #define NN_IN2 NN_H1
@@ -219,12 +223,17 @@ int evaluate_nnue(const Position *p) {
     }
 
     int16_t h1[NN_IN2];
-    for (int j = 0; j < NN_H1; j++) h1[j] = acc[j] > 0 ? acc[j] : 0;
 #if NN_TWO_PERSP
+    /* standard arrangement: the side to move's own perspective first, then the
+       opponent's, and the score is then already from the side to move */
     {
-        const int16_t *acc1 = nn_ready ? nn_acc[1][nn_sp] : nn_acc[1][nn_sp];
-        for (int j = 0; j < NN_H1; j++) h1[NN_H1 + j] = acc1[j] > 0 ? acc1[j] : 0;
+        const int16_t *own = nn_ready ? nn_acc[p->side][nn_sp] : acc;
+        const int16_t *opp = nn_ready ? nn_acc[p->side ^ 1][nn_sp] : acc;
+        for (int j = 0; j < NN_H1; j++) h1[j] = own[j] > 0 ? own[j] : 0;
+        for (int j = 0; j < NN_H1; j++) h1[NN_H1 + j] = opp[j] > 0 ? opp[j] : 0;
     }
+#else
+    for (int j = 0; j < NN_H1; j++) h1[j] = acc[j] > 0 ? acc[j] : 0;
 #endif
 
     int16_t h2[NN_H2];
@@ -233,8 +242,16 @@ int evaluate_nnue(const Position *p) {
     int32_t o = nn_b3;
     for (int j = 0; j < NN_H2; j++) o += (int32_t)nn_w3[j] * (int32_t)h2[j];
 
+#ifdef NNUE_DEBUG
+    fprintf(stderr, "DBG h1[0..3] %d %d %d %d  h2[0..3] %d %d %d %d  o %d\n",
+            h1[0], h1[1], h1[2], h1[3], h2[0], h2[1], h2[2], h2[3], (int)o);
+#endif
     int cp = (int)((double)o * NN_SCALE);
+#if NN_TWO_PERSP
+    return cp;   /* already side-to-move relative */
+#else
     return (p->side == WHITE) ? cp : -cp;
+#endif
 }
 
 double bench_layer2(int iterations) {
