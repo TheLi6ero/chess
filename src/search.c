@@ -9,6 +9,9 @@
 #ifndef FUT_BASE
 #define FUT_BASE 100
 #endif
+#ifndef FUTILITY_DEFAULTS_VISIBLE
+#define FUTILITY_DEFAULTS_VISIBLE 1
+#endif
 #ifndef FUT_SLOPE
 #define FUT_SLOPE 120
 #endif

@@ -1,11 +1,28 @@
 CC = gcc
 CFLAGS = -O3 -std=gnu11 -Wall -Wextra
 SRC = src/book.c src/board.c src/movegen.c src/hash.c src/tt.c src/eval.c src/see.c src/search.c src/mcts.c src/nnue.c src/main.c
-engine: $(SRC) src/chess.h src/nnue_weights.h
-	$(CC) $(CFLAGS) -o engine $(SRC) -lm
-instrument: $(SRC) src/chess.h src/nnue_weights.h
-	$(CC) $(CFLAGS) -DINSTRUMENT -o engine_instr $(SRC) -lm
+
+# The reference build. `make` used to produce a binary without the taper flags
+# and without futility, which is a different engine from the one every recorded
+# result was measured on: a silently absent compile-time flag is the same class
+# of fault as a bypassed gate. These flags are the reference configuration and
+# `make check` enforces them from the binary itself.
+REF = -DTAPER_WEIGHTS -DTAPER_PAWNSTRUCT -DTAPER_END_ORIG -DFUTILITY
+
+engine: $(SRC) src/chess.h
+	$(CC) $(CFLAGS) $(REF) -o engine $(SRC) -lm
+
+# the trained net, same configuration plus the network
+nnue: $(SRC) src/chess.h src/nnue_weights_v2.h
+	$(CC) $(CFLAGS) $(REF) -mavx2 -mfma -DNNUE_V2 -DNNUE_AVX2 -o engine_nnue $(SRC) -lm
+
+instrument: $(SRC) src/chess.h
+	$(CC) $(CFLAGS) -DINSTRUMENT $(REF) -o engine_instr $(SRC) -lm
+
+check: engine
+	python3 tools/check_build.py --binary ./engine --require TAPER_WEIGHTS=1 \
+	  --require TAPER_PAWNSTRUCT=1 --require TAPER_END_ORIG=1 --require FUTILITY=1
 
 clean:
-	rm -f engine engine_instr
-.PHONY: clean
+	rm -f engine engine_nnue engine_instr
+.PHONY: clean check
