@@ -7,7 +7,47 @@
    int8 weights, int32 accumulation. Inference is a sum over the ~32 occupied
    squares for layer 1 (the NNUE trick), then two small dense layers. */
 
+/* Cost measurement of a widened net. -DNNUE_SYNTH replaces the trained weights
+   with pseudo-random ones at the shape given by NN_SYN_H1 and NN_SYN_H2, because
+   the numbers being measured are timings and the values do not affect them.
+   -DNN_TWO_PERSP feeds layer two from both accumulators, which is the standard
+   arrangement, so its input is 2 * NN_H1 rather than NN_H1. */
+#ifdef NNUE_SYNTH
+#define NN_H1 NN_SYN_H1
+#define NN_H2 NN_SYN_H2
+#define NN_SH2 2
+#define NN_SCALE 0.0006519642f
+#ifndef NN_TWO_PERSP
+#define NN_TWO_PERSP 0
+#endif
+#define NN_IN2 (NN_TWO_PERSP ? (2 * NN_H1) : NN_H1)
+static signed char nn_w1_syn[768 * NN_H1];
+static int16_t nn_w2_syn[NN_IN2 * NN_H2];
+static int nn_b1_syn[NN_H1];
+static int nn_b2_syn[NN_H2];
+static signed char nn_w3_syn[NN_H2];
+static int nn_b3_syn = 1;
+#define nn_w1 nn_w1_syn
+#define nn_w2_16 nn_w2_syn
+#define nn_b1 nn_b1_syn
+#define nn_b2 nn_b2_syn
+#define nn_w3 nn_w3_syn
+#define nn_b3 nn_b3_syn
+static int nn_syn_ready = 0;
+static void nn_synth_init(void) {
+    uint32_t r = 0x1234567u;
+    if (nn_syn_ready) return;
+    nn_syn_ready = 1;
+    for (int i = 0; i < 768 * NN_H1; i++) { r = r * 1664525u + 1013904223u; nn_w1_syn[i] = (signed char)((int)((r >> 16) & 63) - 32); }
+    for (int i = 0; i < NN_IN2 * NN_H2; i++) { r = r * 1664525u + 1013904223u; nn_w2_syn[i] = (int16_t)((int)((r >> 16) & 1023) - 512); }
+    for (int i = 0; i < NN_H1; i++) { r = r * 1664525u + 1013904223u; nn_b1_syn[i] = (int)((r >> 16) & 255) - 128; }
+    for (int i = 0; i < NN_H2; i++) { r = r * 1664525u + 1013904223u; nn_b2_syn[i] = (int)((r >> 16) & 1023) - 512; }
+    for (int i = 0; i < NN_H2; i++) { r = r * 1664525u + 1013904223u; nn_w3_syn[i] = (signed char)((int)((r >> 16) & 63) - 32); }
+}
+#else
 #include "nnue_weights.h"
+#define NN_IN2 NN_H1
+#endif
 
 int g_use_nnue = 0;
 
@@ -64,11 +104,11 @@ static void nn_add(int16_t *acc, int persp, int pc, int sq, int sign) {
    registers across every output row, since they are reused NN_H2 times. */
 static void nn_layer2(const int16_t *h1, int16_t *h2) {
 #ifdef NNUE_AVX2
-    enum { K = NN_H1 / 16 };
+    enum { K = NN_IN2 / 16 };
     __m256i xv[K];
     for (int k = 0; k < K; k++) xv[k] = _mm256_loadu_si256((const __m256i *)(h1 + 16 * k));
     for (int j = 0; j < NN_H2; j++) {
-        const int16_t *w = &nn_w2_16[j * NN_H1];
+        const int16_t *w = &nn_w2_16[j * NN_IN2];
         __m256i acc = _mm256_setzero_si256();
         for (int k = 0; k < K; k++) {
             __m256i wv = _mm256_loadu_si256((const __m256i *)(w + 16 * k));
@@ -84,9 +124,9 @@ static void nn_layer2(const int16_t *h1, int16_t *h2) {
     }
 #else
     for (int j = 0; j < NN_H2; j++) {
-        const int16_t *w = &nn_w2_16[j * NN_H1];
+        const int16_t *w = &nn_w2_16[j * NN_IN2];
         int32_t s = nn_b2[j];
-        for (int i = 0; i < NN_H1; i++) s += (int32_t)w[i] * (int32_t)h1[i];
+        for (int i = 0; i < NN_IN2; i++) s += (int32_t)w[i] * (int32_t)h1[i];
         h2[j] = s > 0 ? (int16_t)(s >> NN_SH2) : 0;
     }
 #endif
@@ -102,6 +142,9 @@ static void nn_full(int persp, const Position *p, int16_t *acc) {
 }
 
 void nnue_sync(const Position *p) {
+#ifdef NNUE_SYNTH
+    nn_synth_init();
+#endif
     nn_sp = 0;
     if (!g_use_nnue) { nn_ready = 0; return; }
     nn_full(WHITE, p, nn_acc[0][0]);
@@ -175,8 +218,14 @@ int evaluate_nnue(const Position *p) {
         acc = local;
     }
 
-    int16_t h1[NN_H1];
+    int16_t h1[NN_IN2];
     for (int j = 0; j < NN_H1; j++) h1[j] = acc[j] > 0 ? acc[j] : 0;
+#if NN_TWO_PERSP
+    {
+        const int16_t *acc1 = nn_ready ? nn_acc[1][nn_sp] : nn_acc[1][nn_sp];
+        for (int j = 0; j < NN_H1; j++) h1[NN_H1 + j] = acc1[j] > 0 ? acc1[j] : 0;
+    }
+#endif
 
     int16_t h2[NN_H2];
     nn_layer2(h1, h2);
