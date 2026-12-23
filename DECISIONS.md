@@ -18,6 +18,24 @@ Elo losses, where the indicator was right and the inference was wrong. Each is
 a measurement computed correctly and then used to stand for something it does
 not measure.
 
+## Choosing H1: the SPRT is a stopping rule, not the measurement
+
+The interval is the measurement. The SPRT only decides when to stop playing.
+
+A match whose alternatives sit far from the truth grows its likelihood ratio
+slowly, because both hypotheses are wrong models of the data. On 23 December the
+data-isolation match ran H0 at 0 and H1 at +5 Elo against a real effect near
++37, reached an LLR of only +1.17 over 800 games, and hit the cap undecided. The
+statistic was computed correctly; it was asked a narrow question about a large
+effect, and the narrow question cost 461 games after the interval had already
+settled.
+
+So: set H1 near the effect you expect, not at a convenient round number. When
+the effect is unknown, or the alternative cannot be defended before the data
+exists, run without SPRT to a fixed cap and report the interval. Never read a
+capped, undecided SPRT as evidence of no effect: the futility match and this one
+both ended that way with intervals clear of zero.
+
 ## futility = SHIPPED_POSITIVE_EV (base 100, slope 120)
 
 decision=futility ON, decided_on=Elo, not=depth, not=nodes
