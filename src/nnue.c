@@ -144,12 +144,15 @@ int evaluate_nnue(const Position *p) {
 double bench_nnue(const Position *p, int iterations, int which) {
     struct timespec t0, t1;
     long sink = 0;
+    int saved = g_use_nnue;
+    if (!which) { g_use_nnue = 1; nnue_sync(p); }   /* measure the incremental read path */
     clock_gettime(CLOCK_MONOTONIC, &t0);
     for (int i = 0; i < iterations; i++) {
         sink += which ? evaluate(p) : evaluate_nnue(p);
     }
     clock_gettime(CLOCK_MONOTONIC, &t1);
     double ns = (t1.tv_sec - t0.tv_sec) * 1e9 + (t1.tv_nsec - t0.tv_nsec);
+    g_use_nnue = saved;
     if (sink == 123456789) printf(" ");
     return ns / iterations;
 }

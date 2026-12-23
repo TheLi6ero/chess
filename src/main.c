@@ -547,6 +547,39 @@ int main(int argc, char **argv) {
         printf("%llu %.3f\n", (unsigned long long)nodes, now_sec() - t0);
         return 0;
     }
+    if (argc > 2 && !strcmp(argv[1], "benchdelta")) {
+        /* cost of one make_move + unmake_move with the accumulator live against
+           the same with it off, so the delta work is measured and not assumed */
+        Position p;
+        if (!pos_set_fen(&p, argv[2])) { printf("bad fen\n"); return 2; }
+        int iters = argc > 3 ? atoi(argv[3]) : 500000;
+        Move list[MAX_MOVES];
+        int n = gen_legal(&p, list);
+        if (n <= 0) { printf("no moves\n"); return 2; }
+        Move m = list[0];
+        double t_off, t_on;
+        {
+            g_use_nnue = 0; nnue_sync(&p);
+            struct timespec a, b; long sink = 0;
+            clock_gettime(CLOCK_MONOTONIC, &a);
+            for (int i = 0; i < iters; i++) { Undo u; make_move(&p, &m, &u); sink += p.key & 1; unmake_move(&p, &m, &u); }
+            clock_gettime(CLOCK_MONOTONIC, &b);
+            if (sink == 123456789) printf(" ");
+            t_off = ((b.tv_sec - a.tv_sec) * 1e9 + (b.tv_nsec - a.tv_nsec)) / iters;
+        }
+        {
+            g_use_nnue = 1; nnue_sync(&p);
+            struct timespec a, b; long sink = 0;
+            clock_gettime(CLOCK_MONOTONIC, &a);
+            for (int i = 0; i < iters; i++) { Undo u; make_move(&p, &m, &u); sink += p.key & 1; unmake_move(&p, &m, &u); }
+            clock_gettime(CLOCK_MONOTONIC, &b);
+            if (sink == 123456789) printf(" ");
+            t_on = ((b.tv_sec - a.tv_sec) * 1e9 + (b.tv_nsec - a.tv_nsec)) / iters;
+            g_use_nnue = 0; nnue_sync(&p);
+        }
+        printf("make+unmake %.1f ns/move accumulator off, %.1f ns/move on, delta %.1f ns/move\n", t_off, t_on, t_on - t_off);
+        return 0;
+    }
     if (argc > 2 && !strcmp(argv[1], "nnuegate")) {
         /* walk random legal lines from each position and check the incremental
            accumulator against a full recompute at every step, both perspectives */
