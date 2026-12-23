@@ -50,6 +50,32 @@ def sf_static(p, fen):
             if v < -3000: v = -3000
             return int(v)
 
+def pos_key(fen):
+    """A position is the first four FEN fields: the counters do not change it."""
+    return " ".join(fen.split()[:4])
+
+def opening_move(b, sf, rnd):
+    """Random pick among the three best of a sample of legal moves, scored by
+    Stockfish's static eval from the mover's point of view."""
+    moves = list(b.legal_moves)
+    if len(moves) <= 1:
+        return moves[0] if moves else None
+    if len(moves) > 8:
+        moves = rnd.sample(moves, 8)
+    scored = []
+    for mv in moves:
+        b.push(mv)
+        v = sf_static(sf, b.fen())
+        b.pop()
+        if v is None:
+            continue
+        rel = v if b.turn == chess.WHITE else -v
+        scored.append((rel, mv))
+    if not scored:
+        return rnd.choice(moves)
+    scored.sort(key=lambda x: -x[0])
+    return rnd.choice(scored[:3])[1]
+
 def eng_move(p, fen, nodes):
     p.stdin.write("position fen %s\ngo nodes %d\n" % (fen, nodes)); p.stdin.flush()
     while True:
@@ -67,12 +93,17 @@ def main():
     ap.add_argument("--maxply", type=int, default=160)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--time-budget", type=float, default=1e9, help="seconds")
+    ap.add_argument("--unique-target", type=int, default=0,
+                    help="stop once this many distinct positions are in the file")
+    ap.add_argument("--open-plies", type=str, default="8,12",
+                    help="randomise this many opening plies, min,max")
     a = ap.parse_args()
     import time
     t0 = time.time()
 
     done = 0
     game0 = 0
+    seen = set()
     if os.path.exists(a.out):
         with open(a.out) as f:
             for line in f:
@@ -81,8 +112,11 @@ def main():
                 if len(parts) > 2:
                     try: game0 = max(game0, int(parts[0]))
                     except ValueError: pass
-    if done >= a.target:
-        print("already at %d" % done); return
+                if len(parts) > 1:
+                    seen.add(pos_key(parts[1]))
+    if done >= a.target or (a.unique_target and len(seen) >= a.unique_target):
+        print("already at %d rows, %d unique" % (done, len(seen))); return
+    pmin, pmax = (int(x) for x in a.open_plies.split(","))
 
     lines = [l.strip() for l in open(BOOK) if l.strip()]
     # Self-play at a fixed node budget is deterministic, so the same opening
@@ -100,6 +134,8 @@ def main():
     out = open(a.out, "a")
     games = 0
     while done < a.target and time.time() - t0 < a.time_budget:
+        if a.unique_target and len(seen) >= a.unique_target:
+            break
         gid = game0 + games + 1
         # start from an unused book position, or the start position
         fen = None
@@ -116,27 +152,43 @@ def main():
                 uf.write(fen + "\n")
         if not b.is_valid(): continue
         games += 1
+        # Openings are generated, not looked up. A fixed book of 6837 openings
+        # ran out and the duplicates came back, so for the first 8 to 12 plies
+        # the mover picks at random among the three best of a sample of legal
+        # moves scored by Stockfish's static eval. The number of distinct
+        # openings this can produce is effectively unbounded, and every opening
+        # played is a position the book does not contain.
+        open_plies = rnd.randint(pmin, pmax)
         for ply in range(a.maxply):
             if b.is_game_over(claim_draw=True): break
+            if ply < open_plies:
+                mv = opening_move(b, sf, rnd)
+                if mv is None: break
+                b.push(mv)
+            else:
+                mv = eng_move(eng, b.fen(), a.nodes + rnd.randint(-200, 200))
+                if mv is None: break
+                try:
+                    b.push(chess.Move.from_uci(mv))
+                except Exception:
+                    break
+            if b.is_game_over(claim_draw=True): break
             v = sf_static(sf, b.fen())
-            if v is not None:
+            key = pos_key(b.fen())
+            if v is not None and key not in seen:
                 # game id first, so the split can be made by game rather than by
                 # position: positions from one game are correlated and a random
                 # position split leaks them across train and validation
                 out.write("%d\t%s\t%d\n" % (gid, b.fen(), v))
+                seen.add(key)
                 done += 1
-                if done >= a.target: break
-            mv = eng_move(eng, b.fen(), a.nodes + rnd.randint(-200, 200))
-            if mv is None: break
-            try:
-                b.push(chess.Move.from_uci(mv))
-            except Exception:
-                break
+                if done >= a.target or (a.unique_target and len(seen) >= a.unique_target):
+                    break
         out.flush()
     out.close()
     sf.stdin.write("quit\n"); sf.stdin.flush(); sf.stdin.close()
     eng.stdin.write("quit\n"); eng.stdin.flush(); eng.stdin.close()
-    print("games %d, positions %d, elapsed %.1f s" % (games, done, time.time() - t0))
+    print("games %d, rows %d, unique %d, elapsed %.1f s" % (games, done, len(seen), time.time() - t0))
 
 if __name__ == "__main__":
     main()
