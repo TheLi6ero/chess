@@ -243,14 +243,15 @@ class Sprt:
             self.l += 1
         else:
             self.d += 1
-        mean = self.s / self.n
-        var = self.s2 / self.n - mean * mean   # empirical variance of the per-game score
-        # With a one-sided early sample (all wins or all losses) the variance
-        # estimate is zero and the LLR would jump to infinity on a single game.
-        # cutechess-cli guards this by adding nothing until the sample has spread;
-        # we do the same and leave the LLR where it was.
-        if var >= 1e-4:
-            self.llr = (self.e1 - self.e0) * (self.s - self.n * (self.e0 + self.e1) / 2.0) / var
+        # Bernoulli variance of the per-game score, Laplace-smoothed so it can
+        # never be zero. The plain empirical variance is zero for an all-wins or
+        # all-losses sample, and freezing the LLR there (as cutechess-cli does)
+        # makes a decisive match unable to stop: a 20-0 run reported LLR +0.00
+        # and would have played all 800 games. The smoothing costs a little
+        # conservatism on mixed samples and buys a test that can terminate.
+        p_hat = (self.s + 0.5) / (self.n + 1.0)
+        var = p_hat * (1.0 - p_hat)
+        self.llr = (self.e1 - self.e0) * (self.s - self.n * (self.e0 + self.e1) / 2.0) / var
         return self.llr
 
     def decision(self):
