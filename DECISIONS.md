@@ -152,6 +152,21 @@ it, because it would certainly fail at more data. Recorded as: screen at 4.2
 million, ship only after confirmation at 8.4 million. The screen still answers
 the real question, whether H2 of 16 sits at the capacity floor or the ceiling.
 
+The confirmation at 8.4 million, H2 of 8 against H2 of 16 on 768 features, has
+three branches and no others: ten Elo or more ships it and closes the question;
+from zero up to ten defers it to the post-bucketing comparison; below zero
+rejects it outright, with no deferral. The negative branch is closed because the
+direction of the caveat pushes only one way. If more first-layer features raise
+the marginal value of second-layer capacity, then capacity has become more
+valuable, so the lower-capacity option gets worse under bucketing rather than
+better, and a negative result at 8.4 million cannot be rescued by it.
+
+The deferral obligation: trigger is bucketing confirmed at 8.4 million, test is
+H2 of 8 with bucketing against H2 of 16 with bucketing, primary metric Elo, cost
+about forty minutes of extra training plus one match. A narrow capacity result
+is neither shipped nor rejected; it is deferred to an experiment already
+scheduled. That is the capacity-side counterpart of the shipped-probable label.
+
 The screen has to be a retrain at H2 of 8 on the same data, not a truncation of
 the existing weights, because the layer shapes differ and truncation is not a
 meaningful reduction. Same data, same epochs, same schedule, same seeds. Match
