@@ -85,18 +85,35 @@ def main():
         print("already at %d" % done); return
 
     lines = [l.strip() for l in open(BOOK) if l.strip()]
+    # Self-play at a fixed node budget is deterministic, so the same opening
+    # produces the same game every time. Drawing openings at random therefore
+    # repeated whole games: 4808 games from 3198 openings, one opening played
+    # 498 times, and 42 percent of all rows were duplicate positions. Openings
+    # already used are recorded and skipped, and the node budget is jittered a
+    # little per game, so the marginal rows are new positions.
+    used_path = a.out + ".openings"
+    used = set()
+    if os.path.exists(used_path):
+        used = {l.strip() for l in open(used_path) if l.strip()}
     rnd = random.Random(a.seed + done)
     sf = spawn(SF); eng = spawn(ENG)
     out = open(a.out, "a")
     games = 0
     while done < a.target and time.time() - t0 < a.time_budget:
         gid = game0 + games + 1
-        # start from a random book position, or the start position
+        # start from an unused book position, or the start position
+        fen = None
         if rnd.random() < 0.9 and lines:
-            fen = rnd.choice(lines).split("|")[0].strip()
-            b = chess.Board(fen)
-        else:
-            b = chess.Board()
+            for _ in range(200):
+                cand = rnd.choice(lines).split("|")[0].strip()
+                if cand not in used:
+                    fen = cand
+                    break
+        b = chess.Board(fen) if fen else chess.Board()
+        if fen:
+            used.add(fen)
+            with open(used_path, "a") as uf:
+                uf.write(fen + "\n")
         if not b.is_valid(): continue
         games += 1
         for ply in range(a.maxply):
@@ -109,7 +126,7 @@ def main():
                 out.write("%d\t%s\t%d\n" % (gid, b.fen(), v))
                 done += 1
                 if done >= a.target: break
-            mv = eng_move(eng, b.fen(), a.nodes)
+            mv = eng_move(eng, b.fen(), a.nodes + rnd.randint(-200, 200))
             if mv is None: break
             try:
                 b.push(chess.Move.from_uci(mv))

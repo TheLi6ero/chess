@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/home/sandbox/chess-engine/tools/sprt.py", line 375, in <module>
+    main()
+  File "/home/sandbox/chess-engine/tools/sprt.py", line 315, in main
+    score, plies, how, detail, nw, nb, mw, mb, dw, db, e24w, e24b, e60w, e60b = play_game(white, black, fen, limit, args.maxply, base, inc, track_nodes=True, extra=extra)
+  File "/home/sandbox/chess-engine/tools/sprt.py", line 144, in play_game
+    if extra is not None and "mat60" not in extra and board.fullmove >= 60:
+AttributeError: 'Board' object has no attribute 'fullmove'
