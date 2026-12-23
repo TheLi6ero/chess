@@ -75,7 +75,8 @@ void nnue_sync(const Position *p);      /* full recompute at ply 0, from p */
 void nnue_push(const Move *m, const Undo *u);   /* apply the delta of a made move */
 void nnue_push_null(void);              /* null move: copy, no delta */
 void nnue_pop(void);                    /* unmake: decrement the stack pointer */
-int  nnue_gate(const Position *p);      /* 1 when the incremental state matches a full recompute */
+int  nnue_gate(const Position *p);
+double bench_layer2(int iterations);      /* 1 when the incremental state matches a full recompute */
 
 int book_load(const char *path);
 int book_probe(const Position *p, Move *out);

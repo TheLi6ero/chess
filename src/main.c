@@ -547,6 +547,12 @@ int main(int argc, char **argv) {
         printf("%llu %.3f\n", (unsigned long long)nodes, now_sec() - t0);
         return 0;
     }
+    if (argc > 1 && !strcmp(argv[1], "benchlayer2")) {
+        int iters = argc > 2 ? atoi(argv[2]) : 2000000;
+        double a = bench_layer2(iters);
+        printf("layer2 %.1f ns/call\n", a);
+        return 0;
+    }
     if (argc > 2 && !strcmp(argv[1], "benchdelta")) {
         /* cost of one make_move + unmake_move with the accumulator live against
            the same with it off, so the delta work is measured and not assumed */
