@@ -280,6 +280,11 @@ def main():
     ap.add_argument("--movetime", type=float, default=0.0, help="fixed seconds per move, e.g. 0.1")
     ap.add_argument("--require-build", action="append", default=[],
                     help="FLAG=VALUE both binaries must report from buildinfo, e.g. FUTILITY=1")
+    ap.add_argument("--require-build-a", action="append", default=[],
+                    help="FLAG=VALUE only binary A must report, for a match whose two sides "
+                         "differ in a compile-time flag by design, e.g. a futility A/B test")
+    ap.add_argument("--require-build-b", action="append", default=[],
+                    help="FLAG=VALUE only binary B must report")
     ap.add_argument("--skip-kat", action="store_true",
                     help="do not run the known-answer test first; only for debugging the KAT itself")
     ap.add_argument("--test-side", choices=["a", "b"], default="b",
@@ -341,8 +346,10 @@ def main():
     build_lines = []
     for tag, cmd in (("a", args.a), ("b", args.b)):
         try:
+            side_req = list(args.require_build or []) + list(
+                (args.require_build_a if tag == "a" else args.require_build_b) or [])
             r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "check_build.py"),
-                                "--binary", cmd] + sum([["--require", q] for q in (args.require_build or [])], []),
+                                "--binary", cmd] + sum([["--require", q] for q in side_req], []),
                                capture_output=True, text=True)
             build_lines.append("BUILD_%s %s" % (tag.upper(), r.stdout.strip().replace("\n", " | ")))
             if r.returncode != 0:
@@ -358,7 +365,8 @@ def main():
                 % (args.test_side, args.test_side, args.elo0, args.elo1, args.alpha, args.beta,
                    args.a, args.b, os.path.basename(args.book), args.book_limit, args.nodes,
                    args.movetime, args.tc, args.hash, args.max_games)
-                + (" kat=BYPASSED" if args.skip_kat else " kat=enforced"))
+                + (" kat=BYPASSED" if args.skip_kat else " kat=enforced")
+                + " require_a=%r require_b=%r" % (list(args.require_build_a or []), list(args.require_build_b or [])))
     print(manifest, flush=True)
     if args.out:
         with open(args.out + ".log", "a") as lf:
@@ -479,7 +487,12 @@ def main():
           % (n, w, d, l, pct, elo, err, llr, test.decision(), capped))
     print("bounds: upper %+.3f lower %+.3f  (alpha %.2f beta %.2f, H0 elo %+.1f, H1 elo %+.1f)"
           % (test.upper, test.lower, args.alpha, args.beta, args.elo0, args.elo1))
-    print("elapsed %.0f s, %.0f games/hour, %.2f s/game" % (secs, (n / secs * 3600) if secs > 1 else 0, (secs / n) if n else 0))
+    # the rate must describe this invocation. A resumed match that prints
+    # total games divided by this chunk's seconds overstates the rate by the
+    # number of chunks, which reads as 27000 games/hour for a match running at 400.
+    played = n - replayed
+    print("elapsed %.0f s, %d played this run (%d total), %.0f games/hour, %.2f s/game"
+          % (secs, played, n, (played / secs * 3600) if secs > 1 else 0, (secs / played) if played else 0))
 
 
 if __name__ == "__main__":
