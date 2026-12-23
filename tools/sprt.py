@@ -277,6 +277,10 @@ def main():
     ap.add_argument("--nodes", type=int, default=0, help="node limit per move")
     ap.add_argument("--tc", default="", help="time control base+inc in seconds, e.g. 0.5+0.005; used when --nodes is 0")
     ap.add_argument("--movetime", type=float, default=0.0, help="fixed seconds per move, e.g. 0.1")
+    ap.add_argument("--test-side", choices=["a", "b"], default="b",
+                    help="whose advantage the SPRT tests: H1 is this side being --elo1 better. "
+                         "The score is always recorded as A's, but the LLR is computed from the "
+                         "named side so that crossing the upper bound means this side is better")
     ap.add_argument("--no-sprt", action="store_true", help="play the games and report score/elo only, no early stop")
     ap.add_argument("--replay", action="store_true", help="feed the games already in --out through the LLR before playing more")
     ap.add_argument("--hash", type=int, default=128)
@@ -317,7 +321,7 @@ def main():
                     d = json.loads(line)
                     done.add((d["opening"], d["a_colour"]))
                     if args.replay:
-                        test.update(d["score"])
+                        test.update(d["score"] if args.test_side == "a" else 1.0 - d["score"])
                         replayed += 1
                 except Exception:
                     pass
@@ -359,7 +363,7 @@ def main():
                     print("TIMEOUT opening %d %s: %s remaining %s" % (oi, a_colour, how, detail), flush=True)
                 if how == "capped":
                     capped += 1
-                llr = test.update(score)
+                llr = test.update(score if args.test_side == "a" else 1.0 - score)
                 if args.out:
                     try:
                         import chess.pgn as _pgn
