@@ -36,6 +36,31 @@ exists, run without SPRT to a fixed cap and report the interval. Never read a
 capped, undecided SPRT as evidence of no effect: the futility match and this one
 both ended that way with intervals clear of zero.
 
+## The signature rule: speed or quality
+
+Speed changes and quality changes leave different fingerprints in our own
+results. The 20 December futility margin (plus 0.49 ply, minus 1.7 Elo) and the
+LMR table (minus 1.94 percent nodes, plus 0.050 ply, minus 0.9 Elo) both bought
+speed and lost Elo. The data doubling left nodes at 0.9944 and depth at 9.175
+against 9.174, unchanged, and gained plus 37.5. So a change that moves depth is
+a speed change and needs Elo evidence before it is believed; a change that
+leaves depth alone is a quality change. The fingerprint does not replace a
+match. It tells you in advance which claim you will have to defend.
+
+## The futility retest at the new eval (23 December)
+
+Pre-registered at elo0 0, elo1 +5 on the strength of the earlier match, which
+measured +33.1 with a 95 percent interval of -1.1 to +67.3. After 87 games the
+alternative was recognised as mis-specified: the prior from that same match put
+the expected effect near +33, so an H1 of +5 asks a narrow question about a
+large effect and cannot decide at any reachable game count. The run was
+abandoned at 87 games, kept in tools/results as an abandoned pre-registration
+and not re-read under a new hypothesis. The retest was restarted from zero with
+elo1 +25, which is where the prior already stood before this match was played.
+Restarting rather than relabelling the observed games is deliberate: re-reading
+rows already seen under a hypothesis chosen after seeing them is how a stopping
+rule turns into a result.
+
 ## futility = SHIPPED_POSITIVE_EV (base 100, slope 120)
 
 decision=futility ON, decided_on=Elo, not=depth, not=nodes
@@ -70,6 +95,31 @@ positions and a retrained net). The outcome is one of two: promoted to accepted
 if it clears a full SPRT at that eval, or reverted to off if it does not. There
 is no permanent shipped-probable. If the retest does not happen at the first
 eval change, the change is reverted rather than carried.
+
+## The base rate, so a zero is read correctly
+
+Across this project the incremental evaluation tweaks are zero for five: the
+development term and the first king-safety term failed Gate 0, the light
+king-safety term gained nothing over 3779 games, the king-safety attack maps
+lost 18 Elo, and Texel tuning of the hand evaluation gained nothing in games.
+The architectural replacement is one for one, the NNUE. The data step inside it
+is one for one. So the honest expectation for the next incremental evaluation
+tweak is failure, and a zero is the likeliest outcome rather than evidence that
+the method is wrong. King bucketing is neither tuning nor replacement but a
+representation change, a third category with an unknown base rate, whose one
+prior was negative for a data reason rather than an idea reason.
+
+## Precondition for king bucketing
+
+Four king buckets over the real 768-feature set (twelve piece-colour by 64
+squares) is 3072 features, and 3072 times 256 is 786,432 weights in the first
+layer, about 795 thousand parameters in total. At 3.8 million training
+positions that is 4.8 positions per parameter, below the band, which is the
+same data starvation that produced the earlier negative result. Bucketing gets
+a fair test at 10 positions per parameter only with about 8 million training
+positions, so about 8.4 million unique. Generate to that first. This is a
+precondition, not a preference: run bucketing before it and the old negative
+result is reproduced by construction.
 
 ## Deferred, with the reason each is deferred
 
