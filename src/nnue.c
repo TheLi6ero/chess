@@ -55,6 +55,10 @@ static void nn_synth_init(void) {
 
 int g_use_nnue = 0;
 
+#ifdef NNUE_CHECK
+static int dbg_from[8], dbg_to[8], dbg_flags[8], dbg_promo[8], dbg_i = 0;
+#endif
+
 /* Incremental accumulator. One accumulator per side, held on a stack indexed by
    ply: make_move copies the parent's accumulator and applies the delta for the
    squares that changed, unmake_move only moves the stack pointer back, so the
@@ -187,6 +191,10 @@ void nnue_push(const Move *m, const Undo *u) {
         }
     }
     nn_sp++;
+#ifdef NNUE_CHECK
+    dbg_from[dbg_i & 7] = m->from; dbg_to[dbg_i & 7] = m->to;
+    dbg_flags[dbg_i & 7] = m->flags; dbg_promo[dbg_i & 7] = m->promo; dbg_i++;
+#endif
 }
 
 void nnue_push_null(void) {
@@ -196,6 +204,12 @@ void nnue_push_null(void) {
         memcpy(nn_acc[persp][nn_sp + 1], nn_acc[persp][nn_sp], sizeof(int16_t) * NN_H1);
     nn_sp++;
 }
+
+/* A caller that walks a copy of the position (build_pv does) pushes deltas that
+   nothing pops, which leaves the stack pointing at the wrong position for every
+   eval after it. These let it save and restore the depth explicitly. */
+int nnue_mark(void) { return nn_ready ? nn_sp : -1; }
+void nnue_release(int m) { if (nn_ready && m >= 0 && m <= nn_sp) nn_sp = m; }
 
 void nnue_pop(void) {
     if (nn_ready && nn_sp > 0) nn_sp--;
@@ -212,7 +226,39 @@ int nnue_gate(const Position *p) {
     return 1;
 }
 
+#ifdef NNUE_CHECK
+int nn_check_fail = 0, nn_check_total = 0, nn_check_ready0 = 0;
+#endif
+
 int evaluate_nnue(const Position *p) {
+#ifdef NNUE_CHECK
+    nn_check_total++;
+    if (!nn_ready) {
+        nn_check_ready0++;
+        if (nn_check_ready0 <= 3) fprintf(stderr, "NNUE_CHECK not ready at eval %d side %d\n", nn_check_total, p->side);
+    } else {
+        int16_t ref[NN_H1];
+        for (int persp = 0; persp < 2; persp++) {
+            nn_full(persp, p, ref);
+            if (memcmp(ref, nn_acc[persp][nn_sp], sizeof(int16_t) * NN_H1) != 0) {
+                nn_check_fail++;
+                if (nn_check_fail <= 3) {
+                    fprintf(stderr, "NNUE_CHECK mismatch eval %d key %016llx side %d persp %d sp %d\n",
+                            nn_check_total, (unsigned long long)p->key, p->side, persp, nn_sp);
+                    for (int sq = 63; sq >= 0; sq--)
+                        fprintf(stderr, "%02x%s", p->board[sq], (sq & 7) == 0 ? "\n" : " ");
+                    fprintf(stderr, "  last pushes:");
+                    for (int k = 7; k >= 0; k--) {
+                        int j = (dbg_i - 1 - k) & 7;
+                        fprintf(stderr, " [%d->%d f%d p%d]", dbg_from[j], dbg_to[j], dbg_flags[j], dbg_promo[j]);
+                    }
+                    fprintf(stderr, "\n");
+                }
+                break;
+            }
+        }
+    }
+#endif
     int16_t local[NN_H1];
     const int16_t *acc;
     if (nn_ready) {
@@ -223,12 +269,20 @@ int evaluate_nnue(const Position *p) {
     }
 
     int16_t h1[NN_IN2];
+    int16_t fb_own[NN_H1], fb_opp[NN_H1];
 #if NN_TWO_PERSP
     /* standard arrangement: the side to move's own perspective first, then the
        opponent's, and the score is then already from the side to move */
     {
-        const int16_t *own = nn_ready ? nn_acc[p->side][nn_sp] : acc;
-        const int16_t *opp = nn_ready ? nn_acc[p->side ^ 1][nn_sp] : acc;
+        const int16_t *own, *opp;
+        if (nn_ready) { own = nn_acc[p->side][nn_sp]; opp = nn_acc[p->side ^ 1][nn_sp]; }
+        else {
+            /* the fallback has to rebuild both perspectives: using the white one
+               for both halves is simply a wrong evaluation when black is to move */
+            nn_full(p->side, p, fb_own);
+            nn_full(p->side ^ 1, p, fb_opp);
+            own = fb_own; opp = fb_opp;
+        }
         for (int j = 0; j < NN_H1; j++) h1[j] = own[j] > 0 ? own[j] : 0;
         for (int j = 0; j < NN_H1; j++) h1[NN_H1 + j] = opp[j] > 0 ? opp[j] : 0;
     }

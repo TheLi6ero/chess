@@ -1,3 +1,6 @@
+#ifdef NNUE_CHECK
+extern int nn_check_fail, nn_check_total, nn_check_ready0;
+#endif
 #include "chess.h"
 #include <stdio.h>
 #include <string.h>
@@ -147,6 +150,10 @@ static void uci_loop(void) {
                     printf("info string illegal move %s\n", t);
                 }
             }
+            /* the accumulator is indexed by the position, so it has to follow a
+               position command too: without this, "position ... / eval" reads a
+               stale accumulator and the eval command answers with nonsense */
+            nnue_sync(&pos);
         } else if (!strcmp(tok, "go")) {
             uint64_t nodes = 0;
             double movetime = 0.0;
@@ -263,6 +270,10 @@ static void uci_loop(void) {
         } else if (!strcmp(tok, "d")) {
             pos_print(&pos);
         } else if (!strcmp(tok, "quit")) {
+#ifdef NNUE_CHECK
+            fprintf(stderr, "NNUE_CHECK total %d, not-ready %d, mismatches %d\n",
+                    nn_check_total, nn_check_ready0, nn_check_fail);
+#endif
             break;
         }
         fflush(stdout);

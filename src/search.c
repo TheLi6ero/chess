@@ -660,6 +660,10 @@ static int root_search(Position *p, int depth, int *outScore) {
 /* walk the transposition table to recover a line for display */
 static void build_pv(const Position *root, char *out, size_t cap) {
     Position tmp = *root;
+    /* the moves below are made on a copy and never unmade, so the accumulator
+       stack has to be restored by hand or every later eval reads the PV's last
+       position instead of the one being searched */
+    int nn_mark = nnue_mark();
     out[0] = 0;
     for (int i = 0; i < 14; i++) {
         int sc, dp, fl;
@@ -680,6 +684,7 @@ static void build_pv(const Position *root, char *out, size_t cap) {
         Undo u;
         make_move(&tmp, &legal, &u);
     }
+    nnue_release(nn_mark);
 }
 
 void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
