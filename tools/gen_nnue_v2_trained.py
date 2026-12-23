@@ -15,9 +15,10 @@ shifted down to about 3000. The script then re-runs both the float and the
 integer pipeline over a sample and prints their correlation, so the header is
 verified before it is used rather than after.
 """
+import os
 import sys, math
 
-H1, H2, IN = 256, 16, 768
+H1, H2, IN = 256, int(os.environ.get("NN_H2", "16")), 768
 
 def load(path):
     v = {}

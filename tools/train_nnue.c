@@ -27,9 +27,15 @@
 #include <math.h>
 #include <time.h>
 
+#ifndef IN
 #define IN 768
+#endif
+#ifndef H1
 #define H1 256
+#endif
+#ifndef H2
 #define H2 16
+#endif
 
 static float *W1, *B1, *W2, *B2, *W3, *B3;
 static float *mW1, *vW1, *mB1, *vB1, *mW2, *vW2, *mB2, *vB2, *mW3, *vW3, *mB3, *vB3;
@@ -422,6 +428,11 @@ int main(int argc, char **argv) {
                     stopped = 1;
                     break;
                 }
+                /* checkpoint at every shard boundary, not only when the budget
+                   trips: a run killed by an external timeout otherwise loses
+                   everything since the last budget stop, which is how 20,000
+                   positions of progress disappeared twice in a row. */
+                if (ckpt) ckpt_save(ckpt, ep, i + 1, tl_epoch, cnt_epoch);
                 printf("  ep %d pos %ld/%d step %d lr %.6f running mse %.5f\n",
                        ep, i + 1, ntr, step_count, lr_at((long)step_count), cnt_epoch ? tl_epoch / cnt_epoch : 0.0);
             }
