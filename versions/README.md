@@ -2750,3 +2750,30 @@ Three engineering changes came out of the run and are kept:
   the record rather than an invisible default.
 
 Rows and manifest: `tools/results/bucket400.jsonl` and `.manifest`.
+
+## The 8.4M data doubling: better fit, no measurable Elo
+
+Plain net retrained on the same 8.0M training split, everything else unchanged.
+
+    shape      768 -> 256 -> 16 -> 1, 205,089 parameters, one bucket
+    epochs     ep1 0.19315/0.15628, ep2 0.14261/0.13823, ep3 0.12490/0.12339,
+               ep4 0.11138/0.11173, ep5 0.10373/0.10913
+    heldout    r 0.969, MAE 98.1 cp (plain 4.2M net: r 0.966, MAE 101.9)
+    engine     r 0.9701, MAE 99.2 cp on 2000 fresh positions (4.2M: 0.9660, 101.9)
+    quantised  float vs integer r 0.999439, MAE 10.32 cp
+
+Match, 0.1 s/move, 4000 book openings, fixed 400-game sample, no SPRT, both
+sides with futility on, KAT gate at 5000 nodes:
+
+    8.4M net 94 W / 223 D / 83 L, 51.38 percent
+    modeled +9.6 Elo, 1 sigma 17.4, 95 percent interval -24.5 to +43.7
+    nodes/move 96,749 v 98,865 (2.1 percent fewer), depth/move 9.448 v 9.504
+
+The expectation was plus 20 to plus 40 for a data doubling; the point estimate is
+under a quarter of the +37.5 the first doubling gave, and the interval still
+covers the whole band, so it neither confirms nor refutes the expectation. The
+plain reading is diminishing returns: at 400 games a +9.6 effect cannot be
+separated from zero, and resolving it would need about 5,000 games.
+
+Rows and manifest in `tools/results/plain84_400.jsonl` and `.manifest`.
+

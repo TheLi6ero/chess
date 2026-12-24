@@ -47,6 +47,16 @@ a speed change and needs Elo evidence before it is believed; a change that
 leaves depth alone is a quality change. The fingerprint does not replace a
 match. It tells you in advance which claim you will have to defend.
 
+A fourth quadrant was added on 24 December: quality plus negative. King
+bucketing at 8.4M is its first entry. The fit improves (engine r 0.9702 against
+0.9660) while nodes and depth both fall (5.2 percent fewer nodes, 0.083 ply
+less) and Elo falls (-3.5, 1 sigma 8.7, 95 percent -20.9 to +13.9). So a change
+can improve the fit and still read as a speed change in the signature, and the
+two do not add: the larger table pays its extra cost in depth, which is exactly
+where the fit advantage would have shown up. Before this entry the table had
+speed-plus-negative and quality-plus-positive, and the assumption behind it was
+that a fit gain with unchanged depth would carry.
+
 ## The futility retest at the new eval (23 December)
 
 Pre-registered at elo0 0, elo1 +5 on the strength of the earlier match, which
@@ -440,6 +450,11 @@ is built on it.
 Queued behind the futility retest, the clean total match and the data to 8.4
 million, ahead of bucketing. Not started, not rejected.
 
+Framing superseded on 24 December, branches unchanged: see "H2 of 8 as an
+enabler" below. The three branches still stand; what changed is why it is worth
+running, and it now runs after the 8.4M data result rather than before
+bucketing.
+
 ## Precondition for king bucketing
 
 Four king buckets over the real 768-feature set (twelve piece-colour by 64
@@ -466,3 +481,272 @@ than on compute right now.
   which is itself an instance of fewer nodes and more depth with lower Elo.
 - Search structure changes, not eval-dependent and not expected to move:
   aspiration windows, countermove.
+
+## H2 of 8 as an enabler: a pre-registered interaction hypothesis (24 December)
+
+The deferral above treated H2 of 8 as a direct question with an expected effect
+near zero. That was too narrow a reading, and the correction is recorded here
+rather than edited into the older section.
+
+The argument, made at 8:42: bucketing did not fail on the idea, it failed on
+cost. The fit improved and the four-times-larger first-layer table cost 5.2
+percent of nodes and 0.083 ply, which cancelled the gain. H2 of 8 halves the
+dense second layer, which is where bucketing's evaluation cost lives: the first
+layer is about 4096 operations (16 active features times 256) and the second
+layer at H2 of 16 is 512 by 16, which is 8192, so the dense layer is roughly two
+thirds of the eval; H2 of 8 cuts it to 4096. The pairing therefore targets the
+exact cost that killed the idea, rather than being a nearby general speed tweak.
+
+**Pre-registered hypothesis, with the mechanism stated so it can be falsified.**
+If H2 of 8 costs no Elo at 8.4M on its own, and bucketing's loss was the depth
+cost of its larger first layer, then H2 of 8 combined with bucketing recovers
+the depth and the fit advantage shows in Elo. If the combination also nulls, the
+cost explanation was wrong and something else is producing the null.
+
+**Sequence, after the plain 8.4M data result lands** (and after distillation on
+a sample, which moved ahead of it at 9:07; the branches and the mechanism below
+are unchanged by that):
+
+1. H2 of 8 at 8.4M on its own, fixed 400-game sample, the ordinary three
+   branches recorded above. This answers whether reducing second-layer capacity
+   costs Elo, which is the one thing never measured.
+2. Only if that holds, H2 of 8 combined with bucketing against the plain 8.4M
+   net, same protocol.
+
+Because each is measured alone first, the difference in the combination is
+attributable to the interaction rather than to noise. That is why the order is
+part of the pre-registration and not just a scheduling preference.
+
+Status: pre-registered, not started. Nothing in the bucketing null licenses
+skipping step 1.
+
+## Process fault: a cost premise wrong by thirty-five times
+
+Recorded as a weakness in a decision, not as a footnote to it. The 24 December
+cut (data to 8.4M plus bucketing, H2 deferred) was taken partly on a throughput
+figure that was wrong by about 35 times: 25,000 training updates per second was
+measured at load 0.61, and the queue was priced off a rate without checking the
+load average at the time of use.
+
+The conclusion survived, because the part of the reasoning that mattered does
+not depend on the price: H2 of 8 is expected to be worth about zero Elo on its
+own, and capacity has no base rate in our favour. A decision taken on a cost
+basis that was wrong by 35 times is still a weak decision when the conclusion
+survives.
+
+The rule: a cost figure is verified against the conditions it was measured under
+before it becomes a premise, never after the decision has already been made on
+it. A throughput number without its load average is not a number.
+
+## Distillation from Stockfish: queued, with the fork that decides the cost (24 December)
+
+Proposed at 8:51 as the next major lever after the current steps. Queued, not
+started, and it gets its own pre-registration before any labelling begins: what
+the teacher is, what the sample size is, what the student architecture is, and
+what Elo difference counts as a win.
+
+**Two numbers that must not enter the record as measured.** The proposal had
+NNUE worth plus 200 to 400 Elo; the measured figure is plus 138.7 against the
+classical evaluation, and that is the only NNUE figure we have. It also had our
+search at 1500 to 1700 Elo, which is an estimate with no measurement behind it,
+not a result. Neither goes into the record as measured, and neither becomes a
+premise for the distillation plan.
+
+**The fork: who the teacher is.**
+
+- Stockfish's static evaluation. Labelling is essentially free, and it is the
+  same signal the correlation gate already measures against, so part of the work
+  is done: the plain 8.4M net is at r 0.9701 against it. The open question then
+  narrows to whether training directly on that signal, rather than on game
+  results, improves play.
+- Stockfish's search at depth 14 or deeper. A much richer signal, because it
+  carries the search's judgement rather than a static snapshot, but labelling is
+  the entire cost: 8.4 million positions at about 30 ms each is roughly 70 hours
+  on one core.
+
+**Plan.** Start with the cheap teacher on a one to two million position sample
+and measure the gain before labelling everything. The sample decides whether the
+expensive teacher is worth its cost, so the expensive teacher is not priced
+until the cheap one has been read.
+
+**The confound, stated in advance.** Training on a teacher's evaluations rather
+than on game outcomes changes what the net is optimised for. The correlation
+gate passing therefore does not predict Elo: a net can fit the teacher better
+and play no better, exactly as bucketing fitted better and played the same. The
+match decides, and the correlation gate is only a build check.
+
+**Order.** The 8.4M data result, then distillation on a sample, then H2 of 8,
+then the opening book, then the search re-tests. Revised at 9:07; see "The
+opening book is opening preparation" below for why distillation moved ahead of
+H2 of 8.
+
+## The opening book is opening preparation, not strength (24 December)
+
+A long analysis at 9:07 proposed caching Stockfish's moves. The caching part does
+not work, for the reason given there: chess positions do not repeat beyond the
+opening, so a cache of them buys almost nothing. The generalisation of the idea
+is a policy network, which is not practical on one core. Both of those are
+right and are recorded as settled.
+
+The part that needs a measurement caveat is the proposal to expand the opening
+book as the next step. Two reasons:
+
+1. A book's gain is measured against an opponent that does not have the same
+   book. In our matches against our own older engine, a bigger book shows up as
+   Elo that belongs to the book and not to the engine, so the number would not
+   mean what the bank figure means.
+2. A book built from Stockfish's self-play means our engine plays Stockfish's
+   moves in the opening. That is legitimate engine practice, but the resulting
+   number is our engine being better at the start, not being stronger. Against
+   the actual target, Stockfish, our book runs out while Stockfish is still in
+   its own.
+
+**The rule if it is built.** The expanded book is a product improvement, not a
+strength measurement. It is never folded into the bank figure, and if it is
+measured at all it is measured separately and labelled as opening preparation,
+so no later reader can mistake it for engine strength.
+
+**Revised order**, 9:07: the 8.4M data result, then distillation on a sample,
+then H2 of 8, then the book, then the search re-tests. The reason is that
+distillation changes the engine itself and its gain is measured cleanly, while
+the book's gain is not measurable in the same sense.
+
+**A note on the numbers in that analysis.** Every Elo figure in it is an
+estimate, and none is measured. That is the opposite of how this project has
+worked: the bank, the futility result, the data doubling and the bucketing null
+are all measured on fixed pre-registered samples at a stated time control, and
+an estimate in a planning table is not interchangeable with them.
+
+## Correction history: the bias argument, not the compression argument (24 December)
+
+The proposal was that our evaluation is compressed, standard deviation 28.8 cp
+against Stockfish's 108.6, and that correction history is the technique that
+fixes a compressed evaluation. The compression claim was tested before anything
+was built on it.
+
+**Measured, on 600 fresh positions from the v3 test split, engine static eval
+against Stockfish static eval, side-to-move aligned: our net's standard
+deviation is 496.5 cp, Stockfish's is 512.4, ratio 0.969. Means 31.9 and 52.1.**
+The spread is matched. There is no compression to fix, and the 28.8 figure comes
+from the hand-eval era and should never have been carried forward. The
+compression justification is rejected, and it stays rejected: nobody resurrects
+it later without a new measurement that contradicts this one.
+
+**What correction history stands on instead.** The residual, not the spread. Our
+net is at r 0.9701 and MAE 99.2 cp against Stockfish's static evaluation, which
+is a large systematic error even with the spread matched, and absorbing a
+systematic bias between the search score and the static eval is what the
+technique is for. That is a weaker but honest case, and it is the case the
+pre-registration will be written on.
+
+**What it takes, from the code.** Search already computes staticEval at the node,
+so the stored value exists. The engine has a single Zobrist key, the position
+key, so it needs a pawn-structure key and a material key added incrementally,
+plus a piece-placement key derived from the existing one. Then three arrays
+indexed by those keys, holding search score minus static eval with aging,
+applied where staticEval is already read (razoring and futility, lines 429 to
+471 of search.c), and kept out of any pruning that assumes a true eval.
+
+**The risk to pre-register.** Correction history feeds exactly the value futility
+reads, and futility is our one shipped search change. The interaction with
+futility is the risk, not the code volume. H1 on Elo, nodes and depth as the
+signature, standard protocol.
+
+## Tablebases and the book: what is actually involved
+
+**Six pieces are out, on measured evidence.** Stockfish 17.1 with six-man Syzygy
+on a fast SSD scores minus 1.26 plus or minus 1.46 over 50,000 games, so probing
+six-man from disk is a loss, not a gain: it pays only when the tables are
+resident in RAM and six-man WDL wants tens of gigabytes. We have 1.9 GB. Five
+pieces and below is 939 MiB and costs effectively nothing at runtime.
+
+**The engine has no tablebase code at all.** No Syzygy prober in src/, no root
+filtering, no option. So this is an integration, not a configuration: Fathom
+(MIT) for WDL probing in search and DTZ at the root, plus a UCI option, plus a
+measurement of probe cost under 1.9 GB of RAM. Deferred behind the 8.4M result,
+distillation and correction history, and it gets its own pre-registration because
+root tablebase filtering is a strength change. The pre-registration states
+Fathom's licence, WDL in search plus DTZ at the root, and that the risk is the
+root filtering rather than the probing.
+
+**The book needs a converter before it is a book.** The engine reads its own
+plain-text weighted format, "fen | move:weight", loaded only when a BookFile is
+given, so it is off in every match. It does not read Polyglot .bin. A Polyglot
+book needs a converter that walks the .bin from the start position using
+Polyglot's Zobrist keys to recover the FENs, then emits our format with the
+stored weights. Deferred behind correction history, and treated as a correctness
+problem rather than a feature: the test that matters is not that it produces
+output but that the positions it emits are the positions Polyglot means. So a
+sample of lines is verified by hand against a known book, and the count of
+distinct positions is checked against what a Polyglot reader reports. The book
+remains opening preparation and its gain never enters the bank figure.
+
+**Checksums.** The lichess mirror publishes no MD5SUMS file, so a file count and
+per-file sizes from an index are not verification. The same set is fetched from
+sesse.net and the two copies compared by hash, because 939 MiB of binary the
+engine will trust is worth the hour.
+
+## Three carried-forward numbers, all wrong, all caught by measuring (24 December)
+
+Worth naming as the project's actual method. In one day, three figures inherited
+from earlier work turned out to be wrong, and not one was caught by reasoning:
+
+- The training throughput, wrong by about 35 times, because it was measured at
+  load 0.61 and then used without its load average.
+- The evaluation compression figure, 28.8 against 108.6, carried from the
+  hand-eval era into an argument about an NNUE net whose measured spread is
+  496.5 against 512.4.
+- The six-piece tablebase gain, which is a loss on disk and only pays when the
+  tables are resident in RAM we do not have.
+
+The pattern: a number becomes a premise by being quoted, and quoting is not
+verification. Every one of the three was caught by measuring the thing itself,
+and the rule that follows is already recorded above in "Process fault" - a cost
+or capability figure is verified against the conditions it was measured under
+before it becomes a premise, never after.
+
+## The 8.4M data doubling: no measurable gain at 400 games (24 December)
+
+Plain net, 768 features to 256 to 16 to 1, 205,089 parameters, 5 epochs on the
+8.0M training split. Epoch 5 train 0.10373, validation 0.10913. Heldout on
+200,038 rows r 0.969, MAE 98.1 cp, against the 4.2M net's 0.10368 / 0.11539,
+r 0.966, MAE 101.9. Through the engine on 2000 fresh test positions r 0.9701,
+MAE 99.2 cp, against 0.9660 / 101.9. Quantised float against integer r 0.999439,
+MAE 10.32 cp.
+
+Match, standard protocol at 0.1 s/move, 4000 book openings, fixed 400-game
+sample, no SPRT, futility on both sides, KAT gate at 5000 nodes:
+
+    8.4M plain net 94 W / 223 D / 83 L, 51.38 percent
+    modeled +9.6 Elo, 1 sigma 17.4, 95 percent interval -24.5 to +43.7
+    nodes/move 96,749 against 98,865, so 2.1 percent fewer
+    depth/move 9.448 against 9.504, so 0.056 ply less
+
+Read against the pre-match expectation of plus 20 to plus 40 for a data
+doubling: the point estimate is +9.6, under a quarter of the +37.5 the first
+doubling produced (2.5M to 4.2M, 800 games), and the 95 percent interval still
+contains the whole expectation band, so this does not refute the expectation.
+What it does say is that at this sample size the second doubling is not
+distinguishable from zero, and the plain reading is strong diminishing returns
+on the data axis.
+
+The sample is the limit here, not the effect: an effect of +9.6 needs about
+5,000 games to separate from zero at 95 percent with this variance, so 400 games
+cannot settle it either way. That is worth stating before anyone reads this as a
+verdict on data volume.
+
+Signature: nodes and depth both fell slightly, which under the signature rule
+reads as a speed change rather than a quality change, and the Elo is not
+separable from zero. So the extra data bought a better fit (MAE 101.9 to 98.1)
+and no measurable score, which is the same shape as the bucketing result and for
+a different reason.
+
+**A sigma-method discrepancy that must not be carried forward.** The bucketing
+entry above records 1 sigma 8.7 for its 400-game sample. That figure does not
+reproduce from its own rows: the binomial standard error gives 17.4, and
+clustering by opening gives 11.6. This entry therefore states its own method
+(binomial standard error on the game score, delta method to Elo, 1.96 sigma for
+the interval) and records the bucketing sigma as unreproduced and unverified
+until someone finds the method that produced it. The bucketing point estimate
+and its sign do reproduce from the rows.
+
