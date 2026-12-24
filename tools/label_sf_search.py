@@ -23,6 +23,8 @@ def main():
     ap.add_argument('--depth', type=int, required=True)
     ap.add_argument('--stride', type=int, default=1)
     ap.add_argument('--progress', type=int, default=50000)
+    ap.add_argument('--shard-n', type=int, default=1, help='split the input into this many shards')
+    ap.add_argument('--shard-i', type=int, default=0, help='which shard this process takes')
     a = ap.parse_args()
 
     done = 0
@@ -48,6 +50,8 @@ def main():
     with open(a.inp) as src, open(a.out, 'a') as out:
         for idx, line in enumerate(src):
             if a.stride > 1 and idx % a.stride:
+                continue
+            if a.shard_n > 1 and (idx // a.stride) % a.shard_n != a.shard_i:
                 continue
             if idx // a.stride < done:
                 skipped += 1
