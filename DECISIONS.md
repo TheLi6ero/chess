@@ -880,3 +880,37 @@ strength change that needs a match, not a tidy-up to slip in beside a book.
 Recorded as an open item, with the book worked around rather than the engine
 changed.
 
+## The data-size ladder: pre-registered, not run (24 December)
+
+Full text in `docs/prereg_data_ladder_v1.md`. The question it answers is whether
+data volume or capacity is the binding constraint at 205,089 parameters, which
+the parameter count alone does not settle: 1.6M positions over 205,089
+parameters is 7.8 positions per parameter, below the 10-per-parameter band this
+project uses, so the sample is thin by our own standard rather than lavish.
+
+Shape: five nested sizes (100k, 200k, 400k, 800k, 1.6M), one teacher, the same
+architecture and code, and **total optimisation steps held at 8,000,000 rather
+than epochs**, because the trainer's own comment records that the trajectory
+depends on steps and holding epochs fixed would measure the optimisation budget
+instead of the data. Readout is held-out MAE on the fixed validation split.
+
+Decision rule fixed in advance: data still helps if the 400k-to-1.6M fractional
+MAE improvement is at least 2 percent; capacity binds if it is at most 0.5
+percent and the 800k-to-1.6M improvement is under 0.3 percent; otherwise the
+ladder is inconclusive and inconclusive is not a licence to buy data.
+
+Stated in advance: MAE is a fit measure, not strength. The only measured
+conversion is the bucketing run, where a 3.7 percent MAE improvement bought
++9.6 modeled Elo with an interval of -24.5 to +43.7, indistinguishable from
+zero. So a falling curve is necessary but not sufficient to justify buying data;
+a flat curve is sufficient to stop.
+
+Runs twice, once on the static teacher and once on depth-13 labels after they
+are verified, and only after the first depth-13 net has been trained and
+matched. A flat static-teacher ladder does not settle the depth-13 question.
+
+Also recorded: the claim that the net is capacity-bound at "53k parameters and
+30 positions per parameter" was wrong on both numbers (205,089 and 7.8) and was
+corrected to the user. The residual of 99.2 cp is against the static teacher,
+not against depth 13.
+
