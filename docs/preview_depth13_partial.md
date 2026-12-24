@@ -75,3 +75,25 @@ data thinness (432,000 rows) and double counting (a search result as a static
 evaluation target, so the engine's own search adds depth on top of a teacher that
 already contains it). The fit numbers do not separate them. Only the play test
 does, and it needs a few hundred games.
+
+## Depth 5 against the control: the SPRT decided, and it decided against the teacher
+
+Same 432,442 training rows, same seed, same 5 epochs, same protocol as the
+depth-13 match: 0.1 s a move, hash 128 MB, 2moves_v1 first 4,000 openings from
+both colours, SPRT H0 0 / H1 +15, alpha = beta = 0.05, bounds -2.944 and +2.944.
+
+221 games: W 30 D 102 L 89, score 36.7 percent, modeled -95.1 Elo with a 1 sigma
+of 24.3 (95 percent about -143 to -48), LLR -2.96, no capped games. The LLR
+crossed the lower bound, so the test accepts H0: no gain of plus 15 Elo was
+demonstrated, and the point estimate is 95 Elo worse than the static control.
+
+So on the 28 percent slice, in play: static best, depth 5 next, depth 13 worst,
+neither search teacher an improvement. Depth 13 lost 127 Elo and depth 5 lost 95.
+
+What this establishes: on this data, at this time control, with this
+architecture, both search teachers play worse than the static teacher, and the
+shallower one plays less badly. It does not establish the mechanism. The
+double-counting explanation predicts both the ordering and the size ordering,
+and so does "search labels are a harder regression target at this budget"; no
+measurement here separates them. The full-file runs decide whether the ordering
+survives at 1,599,986 rows.
