@@ -933,3 +933,43 @@ something other than the thing it was thought to measure. It was invisible until
 a real game was played through the book, which is the argument for exercising a
 feature in a game rather than testing it with hand-typed commands.
 
+## Book openings: measure from where the book ends (24 December)
+
+The user's instruction, adopted: the book stays enabled and is played, but book
+plies are not part of what is measured. The harness plays book moves for both
+sides from the start until a side has no book entry, that position becomes the
+start of the measured game with fresh clocks, and the book line is recorded in
+the row and the PGN. Both sides always get the book; never one side only.
+
+Why it is the right rule: it holds the opening constant so the book cannot
+flatter one side, it gives every game a different real opening instead of
+replaying one fixed start position, and it separates the engine as shipped from
+the evaluation change under test. The book becomes opening preparation held
+fixed, not a variable in the comparison.
+
+Implementation: `--book-openings <engine book file>` with `--book-opening-count`
+and `--book-opening-max`; the old fixed-FEN mode from `--book` remains the
+default, so every earlier number is reproducible with the same command line.
+The prefix is seeded by (seed, opening index) and generated once per opening, so
+both colour assignments of a pair start from the same position. Positions are
+keyed with `en_passant='fen'`, the engine's convention. Rows carry `book_plies`
+and `book_line`.
+
+**A second book defect, found by the verification.** The explorer returns
+castling as king-takes-rook (e1h1), while the engine encodes it as the king's
+target square (e1g1): `movegen.c` adds the castle as e1->g1 and `parse_move`
+compares against `move_to_str`, so every castling book move failed to parse and
+the position silently fell back to a search. 45 book moves were affected. Fixed
+in the book generator and the book regenerated from the cached responses.
+
+Verified without a match: prefixes for eight opening indices are legal move
+sequences, each 7 plies; the prefix for a given index is identical on repeated
+generation, so both colours of a pair start from the same position; and for each
+prefix the engine itself has no book entry at the exit position, so the harness
+and the engine agree on where the book ends.
+
+Expected and stated in advance: the book exits at a median of about 7 plies,
+because it keeps at most four moves per position and needs 50+ games for a move
+to be kept. It holds the opening across a family of real openings rather than
+going deep.
+

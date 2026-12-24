@@ -56,6 +56,55 @@ def load_book(path, limit, seed):
     return fens[:limit] if limit else fens
 
 
+
+def load_engine_book(path):
+    """Read the engine's own opening book format: <fen> | e2e4:120 d2d4:40"""
+    book = {}
+    with open(path) as f:
+        for line in f:
+            if "|" not in line:
+                continue
+            fen, mv = line.split("|", 1)
+            d = {}
+            for tok in mv.split():
+                if ":" not in tok:
+                    continue
+                u, w = tok.split(":", 1)
+                try:
+                    w = int(w)
+                except ValueError:
+                    continue
+                if w > 0:
+                    d[u] = w
+            if d:
+                book[fen.strip()] = d
+    return book
+
+
+def book_prefix(book, start_fen, max_plies, seed, oi):
+    """Play a weighted-random book line from start_fen, stopping at the first
+    position the book does not have. Seeded by (seed, opening index) so the same
+    opening gets the same line in both colour assignments of a pair.
+
+    Positions are keyed with en_passant='fen', the engine's convention, not
+    python-chess's default: the engine keys the en-passant square after every
+    double pawn push whether or not a capture is legal, so the default FEN would
+    never match."""
+    rng = random.Random((seed, oi))
+    b = chess.Board(start_fen)
+    line = []
+    while len(line) < max_plies:
+        entry = book.get(b.fen(en_passant="fen"))
+        if not entry:
+            break
+        legal = [m for m in entry if chess.Move.from_uci(m) in b.legal_moves]
+        if not legal:
+            break
+        mv = rng.choices(legal, weights=[entry[m] for m in legal], k=1)[0]
+        b.push_uci(mv)
+        line.append(mv)
+    return b.fen(en_passant="fen"), line
+
 def open_engine(cmd, options):
     eng = chess.engine.SimpleEngine.popen_uci(cmd)
     if options:
@@ -306,6 +355,14 @@ def main():
     ap.add_argument("--no-sprt", action="store_true", help="play the games and report score/elo only, no early stop")
     ap.add_argument("--replay", action="store_true", help="feed the games already in --out through the LLR before playing more")
     ap.add_argument("--hash", type=int, default=128)
+    ap.add_argument("--book-openings", default="",
+                    help="engine opening book used to generate the START position of each measured "
+                         "game: play book moves for both sides from the start until the book runs "
+                         "out, then start the measured game there with fresh clocks. The book plies "
+                         "are recorded but not measured. Empty means the old behaviour: openings "
+                         "come from --book as fixed FENs")
+    ap.add_argument("--book-opening-count", type=int, default=200)
+    ap.add_argument("--book-opening-max", type=int, default=24)
     ap.add_argument("--book-file-a", default="",
                     help="engine's own opening book (UCI BookFile) for side A; empty means no book, "
                          "which is the default so a match cannot use a book by accident")
@@ -348,6 +405,19 @@ def main():
         opts_b["BookFile"] = args.book_file_b
 
     book = load_book(args.book, args.book_limit, args.seed)
+    if args.book_openings:
+        ebooks = load_engine_book(args.book_openings)
+        openings = []
+        for oi in range(args.book_opening_count):
+            fen0, line = book_prefix(ebooks, chess.STARTING_FEN, args.book_opening_max, args.seed, oi)
+            openings.append((fen0, line))
+        book = [f for f, _ in openings]
+        lens = sorted(len(l) for _, l in openings)
+        print("book openings: %d generated from %s, prefix plies min %d median %d max %d"
+              % (len(openings), os.path.basename(args.book_openings), lens[0],
+                 lens[len(lens) // 2], lens[-1]), flush=True)
+    else:
+        openings = [(f, []) for f in book]
     test = Sprt(args.elo0, args.elo1, args.alpha, args.beta)
     done = set()
     replayed = 0
@@ -409,7 +479,10 @@ def main():
                 + (" kat=BYPASSED" if args.skip_kat else " kat=enforced")
                 + " require_a=%r require_b=%r" % (list(args.require_build_a or []), list(args.require_build_b or []))
                 + " min_games=%d" % args.min_games
-                + (" kat_nodes=%d" % args.kat_nodes if not args.skip_kat else ""))
+                + (" kat_nodes=%d" % args.kat_nodes if not args.skip_kat else "")
+                + (" book_openings=%s count=%d max=%d" % (os.path.basename(args.book_openings),
+                                                          args.book_opening_count, args.book_opening_max)
+                   if args.book_openings else ""))
     print(manifest, flush=True)
     if args.out:
         with open(args.out + ".log", "a") as lf:
@@ -437,7 +510,7 @@ def main():
     t0 = time.time()
     capped = 0
     try:
-        for oi, fen in enumerate(book):
+        for oi, (fen, bline) in enumerate(openings):
             for a_colour in ("white", "black"):
                 if (oi, a_colour) in done:
                     continue

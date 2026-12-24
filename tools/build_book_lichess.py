@@ -93,8 +93,26 @@ def main():
         # FENs must carry it too or the keys never match a position reached by
         # playing moves. python-chess's default omits it; en_passant='fen' keeps
         # it, which is the engine's convention.
+        # the engine encodes castling as the king's target square (e1g1, e1c1),
+        # not as king-takes-rook (e1h1, which is what the explorer returns), so
+        # the book must be written in the engine's form or those entries never
+        # parse and the position silently falls back to a search.
+        def _eng(u):
+            m = chess.Move.from_uci(u)
+            if not board.is_castling(m):
+                return u
+            to = m.to_square
+            if to in (chess.G1, chess.H1):
+                tgt = 'g1'
+            elif to in (chess.C1, chess.A1):
+                tgt = 'c1'
+            elif to in (chess.G8, chess.H8):
+                tgt = 'g8'
+            else:
+                tgt = 'c8'
+            return chess.square_name(m.from_square) + tgt
         lines.append('%s | %s' % (board.fen(en_passant='fen'),
-                                  ' '.join('%s:%d' % (u, g) for u, g in picked)))
+                                  ' '.join('%s:%d' % (_eng(u), g) for u, g in picked)))
         if ply + 2 <= a.max_ply:
             for uci, _ in picked:
                 b2 = board.copy()
