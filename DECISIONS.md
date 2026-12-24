@@ -1055,3 +1055,14 @@ verification remains the finished output.
 
 The 800k insurance run was replaced in place by version 2 with this logging. The
 CLI has no cancel command, so version 1 could not be stopped explicitly.
+
+## One slug per shard, and inputs never go in the working directory (24 December)
+
+`kaggle kernels output` takes an owner/slug and has no version argument, so a
+slug keeps only its latest version's output: replacing a version loses the
+previous one's files. The next labelling run is therefore four kernels under four
+separate slugs, one per 400k range, not four versions of one slug.
+
+Same run: the Stockfish copy and the unzipped positions file move to /tmp
+instead of /kaggle/working. They were 200.9 MB of a ~250 MB committed output and
+they are inputs we already have. Design in `docs/plan_next_labelling_run.md`.
