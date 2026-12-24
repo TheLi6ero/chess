@@ -206,6 +206,12 @@ static void uci_loop(void) {
                 char b[8];
                 move_to_str(&bookmv, b);
                 printf("info string book move %s\n", b);
+                /* a pv line as well: a UCI client that reads the move from the
+                   info pv rather than from bestmove sees no move otherwise, and
+                   that is how the book silently failed to play in the match
+                   harness. depth 0 and a score of 0 say "from the book, not
+                   from a search", which is the truth. */
+                printf("info depth 0 score cp 0 pv %s\n", b);
                 printf("bestmove %s\n", b);
                 fflush(stdout);
             } else if (use_mcts) {

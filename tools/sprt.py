@@ -306,6 +306,11 @@ def main():
     ap.add_argument("--no-sprt", action="store_true", help="play the games and report score/elo only, no early stop")
     ap.add_argument("--replay", action="store_true", help="feed the games already in --out through the LLR before playing more")
     ap.add_argument("--hash", type=int, default=128)
+    ap.add_argument("--book-file-a", default="",
+                    help="engine's own opening book (UCI BookFile) for side A; empty means no book, "
+                         "which is the default so a match cannot use a book by accident")
+    ap.add_argument("--book-file-b", default="",
+                    help="engine's own opening book (UCI BookFile) for side B")
     ap.add_argument("--maxply", type=int, default=300)
     ap.add_argument("--elo0", type=float, default=0.0)
     ap.add_argument("--elo1", type=float, default=5.0)
@@ -335,6 +340,12 @@ def main():
         limit = chess.engine.Limit(time=args.movetime)
     opts = dict(DEFAULT_OPTIONS)
     opts["Hash"] = args.hash
+    opts_a = dict(opts)
+    opts_b = dict(opts)
+    if args.book_file_a:
+        opts_a["BookFile"] = args.book_file_a
+    if args.book_file_b:
+        opts_b["BookFile"] = args.book_file_b
 
     book = load_book(args.book, args.book_limit, args.seed)
     test = Sprt(args.elo0, args.elo1, args.alpha, args.beta)
@@ -432,8 +443,8 @@ def main():
                     continue
                 # Fresh processes for every game: a clean transposition table and
                 # no state carried over, which is what ucinewgame is for.
-                ea = open_engine(args.a.split(), opts)
-                eb = open_engine(args.b.split(), opts)
+                ea = open_engine(args.a.split(), opts_a)
+                eb = open_engine(args.b.split(), opts_b)
                 white, black = (ea, eb) if a_colour == "white" else (eb, ea)
                 try:
                     extra = {}
