@@ -809,3 +809,74 @@ stated depth. The control arm for it already exists and is trained: 5 epochs on
 the same 1,599,986 positions with the static-eval labels, train mse 0.11573,
 validation 0.12186.
 
+## Distillation v2: Stockfish search at depth 13, pre-registered (24 December)
+
+Full text in `docs/prereg_distill_sf_search13_v2.md`. Teacher Stockfish 19 search
+at depth 13, verified to differ from the current teacher before any labelling was
+spent: on 200 positions, r 0.9233 and mean absolute difference 130.3 cp against
+the labels the net was trained on, with zero positions identical. That check is
+now a required step, because v1 died of its absence.
+
+Everything else is v1's shape, unchanged: 1,599,986 positions (every fifth row of
+the v3 training split, disjoint by game from validation and test), the student
+unchanged, the control arm reused from the run already trained (train mse 0.11573,
+validation 0.12186), SPRT H0 0 against H1 +15 with a 1,200-game cap, the reported
+figure from the fixed sample, keep only if the SPRT accepts and the point estimate
+is at least +10, revert on rejection or an undecided cap.
+
+Cost, measured: depth 13 is 11.3 ms per position, 89 positions per second on one
+core, so the training split is about 5.0 hours of labelling and the validation
+split about 37 minutes. Training about 5 minutes. The match is the long pole at
+about 2 hours 40 minutes.
+
+## The opening book: Lichess masters, 2200+ by construction (24 December)
+
+The book is built from `https://explorer.lichess.ovh/masters`, the Lichess
+masters database, which contains only games by players rated 2200 or above, so the
+rating filter is the source rather than a threshold applied afterwards. Each
+position's moves come with their game counts, and the game count is the weight, so
+the book carries real frequencies rather than uniform choices. The book is a
+derived work of aggregate statistics, not of the games.
+
+Built breadth-first to 12 plies, keeping at most four moves per position and only
+moves with at least 50 games, one request per second, every response cached so the
+crawl is deterministic and resumable. The output is the engine's own format,
+`<fen> | e2e4:12345 d2d4:6789`, which is what `src/book.c` reads and which is off
+unless a BookFile is given.
+
+The book is opening preparation, not strength: its gain is measured against
+opponents without it, so it never enters the bank figure.
+
+## The book is built, and the engine was not consulting it (24 December)
+
+Book: `tools/book/lichess_masters_2200_12ply.txt`, 1,586 positions, 142,595
+bytes, built from `https://explorer.lichess.ovh/masters` (the Lichess masters
+database, 2200+ by construction) breadth-first to 12 plies, at most four moves
+per position, only moves with at least 50 games, one request per second, 1,692
+positions visited in 13.6 minutes, every response cached under /tmp/book_cache so
+the crawl is reproducible. Weights are game counts. It is opening preparation and
+never enters the bank figure.
+
+**The failure that mattered.** The book loaded and returned a move from the start
+position, but returned nothing after `position startpos moves e2e4 e7e5`, while
+the same position given as a FEN hit. So it was loaded and not consulted for any
+position reached by playing moves, which is every position in a real game, and it
+would have looked like it worked. That is exactly the failure mode that makes a
+loaded-but-unused book worse than no book.
+
+The cause is the en-passant convention. The engine's own move path sets the
+en-passant square after every double pawn push whether or not a capture is legal,
+and that square is in the Zobrist key; python-chess's default FEN omits the square
+when no capture is legal. So the book's keys and the engine's keys agreed only for
+positions set from a FEN. The fix is on the book side: `board.fen(en_passant='fen')`
+keeps the square, which is the engine's convention. Verified after the fix: after
+1.e4 e5 the book returns g1f3, and after 1.d4 d5 2.c4 it returns c7c6.
+
+**The engine side is left alone for now, and it is a real question.** The standard
+convention, which the TT also wants, is to set the en-passant square only when a
+capture is legal, so that two otherwise identical positions share a TT entry. The
+engine does not do that. Changing it changes the search's key and is therefore a
+strength change that needs a match, not a tidy-up to slip in beside a book.
+Recorded as an open item, with the book worked around rather than the engine
+changed.
+
