@@ -293,6 +293,31 @@ If this were a fixed-node match the threshold would have to be different and the
 speed conversion would have to be done separately. Do not apply -10 to a
 node-limited result.
 
+## The 24 December cut: data to 8.4M and bucketing, H2 deferred
+
+Decided at 4:31 AM on the user's approval, and recorded with its reasoning so
+the cut is defensible later rather than a preference.
+
+H2 of 8 costs 26.4 hours across a 4.2M screen and an 8.4M confirmation, for an
+expected zero Elo. Data to 8.4M and king bucketing at 8.4M cost about 40 hours
+between them for an expected plus 20 to plus 40 each. Capacity is also the one
+category in our base rates with no evidence either way: tuning is zero for five,
+architectural is one for one, data is two for two, so the conservative
+assumption for a capacity reduction is zero until something shows otherwise.
+
+The deferral is scoped: H2 of 8 deferred here is a 768-feature question at 18.5
+positions per parameter. On a bucketed net the parameter count is four times
+larger at 10.6 positions per parameter, so H2 of 8 there is a different question
+in a different context and gets its own test if it is ever run. It is not a
+standing obligation that follows the project into a bucketed net.
+
+One correction to the reasoning, for the record: the argument that H2 of 8's
+speed headroom would not convert because training rather than eval time is the
+bottleneck is true of the roadmap's wall clock but is not why H2 of 8 is
+expected near zero. At fixed time the speed is already spent against the lost
+capacity inside the match itself. Same conclusion, sounder reason, and it stops
+anyone later concluding that engine speed does not matter.
+
 ## The base rate, so a zero is read correctly
 
 Across this project the incremental evaluation tweaks are zero for five: the
