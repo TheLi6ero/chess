@@ -1103,3 +1103,20 @@ the input lookup is part of what gets checked when a kernel's logging or file
 placement changes, because that is the change that broke it: the same lookup had
 a `ctl_train.txt` fallback in the two earlier kernels and I dropped it while
 rewriting for /tmp placement.
+
+## Concurrent kernels share the account's CPU, and a run projected over ten hours is reported before it starts (24 December)
+
+Three kernels ran at once: the original 1.6M, the 800k insurance run, and the
+fixed 1.6M. The fixed run's own log shows about 10 positions per second per
+shard, ETA 634 to 659 minutes, against 35 to 43 per second per shard for a kernel
+running alone. Measured and excluded as causes: the mate fix (a string compare per
+info line), per-row `out.flush()` (1.0 percent, measured locally, identical
+output), and transposition-table clearing (not present: `ucinewgame` appears
+nowhere in the pushed code, and defect B was deliberately left unfixed). What is
+left is CPU: twelve Stockfish processes across three sessions, and a factor of
+3.5 is what sharing one session's four cores three ways looks like.
+
+Rule from now on: at most one labelling kernel at a time, and any run whose
+printed ETA implies more than ten hours is reported before it continues, because
+eleven hours against a twelve hour session cap is a coin flip and a smaller
+guaranteed artifact is worth more.
