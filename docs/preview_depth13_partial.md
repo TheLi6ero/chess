@@ -46,3 +46,32 @@ The local sandbox pauses between turns, so the match only accumulates while a
 call is running: about 25 games per call, not a continuous run. Whatever it
 reaches is reported as preliminary with its interval, and the full-file match
 supersedes it.
+
+## Three teachers, 24 December 19:35
+
+Same 432,442 training rows, same seed, same 5 epochs, all measured on the same
+20,000 held-out rows against the **depth-13 target**:
+
+| teacher | correlation | MAE |
+| --- | --- | --- |
+| Stockfish static | 0.837 | 265.3 cp |
+| Stockfish depth 5 | 0.875 | 245.6 cp |
+| Stockfish depth 13 | 0.893 | 241.7 cp |
+
+Depth 5 reaches almost the depth-13 fit (245.6 against 241.7) for a fraction of
+the labelling cost: 452,442 positions in about four and a half minutes at 1,700 a
+second, against roughly three hours for the same rows at depth 13 on Kaggle.
+
+## What the play test has said so far
+
+Depth 13 against the static control, stopped at 133 games to free the cores:
+131 games, W 12 D 61 L 58, score 32.4 percent, **-127 Elo, 95 percent interval
+-159 to -95**, LLR -2.40 against H1 = +15, bound -2.944 not reached.
+
+Depth 5 against the static control: started 19:36, cap 500, replay on, unfinished.
+
+Two explanations were offered for the depth-13 loss and neither is established:
+data thinness (432,000 rows) and double counting (a search result as a static
+evaluation target, so the engine's own search adds depth on top of a teacher that
+already contains it). The fit numbers do not separate them. Only the play test
+does, and it needs a few hundred games.
