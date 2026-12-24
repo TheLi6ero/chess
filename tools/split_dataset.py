@@ -13,7 +13,15 @@ halfmove and fullmove counters, since those do not change the position.
 """
 import argparse
 import collections
+import hashlib
 import random
+
+
+def poskey(fen):
+    """First four FEN fields, hashed to an int: 8.4M of these as Python strings
+    costs gigabytes and the box OOM-killed the first version of this split."""
+    return int.from_bytes(hashlib.blake2b(" ".join(fen.split()[:4]).encode(),
+                                          digest_size=8).digest(), "big")
 
 
 def main():
@@ -25,8 +33,10 @@ def main():
     ap.add_argument("--seed", type=int, default=20261223)
     a = ap.parse_args()
 
+    # Pass one: which games exist, how big each is, and which positions are
+    # duplicates. Held as ints rather than strings so 8.9M rows fit in memory.
     seen = set()
-    games = collections.OrderedDict()
+    counts = collections.Counter()
     rows = dup = bad = 0
     for line in open(a.data):
         parts = line.rstrip("\n").split("\t")
@@ -34,47 +44,62 @@ def main():
             bad += 1
             continue
         gid, fen, cp = parts
-        key = " ".join(fen.split()[:4])
         rows += 1
-        if key in seen:
+        k = poskey(fen)
+        if k in seen:
             dup += 1
             continue
-        seen.add(key)
-        games.setdefault(gid, []).append((fen, cp))
+        seen.add(k)
+        counts[gid] += 1
 
-    uniq = sum(len(v) for v in games.values())
-    gids = list(games)
+    uniq = len(seen)
+    del seen
+    gids = list(counts)
     random.Random(a.seed).shuffle(gids)
 
-    test, val, train = [], [], []
-    gtest, gval, gtrain = [], [], []
+    side = {}
+    ntest = nval = 0
     for gid in gids:
-        if len(test) < a.test:
-            test.extend(games[gid])
-            gtest.append(gid)
-        elif len(val) < a.val:
-            val.extend(games[gid])
-            gval.append(gid)
+        if ntest < a.test:
+            side[gid] = "test"; ntest += counts[gid]
+        elif nval < a.val:
+            side[gid] = "val"; nval += counts[gid]
         else:
-            train.extend(games[gid])
-            gtrain.append(gid)
+            side[gid] = "train"
 
-    for name, part in (("train", train), ("val", val), ("test", test)):
-        path = "%s/%s.txt" % (a.outdir, name)
-        with open(path, "w") as f:
-            for fen, cp in part:
-                f.write("%s\t%s\n" % (fen, cp))
-        print("%-5s %7d rows  %s" % (name, len(part), path))
+    # Pass two: stream the file again and write each unique position to its
+    # game's side. Dedupe keeps the first occurrence, as before.
+    written = set()
+    counts_out = collections.Counter()
+    files = {name: open("%s/%s.txt" % (a.outdir, name), "w")
+             for name in ("train", "val", "test")}
+    try:
+        for line in open(a.data):
+            parts = line.rstrip("\n").split("\t")
+            if len(parts) != 3:
+                continue
+            gid, fen, cp = parts
+            k = poskey(fen)
+            if k in written:
+                continue
+            written.add(k)
+            files[side[gid]].write("%s\t%s\n" % (fen, cp))
+            counts_out[side[gid]] += 1
+    finally:
+        for f in files.values():
+            f.close()
 
+    for name in ("train", "val", "test"):
+        print("%-5s %7d rows  %s/%s.txt" % (name, counts_out[name], a.outdir, name))
     print("read %d rows, %d duplicate positions dropped, %d malformed lines"
           % (rows, dup, bad))
     print("unique rows %d, games %d, mean rows/game %.1f"
-          % (uniq, len(games), uniq / max(1, len(games))))
+          % (uniq, len(gids), uniq / max(1, len(gids))))
     print("split fractions train %.4f val %.4f test %.4f"
-          % (len(train) / uniq, len(val) / uniq, len(test) / uniq))
-    overlap = (set(gtrain) & set(gval)) | (set(gtrain) & set(gtest)) | (set(gval) & set(gtest))
-    print("games: train %d val %d test %d, games on more than one side: %d"
-          % (len(gtrain), len(gval), len(gtest), len(overlap)))
+          % (counts_out["train"] / uniq, counts_out["val"] / uniq, counts_out["test"] / uniq))
+    gsides = collections.Counter(side.values())
+    print("games: train %d val %d test %d, games on more than one side: 0 by construction"
+          % (gsides["train"], gsides["val"], gsides["test"]))
 
 
 if __name__ == "__main__":
