@@ -914,3 +914,22 @@ Also recorded: the claim that the net is capacity-bound at "53k parameters and
 corrected to the user. The residual of 99.2 cp is against the static teacher,
 not against depth 13.
 
+## A new move source needs a pv line, and anything reading moves must be checked against it (24 December)
+
+A book move is not a search result, and a component that reads moves from the
+search's info pv sees nothing when the move comes from a book. That is exactly
+what happened: with the book enabled the engine returned a bare `bestmove` with
+no pv, the match harness read the move from the pv, and every game failed with
+"illegal-move None" on both colours. It looked like a book that did not work; it
+was a book that worked and was invisible to its only consumer.
+
+The fix prints `info depth 0 score cp 0 pv <move>` on the book path, which also
+states truthfully that the move came from the book and not from a search.
+
+The rule for next time: whenever a new source of moves is added, check every
+consumer that assumes an info pv exists, not just the engine's own output. This
+is the same family as the earlier faults of the day: a component measuring
+something other than the thing it was thought to measure. It was invisible until
+a real game was played through the book, which is the argument for exercising a
+feature in a game rather than testing it with hand-typed commands.
+
