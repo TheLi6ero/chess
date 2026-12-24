@@ -750,3 +750,62 @@ the interval) and records the bucketing sigma as unreproduced and unverified
 until someone finds the method that produced it. The bucketing point estimate
 and its sign do reproduce from the rows.
 
+## Distillation from Stockfish static evaluation: pre-registered (24 December)
+
+The full pre-registration is `docs/prereg_distill_sf_static_v1.md`. Its shape, so
+the record carries it without opening the file:
+
+- Teacher: Stockfish 19 (md5 bf0d994cd40282eb56308d334cbfcdd9), static evaluation
+  only, side-to-move relative, clipped to +-3000 cp, which is the range of the
+  labels the current net was trained on.
+- Student: unchanged, 205,089 parameters, one bucket, same trainer, same epochs,
+  same learning rate, same seeds.
+- Positions: every fifth row of the v3 training split, 1,599,986 positions,
+  disjoint by game from validation and test; validation relabelled by the same
+  teacher; the test split untouched.
+- Control arm: the same positions, the same schedule, the existing labels. Without
+  it the comparison is confounded with the reduction from 8.0M positions to 1.6M.
+- Decision: SPRT H0 = 0 against H1 = +15 with a 1,200-game cap, the reported
+  figure from the fixed sample, keep only if the SPRT accepts and the point
+  estimate is at least +10, revert on rejection or an undecided cap. 1,200 games
+  is about 1 sigma 10 Elo at the measured variance; a true +15 reaches the bound
+  at about 1,100 games and a true +5 never does.
+
+Cost measured, not estimated: labelling runs at 20,400 positions per second on
+one Stockfish process, so the whole sample is about 90 seconds.
+
+## Distillation v1 is void: the teacher was already the teacher (24 December)
+
+The pre-registration was written and the labelling was done before any training,
+and the first check on the labels ended it. Our existing dataset labels against
+Stockfish static evaluation on the same positions, 50,000 rows: 47,414
+bit-identical, maximum difference 1 cp, mean absolute difference 0.05 cp,
+r 1.0000. `tools/gen_dataset.py` labels every position with Stockfish's static
+evaluation, so "our own search evaluation" was Stockfish's static evaluation.
+
+Both arms of the pre-registered comparison were therefore the same data. Nothing
+was measured, no match was run, and v1 is recorded as void rather than as a null.
+
+**A sign fault found on the way.** The first labeller wrote side-to-move relative
+labels. The data files are white-relative and `train_nnue.c` flips them to
+side-to-move relative itself (line 381), so with both flips half the labels were
+inverted. The symptom was a net that could not learn at all: training mse equal
+to the target variance, unchanged across three epochs, and every second-layer
+unit at zero (max h2 0.0, against 43.3 for the control arm on the same positions,
+same schedule, same init seed 7). The diagnosis came from that h2 number, not
+from the loss. The rule: when a net learns nothing, check the target's sign
+against the trainer's own convention before touching the learning rate, and check
+whether the second layer is alive before reading anything into the loss.
+
+**What remains, priced by measurement on this machine.** Stockfish search labels,
+one process, one core, 100 positions from the training split:
+
+    depth 10   2.9 ms per position   350 positions per second   1.5M = 1.2 hours
+    depth 14  25.1 ms per position    40 positions per second   1.5M = 10.5 hours
+
+A v2 pre-registration, if it is wanted, keeps the control arm, the positions and
+the decision rule unchanged and changes only the teacher to Stockfish search at a
+stated depth. The control arm for it already exists and is trained: 5 epochs on
+the same 1,599,986 positions with the static-eval labels, train mse 0.11573,
+validation 0.12186.
+
