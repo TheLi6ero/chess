@@ -291,6 +291,12 @@ def main():
                          "by a script rather than asserted in prose")
     ap.add_argument("--require-md5-b", default="",
                     help="md5 binary B must have")
+    ap.add_argument("--kat-nodes", type=int, default=2000,
+                    help="node limit for the known-answer test. The default 2000 is enough for a "
+                         "plain net to win all 20 games against a random mover; an engine whose "
+                         "eval is costlier per node can draw one at that depth, which fails the "
+                         "gate for a reason that is about depth and not about orientation, so the "
+                         "value used is recorded in the manifest")
     ap.add_argument("--skip-kat", action="store_true",
                     help="do not run the known-answer test first; only for debugging the KAT itself")
     ap.add_argument("--test-side", choices=["a", "b"], default="b",
@@ -391,7 +397,8 @@ def main():
                    args.movetime, args.tc, args.hash, args.max_games)
                 + (" kat=BYPASSED" if args.skip_kat else " kat=enforced")
                 + " require_a=%r require_b=%r" % (list(args.require_build_a or []), list(args.require_build_b or []))
-                + " min_games=%d" % args.min_games)
+                + " min_games=%d" % args.min_games
+                + (" kat_nodes=%d" % args.kat_nodes if not args.skip_kat else ""))
     print(manifest, flush=True)
     if args.out:
         with open(args.out + ".log", "a") as lf:
@@ -406,7 +413,8 @@ def main():
             mf.write(manifest + "\n")
     if not args.skip_kat:
         kat = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "kat_sprt.py"),
-                              "--engine", args.b, "--test-side", args.test_side],
+                              "--engine", args.b, "--test-side", args.test_side,
+                              "--nodes", str(args.kat_nodes)],
                              capture_output=True, text=True)
         print(kat.stdout.strip(), flush=True)
         if kat.returncode != 0:
