@@ -1120,3 +1120,31 @@ Rule from now on: at most one labelling kernel at a time, and any run whose
 printed ETA implies more than ten hours is reported before it continues, because
 eleven hours against a twelve hour session cap is a coin flip and a smaller
 guaranteed artifact is worth more.
+
+## Labelling throughput, measured rather than projected (24 December)
+
+The pre-registration's cost figure was 11.3 ms per position, 89 positions per
+second on one core, measured earlier on the same day. It no longer reproduces
+anywhere.
+
+Measured now, on the same 300 positions, runs alternated, two repeats:
+
+- old labeller, this sandbox: 47.9 and 48.3 positions per second
+- new labeller, this sandbox: 50.7 and 46.9
+- new labeller without the per-row flush: 51.0 and 48.2
+- the same binary on Kaggle, single process, probe kernel with four variants:
+  17.0, 17.2, 17.1, 17.2 positions per second across output filesystem, flush
+  and parser variants, all within 1.2 percent
+
+So the code changes cost nothing measurable, the output filesystem costs nothing,
+and Kaggle's core delivers about a third of what this sandbox delivers: 58
+milliseconds per position against 20.
+
+Four shards on one Kaggle session give 40 positions per second in total, which is
+2.3x the single-process rate, not 4x. At that rate 1,599,986 positions is 11.1
+hours against a 12 hour session cap.
+
+The lesson is the same one that has recurred all day: a carried-forward
+throughput number is a premise, and it has to be re-measured before a run is
+planned around it. The 43 per second per shard that the fixed run was judged
+against was never measured at all.
