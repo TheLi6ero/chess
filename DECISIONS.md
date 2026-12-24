@@ -1148,3 +1148,32 @@ The lesson is the same one that has recurred all day: a carried-forward
 throughput number is a premise, and it has to be re-measured before a run is
 planned around it. The 43 per second per shard that the fixed run was judged
 against was never measured at all.
+
+## This machine has one core, and the trainer's throughput does not reproduce (24 December)
+
+Two measurements that cost a night of the full-file match, recorded so that the
+next run plans around them instead of rediscovering them.
+
+**One core.** `nproc` reports 1, and the load average with a single trainer
+running is 0.74. Every plan today that assumed four games in parallel on this
+machine assumed four cores that do not exist. Four processes on one core share
+it, so parallelism buys nothing here: a 1,200-game match at 0.1 s a move is
+about 11 s of CPU per game, roughly 3.7 hours, however many processes are
+started. The four-process runner is still correct, and it is what makes the
+match work on a multi-core machine; on this one it is a queue, not a speedup.
+
+**The trainer's rate does not reproduce.** Measured alone, with nothing else
+running, the trainer does 667 positions a second: 7.9 million steps is 3.3 hours
+per net. At 11:02 this morning the same binary on the same machine trained a net
+on the same 1,599,986 rows in what looked like six minutes, which is about 6,000
+positions a second. The two differ by a factor of nine and the cause is not
+known. The six-minute figure was never a measurement of training at all: it was
+the gap between the label file's mtime and the net's mtime, and training almost
+certainly started before the first of those. So the figure to plan on is 667
+positions a second, and any future claim about training speed has to come from
+the trainer's own progress lines.
+
+Consequence: the pre-registered full-file match needs about 4.1 hours of CPU to
+train both nets and about 3.7 hours to play, and this sandbox kills background
+processes when it restarts, so the wall time is longer than the CPU time. It is
+an overnight job, not an evening one.
