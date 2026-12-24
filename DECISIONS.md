@@ -1007,3 +1007,33 @@ The rule, to be applied before any new source of moves is trusted:
 4. When a new move source is added, check every consumer that assumes an `info`
    pv exists.
 
+
+## An 800k depth-13 labelling run runs alongside the 1.6M one (24 December)
+
+The planned run is 1,599,986 positions in a single Kaggle session that cannot be
+watched and whose output is not guaranteed if it is killed at the 12 hour limit.
+A second run labels 799,993 positions, every second row of the same file, so its
+labels are a subset of the planned run's labels and its positions are a strict
+subset of the planned positions (checked: 0 rows outside the 1.6M set). It also
+happens to be the 800k rung the data ladder needs.
+
+Recorded in `docs/deviation_label13_800k.md`. The point that matters: the 800k
+file is insurance, not the experiment. Training the first depth-13 net on it
+would be a deviation from `prereg_distill_sf_search13_v2.md` that the user
+decides, not a silent fallback.
+
+## The next labelling run is split into kernels, not one monolith (24 December)
+
+A single 1.6M-position session has two failure modes we cannot see: no live
+progress, and all-or-nothing output. The next run is four kernels of about 400k
+positions each, one per shard. Each finishes in roughly 35 to 40 minutes, each
+reports COMPLETE on its own, and each completed kernel's output is retrievable
+and usable as the next kernel's input. A kill then costs one shard instead of
+everything, and progress is visible from outside as kernels complete.
+
+The other half of the fix is checkpointing during a run: with internet enabled
+and the API token stored as a Kaggle Secret, the kernel can push a rolling
+directory of finished shard files to a private dataset with
+`kaggle datasets version` every 15 minutes, so a killed run leaves its partial
+labels on Kaggle. Today's kernel cannot do this: its metadata has
+`enable_internet: false`.
