@@ -2709,3 +2709,44 @@ flipped. The reference build is classical v4 plus the taper flags and `-DFUTILIT
 enforces the flags from the binary itself. The net is `src/nnue_weights_v2.h`, the previous 2.5M
 weights are kept at `/tmp/nnue/nnue_weights_v2_25m.h` and the build is reproducible from
 `tools/gen_nnue_v2_trained.py`.
+
+## King bucketing at 8.4M: better fit, no Elo, and why
+
+Four king buckets on the 8.4M dataset, which was generated and split for this
+test specifically because the earlier bucketing attempt was data-starved.
+
+    dataset     8,934,982 rows, 8,400,000 unique, 98,902 games at 84.9 rows/game
+    split       train 7,999,929, validation 200,038, test 200,033, 0 games on two sides
+    shape       4 buckets x 768 features -> 256 -> 16 -> 1, 794,913 parameters
+    data        10.06 positions per parameter
+    epochs      ep3 0.12465/0.13020, ep4 0.11006/0.11591, ep5 0.10199/0.11327
+    heldout     r 0.967, MAE 99.8 cp   (plain 4.2M net: r 0.966, MAE 101.9)
+    engine      r 0.9702, MAE 98.5 cp on 2000 fresh positions (plain: 0.9660, 101.9)
+    quantised   float vs integer r 0.999034, MAE 14.32 cp (plain: 0.999660, 8.13)
+
+Match, 0.1 s/move, 4000 book openings, fixed 400-game sample, both sides with
+futility on, KAT gate at 5000 nodes:
+
+    bucketed 88 W / 220 D / 92 L, 49.50 percent
+    modeled -3.5 Elo, 1 sigma 8.7, 95 percent interval -20.9 to +13.9
+    nodes/move 98,642 v 104,015 (5.2 percent fewer), depth/move 9.420 v 9.503
+
+The fit gain is real and small; the evaluation cost is real and cancels it. This
+is a null on Elo at this cost structure, not a verdict on bucketing: the data
+axis is spent, evaluation cost is a new axis with its own hypothesis to test, and
+the quantisation loss is recorded as a known defect rather than a rescue.
+
+Three engineering changes came out of the run and are kept:
+
+- the bucketed shape in the trainer, the header generator and the engine, with
+  the bucket part of the accumulator's identity so a king move rebuilds that
+  perspective rather than patching it. NN_BUCKETS of 1 is bit-identical to the
+  pre-bucket engine on 150 positions.
+- `split_dataset.py` rewritten to stream: the first version held 8.9M rows as
+  Python strings and was OOM-killed twice with no output.
+- `sprt.py --kat-nodes`, recorded in the manifest. The KAT's default 2000 nodes
+  failed this net on one draw against a random mover (19.5 of 20, LLR +1.50,
+  orientation correct) and passes at 5000; the gate configuration is now part of
+  the record rather than an invisible default.
+
+Rows and manifest: `tools/results/bucket400.jsonl` and `.manifest`.

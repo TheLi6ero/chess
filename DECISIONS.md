@@ -318,6 +318,45 @@ expected near zero. At fixed time the speed is already spent against the lost
 capacity inside the match itself. Same conclusion, sounder reason, and it stops
 anyone later concluding that engine speed does not matter.
 
+## King bucketing at 8.4M: a null on Elo at this cost structure
+
+Four buckets, 794,913 parameters, 10.06 positions per parameter, 5 epochs on the
+8.0M training split. Epoch 5 train 0.10199, validation 0.11327, heldout on
+200,038 rows r 0.967 and MAE 99.8 cp, against the plain 4.2M net's 0.10368 /
+0.11539 and r 0.966 / 101.9. Through the engine, r 0.9702 and MAE 98.5 cp on
+2000 fresh positions against 0.9660 and 101.9 for the plain net. The fit gain is
+real and it is small.
+
+Match, standard protocol at 0.1 s/move, 4000 book openings, fixed 400-game
+sample, no SPRT, both sides with futility on:
+
+    bucketed 88 W / 220 D / 92 L, 49.50 percent
+    modeled -3.5 Elo, 1 sigma 8.7, 95 percent interval -20.9 to +13.9
+    nodes/move 98,642 against 104,015, so 5.2 percent fewer
+    depth/move 9.420 against 9.503, so 0.083 ply less
+
+So the evaluation cost is real and roughly cancels the fit gain. This is a null
+on Elo at this cost structure, which is narrower than a verdict on the idea: the
+net fits better and plays no better because at fixed time the four-times-larger
+first-layer table costs nodes and depth. The data axis is spent and there is no
+deferral on it: the data-starvation explanation was tested at the highest volume
+in the plan and failed.
+
+**A new axis, not a continuation.** Evaluation cost is now the thing standing
+between the fit and the score, and a test of bucketing with a cheaper evaluation
+is a new hypothesis with its own pre-registration, the same way H2 of 8 on a
+bucketed net would have been a new question rather than the old deferral. Nobody
+should read this null as closed forever, and nobody should re-run the same test
+and call it a deferral.
+
+**Quantisation is a known defect, not a rescue.** Four buckets means four times
+the dynamic range in W1 against the same int8 budget, so float-to-integer
+r 0.999034 and MAE 14.32 cp against the plain net's 0.999660 and 8.13 is
+arithmetic rather than bad luck. It is recorded as a defect and not as a
+promising follow-on: the fit advantage being defended is two centipawns of MAE
+and the cost to overcome is a 5 percent node deficit plus the depth it costs, so
+even perfect quantisation is unlikely to close that.
+
 ## The base rate, so a zero is read correctly
 
 Across this project the incremental evaluation tweaks are zero for five: the
