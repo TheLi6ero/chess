@@ -60,3 +60,41 @@ split about 37 minutes. Training is 5 epochs over 1.6M positions, about 5 minute
 
 Any depth other than 13, any change to the student, any change to the search, and
 any change to the book or the tablebases.
+
+## Amendment 1 (24 December, after 282,734 local labels were analysed, before any net was trained)
+
+**Mate scores are stored as +-3000.** The original labeller read only `score cp`
+lines. A position whose depth-13 score is a forced mate therefore stored either 0
+(the mate was found at every depth) or the last centipawn score from a shallower
+depth. Measured on 2,000 random rows of the local file: **127 rows, 6.350 percent
+(95 percent interval 5.28 to 7.42)**, are mate positions at depth 13, and all 127
+change value under the fix. The examples are compressed rather than wrong-signed:
+a position where black mates in 2 stored -1485, one where white mates in 9 stored
++872, one where black mates in 1 stored 0.
+
+Mate rows are **kept**, not dropped: they are the positions where the score
+matters most, and dropping 6 percent of them would bias the set. The mate rate is
+measured on the whole file by counting rows at exactly +3000 and -3000 and
+printed in the run summary, so the fix is measured rather than assumed.
+
+**Consequence for the teacher comparison.** 6.35 percent of the labels move by
+hundreds of centipawns, all of them in the decisive region, so any MAE figure
+against the static teacher is now a mixture of the teacher difference and this
+correction.
+
+## Amendment 2 (24 December): verification is a tolerance, not exact agreement
+
+The original said the labels would be spot-checked against local labels for exact
+agreement. That check can never pass, and the promise was wrong. Stockfish's
+depth-13 score depends on the transposition table, so it depends on which
+positions were searched before it in the same process: on 6 test positions,
+labelled cold and then warm after 500 unrelated positions, all 6 changed, by up
+to 67 centipawns. Two runs over the same rows in different orders disagree by a
+mean absolute difference of about 40 centipawns on a 50-row sample.
+
+The check is therefore: same 200 rows, **mean absolute difference under 100
+centipawns and correlation above 0.99**. Rows where one file is a mate score and
+the other is not are expected to differ by the full clip and are counted
+separately, not treated as failures.
+
+This is a property of fixed-depth search, not an error to fix.

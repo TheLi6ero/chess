@@ -1066,3 +1066,26 @@ separate slugs, one per 400k range, not four versions of one slug.
 Same run: the Stockfish copy and the unzipped positions file move to /tmp
 instead of /kaggle/working. They were 200.9 MB of a ~250 MB committed output and
 they are inputs we already have. Design in `docs/plan_next_labelling_run.md`.
+
+## Mate scores are stored as +-3000, and verification is a tolerance (24 December)
+
+Two amendments to `prereg_distill_sf_search13_v2.md`, both written before any
+net was trained and after analysing 282,734 local labels.
+
+Mate handling: the labeller read only `score cp`, so a position whose depth-13
+score was a forced mate stored 0 or a compressed centipawn value from a shallower
+depth. 127 of 2,000 random rows (6.350 percent, 95 percent interval 5.28 to 7.42)
+are mate positions, and all of them change under the fix. Mate rows are kept, not
+dropped, and the mate rate is measured on the whole file by counting rows at
+exactly +3000 and -3000.
+
+Verification: exact agreement between two label files is impossible, because
+Stockfish's depth-13 score depends on the transposition table and therefore on
+search history (6 of 6 test positions changed after 500 unrelated searches, by up
+to 67 cp; two runs differ by about 40 cp mean absolute difference). The check is
+now mean absolute difference under 100 cp and correlation above 0.99 on the same
+200 rows, with mate-versus-centipawn disagreements counted separately.
+
+The fixed labeller runs as `theli6ero/chess-distill-label13-fixed`, a new slug
+because a slug keeps only its latest version's output. The three earlier runs are
+backups and their labels carry defect A.
