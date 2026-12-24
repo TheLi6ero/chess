@@ -1089,3 +1089,17 @@ now mean absolute difference under 100 cp and correlation above 0.99 on the same
 The fixed labeller runs as `theli6ero/chess-distill-label13-fixed`, a new slug
 because a slug keeps only its latest version's output. The three earlier runs are
 backups and their labels carry defect A.
+
+## The dataset's positions file is called `positions.txt/ctl_train.txt` (24 December)
+
+Uploading `positions_stride5.txt.gz` produced a file whose name literally contains
+a slash: `positions.txt/ctl_train.txt`, 97,686,126 bytes. A kernel that looks only
+for `positions.txt.gz` or `positions.txt` finds nothing and dies with
+`missing input files: positions=None`, which is what killed version 1 of
+`chess-distill-label13-fixed` one second in.
+
+The rule: any kernel reading that dataset must accept `ctl_train.txt` as well, and
+the input lookup is part of what gets checked when a kernel's logging or file
+placement changes, because that is the change that broke it: the same lookup had
+a `ctl_train.txt` fallback in the two earlier kernels and I dropped it while
+rewriting for /tmp placement.
