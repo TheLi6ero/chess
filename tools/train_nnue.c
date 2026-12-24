@@ -36,6 +36,12 @@
 #ifndef H2
 #define H2 16
 #endif
+/* King buckets for the first layer: the feature table is multiplied by NB and a
+   feature is indexed as bucket * IN + feature. NB of 1 is the plain net. */
+#ifndef NB
+#define NB 1
+#endif
+#define INTOT (NB * IN)
 
 static float *W1, *B1, *W2, *B2, *W3, *B3;
 static float *mW1, *vW1, *mB1, *vB1, *mW2, *vW2, *mB2, *vB2, *mW3, *vW3, *mB3, *vB3;
@@ -48,13 +54,13 @@ static void *xalloc(size_t n) { void *p = calloc(n, sizeof(float)); if (!p) { fp
 
 static void init_weights(unsigned seed) {
     srand(seed);
-    W1 = xalloc((size_t)IN * H1); B1 = xalloc(H1);
+    W1 = xalloc((size_t)INTOT * H1); B1 = xalloc(H1);
     W2 = xalloc((size_t)2 * H1 * H2); B2 = xalloc(H2);
     W3 = xalloc(H2); B3 = xalloc(1);
-    for (int i = 0; i < IN * H1; i++) W1[i] = nrm() * (1.0f / sqrtf((float)IN));
+    for (int i = 0; i < INTOT * H1; i++) W1[i] = nrm() * (1.0f / sqrtf((float)IN));
     for (int i = 0; i < 2 * H1 * H2; i++) W2[i] = nrm() * (1.0f / sqrtf((float)(2 * H1)));
     for (int i = 0; i < H2; i++) W3[i] = nrm() * (1.0f / sqrtf((float)H2));
-    mW1 = xalloc((size_t)IN * H1); vW1 = xalloc((size_t)IN * H1);
+    mW1 = xalloc((size_t)INTOT * H1); vW1 = xalloc((size_t)INTOT * H1);
     mB1 = xalloc(H1); vB1 = xalloc(H1);
     mW2 = xalloc((size_t)2 * H1 * H2); vW2 = xalloc((size_t)2 * H1 * H2);
     mB2 = xalloc(H2); vB2 = xalloc(H2);
@@ -63,15 +69,35 @@ static void init_weights(unsigned seed) {
 }
 
 /* active features for one perspective */
+/* The bucket is the perspective's own king, mirrored so that "own half" means
+   the same thing for both colours: quadrant by file half and rank half. */
+static int king_sq(const Position *p, int persp) {
+    for (int sq = 0; sq < 64; sq++) {
+        int pc = p->board[sq];
+        if (pc && PT(pc) == KING && PCCOL(pc) == persp) return sq;
+    }
+    return -1;
+}
+
+static int bucket_of(const Position *p, int persp) {
+    int k = king_sq(p, persp);
+    if (k < 0) return 0;
+    int s = (persp == WHITE) ? k : (k ^ 56);
+    /* masked by NB-1 so NB of 1 gives bucket 0 for every square: the plain net
+       must be bit-identical to what it was before buckets existed */
+    return (((s & 7) >= 4 ? 1 : 0) + (((s >> 3) >= 4) ? 2 : 0)) & (NB - 1);
+}
+
 static int feats(const Position *p, int persp, int *out) {
     int n = 0;
+    int base = bucket_of(p, persp) * IN;
     for (int sq = 0; sq < 64; sq++) {
         int pc = p->board[sq];
         if (!pc) continue;
         int c = PCCOL(pc), t = PT(pc);
         int own = (c == persp) ? 0 : 6;
         int s = (persp == WHITE) ? sq : (sq ^ 56);
-        out[n++] = (own + t - 1) * 64 + s;
+        out[n++] = base + (own + t - 1) * 64 + s;
     }
     return n;
 }
@@ -224,7 +250,7 @@ static double corr(const float *a, const float *b, int n) {
 /* ---- checkpoint: weights, optimiser moments, and where we are ------------ */
 static double wsum(const char *tag) {
     double a = 0, b = 0, c = 0, d = 0;
-    for (int i = 0; i < IN * H1; i++) { a += W1[i]; b += mW1[i]; }
+    for (int i = 0; i < INTOT * H1; i++) { a += W1[i]; b += mW1[i]; }
     for (int i = 0; i < 2 * H1 * H2; i++) c += W2[i];
     for (int i = 0; i < H2; i++) d += W3[i];
     double b1=0,b2=0,b3=0,mb1=0,mb2=0,mb3=0,v2=0,vb2=0,v3=0,vb3=0;
@@ -242,17 +268,17 @@ static void ckpt_save(const char *path, int ep, long pos, double tl, long cnt) {
     if (!path) return;
     FILE *f = fopen(path, "wb");
     if (!f) { fprintf(stderr, "cannot write %s\n", path); return; }
-    int hdr[4] = { IN, H1, H2, 0 };
+    int hdr[4] = { IN, H1, H2, NB };
     long long meta[4] = { (long long)ep, (long long)pos, (long long)step_count, (long long)TOTAL_STEPS };
     fwrite("NNUECK2", 1, 8, f);
     fwrite(hdr, sizeof(int), 4, f);
     fwrite(meta, sizeof(long long), 4, f);
     fwrite(&tl, sizeof(double), 1, f);
     fwrite(&cnt, sizeof(long long), 1, f);
-    fwrite(W1, sizeof(float), (size_t)IN * H1, f);      fwrite(B1, sizeof(float), H1, f);
+    fwrite(W1, sizeof(float), (size_t)INTOT * H1, f);     fwrite(B1, sizeof(float), H1, f);
     fwrite(W2, sizeof(float), (size_t)2 * H1 * H2, f);  fwrite(B2, sizeof(float), H2, f);
     fwrite(W3, sizeof(float), H2, f);                   fwrite(B3, sizeof(float), 1, f);
-    fwrite(mW1, sizeof(float), (size_t)IN * H1, f);     fwrite(mB1, sizeof(float), H1, f);
+    fwrite(mW1, sizeof(float), (size_t)INTOT * H1, f);    fwrite(mB1, sizeof(float), H1, f);
     fwrite(vB1, sizeof(float), H1, f);   /* B1 uses Adam, so its second moment is state too */
     fwrite(mW2, sizeof(float), (size_t)2 * H1 * H2, f); fwrite(mB2, sizeof(float), H2, f);
     fwrite(mW3, sizeof(float), H2, f);                  fwrite(mB3, sizeof(float), 1, f);
@@ -271,19 +297,20 @@ static int ckpt_load(const char *path, int *ep, long *pos, double *tl, long *cnt
         fclose(f); return 0;
     }
     if (fread(hdr, sizeof(int), 4, f) != 4 || fread(meta, sizeof(long long), 4, f) != 4) { fclose(f); return 0; }
-    if (hdr[0] != IN || hdr[1] != H1 || hdr[2] != H2) {
-        fprintf(stderr, "checkpoint dims %d/%d/%d do not match %d/%d/%d, starting fresh\n",
-                hdr[0], hdr[1], hdr[2], IN, H1, H2);
+    if (hdr[0] != IN || hdr[1] != H1 || hdr[2] != H2 || hdr[3] != NB) {
+        fprintf(stderr, "checkpoint dims %d/%d/%d/%d do not match %d/%d/%d/%d, starting fresh\n",
+                hdr[0], hdr[1], hdr[2], hdr[3], IN, H1, H2, NB);
+        fclose(f); return 0;
         fclose(f); return 0;
     }
     double dtl = 0; long long lcnt = 0;
     if (fread(&dtl, sizeof(double), 1, f) != 1 || fread(&lcnt, sizeof(long long), 1, f) != 1) { fclose(f); return 0; }
     *tl = dtl; *cnt = (long)lcnt;
     size_t got = 0;
-    got += fread(W1, sizeof(float), (size_t)IN * H1, f);      got += fread(B1, sizeof(float), H1, f);
+    got += fread(W1, sizeof(float), (size_t)INTOT * H1, f);     got += fread(B1, sizeof(float), H1, f);
     got += fread(W2, sizeof(float), (size_t)2 * H1 * H2, f);  got += fread(B2, sizeof(float), H2, f);
     got += fread(W3, sizeof(float), H2, f);                   got += fread(B3, sizeof(float), 1, f);
-    got += fread(mW1, sizeof(float), (size_t)IN * H1, f);     got += fread(mB1, sizeof(float), H1, f);
+    got += fread(mW1, sizeof(float), (size_t)INTOT * H1, f);    got += fread(mB1, sizeof(float), H1, f);
     got += fread(vB1, sizeof(float), H1, f);
     got += fread(mW2, sizeof(float), (size_t)2 * H1 * H2, f); got += fread(mB2, sizeof(float), H2, f);
     got += fread(mW3, sizeof(float), H2, f);                  got += fread(mB3, sizeof(float), 1, f);
@@ -484,8 +511,8 @@ int main(int argc, char **argv) {
     }
     if (save) {
         FILE *f = fopen(save, "w");
-        fprintf(f, "W1 %d %d\n", IN, H1);
-        for (int i = 0; i < IN * H1; i++) fprintf(f, "%.6g\n", W1[i]);
+        fprintf(f, "W1 %d %d\n", INTOT, H1);
+        for (int i = 0; i < INTOT * H1; i++) fprintf(f, "%.6g\n", W1[i]);
         fprintf(f, "B1 %d\n", H1);
         for (int i = 0; i < H1; i++) fprintf(f, "%.6g\n", B1[i]);
         fprintf(f, "W2 %d %d\n", 2 * H1, H2);

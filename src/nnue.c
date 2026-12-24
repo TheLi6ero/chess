@@ -55,6 +55,32 @@ static void nn_synth_init(void) {
 
 int g_use_nnue = 0;
 
+/* King buckets multiply the first-layer table by NN_BUCKETS. The bucket is the
+   perspective's own king, mirrored for black so "own half" means the same for
+   both colours, masked by NN_BUCKETS-1 so a value of 1 is the plain net. The
+   bucket is part of the accumulator's identity: when a king moves, that
+   perspective's accumulator belongs to a different bucket and is rebuilt rather
+   than patched. */
+#ifndef NN_BUCKETS
+#define NN_BUCKETS 1
+#endif
+static int nn_bkt[2][MAX_PLY + 1];
+static unsigned char nn_valid[2][MAX_PLY + 1];
+
+static int nn_ksq(const Position *p, int persp) {
+    for (int sq = 0; sq < 64; sq++) {
+        int pc = p->board[sq];
+        if (pc && PT(pc) == KING && PCCOL(pc) == persp) return sq;
+    }
+    return -1;
+}
+
+static int nn_bucket(int persp, int ksq) {
+    if (ksq < 0) return 0;
+    int s = (persp == WHITE) ? ksq : (ksq ^ 56);
+    return (((s & 7) >= 4 ? 1 : 0) + (((s >> 3) >= 4) ? 2 : 0)) & (NN_BUCKETS - 1);
+}
+
 #ifdef NNUE_CHECK
 static int dbg_from[8], dbg_to[8], dbg_flags[8], dbg_promo[8], dbg_i = 0;
 #endif
@@ -76,10 +102,10 @@ static int16_t nn_acc[2][MAX_PLY + 1][NN_H1];
 static int nn_sp = 0;
 static int nn_ready = 0;
 
-static int nn_feat_row(int persp, int pc, int sq) {
+static int nn_feat_row(int persp, int pc, int sq, int bkt) {
     int own = (PCCOL(pc) == persp) ? 0 : 6;
     int s = (persp == WHITE) ? sq : (sq ^ 56);
-    return ((own + (PT(pc) - 1)) * 64 + s) * NN_H1;
+    return (bkt * NN_IN + (own + (PT(pc) - 1)) * 64 + s) * NN_H1;
 }
 
 #ifdef NNUE_AVX2
@@ -90,8 +116,8 @@ static int nn_feat_row(int persp, int pc, int sq) {
    time by -DNNUE_AVX2. Integer arithmetic throughout, so the two forms are
    bit-identical by construction and the gate checks that they are. */
 
-static void nn_add(int16_t *acc, int persp, int pc, int sq, int sign) {
-    const signed char *row = &nn_w1[nn_feat_row(persp, pc, sq)];
+static void nn_add(int16_t *acc, int persp, int pc, int sq, int sign, int bkt) {
+    const signed char *row = &nn_w1[nn_feat_row(persp, pc, sq, bkt)];
 #ifdef NNUE_AVX2
     int j = 0;
     for (; j + 16 <= NN_H1; j += 16) {
@@ -140,12 +166,24 @@ static void nn_layer2(const int16_t *h1, int16_t *h2) {
 #endif
 }
 
-static void nn_full(int persp, const Position *p, int16_t *acc) {
+static void nn_full(int persp, const Position *p, int16_t *acc, int bkt) {
     for (int j = 0; j < NN_H1; j++) acc[j] = (int16_t)nn_b1[j];
     for (int sq = 0; sq < 64; sq++) {
         int pc = p->board[sq];
         if (!pc) continue;
-        nn_add(acc, persp, pc, sq, +1);
+        nn_add(acc, persp, pc, sq, +1, bkt);
+    }
+}
+
+/* rebuild any perspective whose bucket is stale, which happens after a king
+   move; the eval path calls this so a rebuild costs one accumulator, not a ply */
+static void nn_ensure(const Position *p) {
+    for (int persp = 0; persp < 2; persp++) {
+        if (nn_valid[persp][nn_sp]) continue;
+        int b = nn_bucket(persp, nn_ksq(p, persp));
+        nn_full(persp, p, nn_acc[persp][nn_sp], b);
+        nn_bkt[persp][nn_sp] = b;
+        nn_valid[persp][nn_sp] = 1;
     }
 }
 
@@ -155,8 +193,11 @@ void nnue_sync(const Position *p) {
 #endif
     nn_sp = 0;
     if (!g_use_nnue) { nn_ready = 0; return; }
-    nn_full(WHITE, p, nn_acc[0][0]);
-    nn_full(BLACK, p, nn_acc[1][0]);
+    for (int persp = 0; persp < 2; persp++) {
+        nn_bkt[persp][0] = nn_bucket(persp, nn_ksq(p, persp));
+        nn_full(persp, p, nn_acc[persp][0], nn_bkt[persp][0]);
+        nn_valid[persp][0] = 1;
+    }
     nn_ready = 1;
 }
 
@@ -181,14 +222,24 @@ void nnue_push(const Move *m, const Undo *u) {
     }
     for (int persp = 0; persp < 2; persp++) {
         int16_t *dst = nn_acc[persp][nn_sp + 1];
-        memcpy(dst, nn_acc[persp][nn_sp], sizeof(int16_t) * NN_H1);
-        nn_add(dst, persp, pc, m->from, -1);
-        if (cap) nn_add(dst, persp, cap, capSq, -1);
-        nn_add(dst, persp, newpc, m->to, +1);
-        if (rookFrom >= 0) {
-            nn_add(dst, persp, rook, rookFrom, -1);
-            nn_add(dst, persp, rook, rookTo, +1);
+        /* the moving side's king changes that perspective's bucket, so its
+           accumulator is stale rather than patchable: mark it for rebuild */
+        if ((PT(pc) == KING && side == persp) || !nn_valid[persp][nn_sp]) {
+            nn_valid[persp][nn_sp + 1] = 0;
+            nn_bkt[persp][nn_sp + 1] = 0;
+            continue;
         }
+        int b = nn_bkt[persp][nn_sp];
+        memcpy(dst, nn_acc[persp][nn_sp], sizeof(int16_t) * NN_H1);
+        nn_add(dst, persp, pc, m->from, -1, b);
+        if (cap) nn_add(dst, persp, cap, capSq, -1, b);
+        nn_add(dst, persp, newpc, m->to, +1, b);
+        if (rookFrom >= 0) {
+            nn_add(dst, persp, rook, rookFrom, -1, b);
+            nn_add(dst, persp, rook, rookTo, +1, b);
+        }
+        nn_bkt[persp][nn_sp + 1] = b;
+        nn_valid[persp][nn_sp + 1] = 1;
     }
     nn_sp++;
 #ifdef NNUE_CHECK
@@ -200,8 +251,11 @@ void nnue_push(const Move *m, const Undo *u) {
 void nnue_push_null(void) {
     if (!nn_ready) return;
     if (nn_sp >= MAX_PLY) { nn_ready = 0; return; }
-    for (int persp = 0; persp < 2; persp++)
+    for (int persp = 0; persp < 2; persp++) {
         memcpy(nn_acc[persp][nn_sp + 1], nn_acc[persp][nn_sp], sizeof(int16_t) * NN_H1);
+        nn_valid[persp][nn_sp + 1] = nn_valid[persp][nn_sp];
+        nn_bkt[persp][nn_sp + 1] = nn_bkt[persp][nn_sp];
+    }
     nn_sp++;
 }
 
@@ -219,8 +273,9 @@ void nnue_pop(void) {
 int nnue_gate(const Position *p) {
     if (!nn_ready) return 0;
     int16_t ref[NN_H1];
+    nn_ensure(p);
     for (int persp = 0; persp < 2; persp++) {
-        nn_full(persp, p, ref);
+        nn_full(persp, p, ref, nn_bkt[persp][nn_sp]);
         if (memcmp(ref, nn_acc[persp][nn_sp], sizeof(int16_t) * NN_H1) != 0) return 0;
     }
     return 1;
@@ -238,8 +293,9 @@ int evaluate_nnue(const Position *p) {
         if (nn_check_ready0 <= 3) fprintf(stderr, "NNUE_CHECK not ready at eval %d side %d\n", nn_check_total, p->side);
     } else {
         int16_t ref[NN_H1];
+        nn_ensure(p);
         for (int persp = 0; persp < 2; persp++) {
-            nn_full(persp, p, ref);
+            nn_full(persp, p, ref, nn_bkt[persp][nn_sp]);
             if (memcmp(ref, nn_acc[persp][nn_sp], sizeof(int16_t) * NN_H1) != 0) {
                 nn_check_fail++;
                 if (nn_check_fail <= 3) {
@@ -262,9 +318,10 @@ int evaluate_nnue(const Position *p) {
     int16_t local[NN_H1];
     const int16_t *acc;
     if (nn_ready) {
+        nn_ensure(p);
         acc = nn_acc[0][nn_sp];
     } else {
-        nn_full(WHITE, p, local);
+        nn_full(WHITE, p, local, nn_bucket(WHITE, nn_ksq(p, WHITE)));
         acc = local;
     }
 
@@ -279,8 +336,8 @@ int evaluate_nnue(const Position *p) {
         else {
             /* the fallback has to rebuild both perspectives: using the white one
                for both halves is simply a wrong evaluation when black is to move */
-            nn_full(p->side, p, fb_own);
-            nn_full(p->side ^ 1, p, fb_opp);
+            nn_full(p->side, p, fb_own, nn_bucket(p->side, nn_ksq(p, p->side)));
+            nn_full(p->side ^ 1, p, fb_opp, nn_bucket(p->side ^ 1, nn_ksq(p, p->side ^ 1)));
             own = fb_own; opp = fb_opp;
         }
         for (int j = 0; j < NN_H1; j++) h1[j] = own[j] > 0 ? own[j] : 0;
