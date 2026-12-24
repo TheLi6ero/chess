@@ -1037,3 +1037,21 @@ directory of finished shard files to a private dataset with
 `kaggle datasets version` every 15 minutes, so a killed run leaves its partial
 labels on Kaggle. Today's kernel cannot do this: its metadata has
 `enable_internet: false`.
+
+## Every Kaggle run logs its own progress, and the log is for the user to watch (24 December)
+
+The user's instruction: anything new on Kaggle must show progress and percentage
+in its log, with computed values appearing as they are produced. Recorded in
+`docs/kaggle_progress_logging.md` as a contract: per-shard lines every 30 s with
+done/total, percentage, rate and ETA, sampled real labels with their scores, a
+merged line every 2 minutes, a final summary with the sha256, and a resume that
+states how many rows it adopted.
+
+Two things this does not change: the labelling itself, and our inability to read
+a running kernel's log from outside. `kaggle kernels output` returns nothing
+until a version finishes, and the vault's Kaggle password is rejected by
+kaggle.com, so the log belongs to the user on the notebook page. Our
+verification remains the finished output.
+
+The 800k insurance run was replaced in place by version 2 with this logging. The
+CLI has no cancel command, so version 1 could not be stopped explicitly.
