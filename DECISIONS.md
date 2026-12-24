@@ -973,3 +973,37 @@ because it keeps at most four moves per position and needs 50+ games for a move
 to be kept. It holds the opening across a family of real openings rather than
 going deep.
 
+## The encoding rule: any new source of moves is round-tripped through the engine's own parser (24 December)
+
+Three defects in one day, all the same shape: a component encoded the same chess
+fact differently from the engine, and nothing failed loudly.
+
+- **En passant.** The engine keys the en-passant square after every double pawn
+  push whether or not a capture is legal; python-chess's default FEN omits it
+  when no capture is legal. The book's keys and the engine's keys therefore
+  agreed only for positions set from a FEN, and the book was never consulted for
+  a position reached by playing moves. Fixed by writing book FENs with
+  `en_passant='fen'`.
+- **A move is not a search result.** On the book path the engine returned a bare
+  `bestmove` with no `info` pv, and the match harness reads the move from the pv,
+  so it saw no move at all and every book game failed with "illegal-move None".
+  Fixed by emitting `info depth 0 score cp 0 pv <move>` on the book path.
+- **Castling.** The explorer returns king-takes-rook (e1h1); the engine encodes
+  the king's target square (e1g1) in movegen and in `move_to_str`. Every
+  castling book move failed to parse and the position silently fell back to a
+  search: 45 book moves, including the highest-weighted continuation in a main
+  line.
+
+The rule, to be applied before any new source of moves is trusted:
+
+1. Round-trip every move through the engine's own parser and writer, not through
+   a library's idea of the move.
+2. Check castling, en passant and promotion specifically, because those are the
+   three where encodings differ; ordinary moves agree by accident and hide the
+   problem.
+3. Exercise the feature in a real game, not with hand-typed commands: the pv
+   defect was invisible to every command-line test and appeared on the first
+   game played through the book.
+4. When a new move source is added, check every consumer that assumes an `info`
+   pv exists.
+
