@@ -11,6 +11,16 @@ import json, os, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LANES = 5
+# Round 1 screens at depth 10, round 2 at 12 (his order, 01:14). The two rounds
+# also play different opening slices, so the two error rates are pooled, never
+# read as the effect of the depth.
+SCREEN_DEPTH_BY_ROUND = {1: 10, 2: 12, 3: 12, 4: 12}
+NOTE_BY_ROUND = {
+    1: 'round 1, screen depth 10, opening slice 0-2499, current engine',
+    2: 'round 2, screen depth 12, opening slice 2500-4999, current engine; differs from round 1 in screen depth AND opening slice, so the two error rates are pooled and not compared',
+    3: 'round 3, screen depth 12, opening slice 0-2499, fixed engine',
+    4: 'round 4, screen depth 12, opening slice 2500-4999, fixed engine',
+}
 DATASETS = ['theli6ero/chess-match-baseline', 'theli6ero/chess-smp-build',
             'theli6ero/chess-distill-positions']
 
@@ -23,6 +33,10 @@ def build(round_no):
         src = open(os.path.join(HERE, 'run.py')).read()
         src = src.replace("os.environ.get('LANE', '1')", "os.environ.get('LANE', '%d')" % lane, 1)
         src = src.replace("os.environ.get('ROUND', '1')", "os.environ.get('ROUND', '%d')" % round_no, 1)
+        src = src.replace("os.environ.get('SCREEN_DEPTH', '10')",
+                          "os.environ.get('SCREEN_DEPTH', '%d')" % SCREEN_DEPTH_BY_ROUND[round_no], 1)
+        src = src.replace("os.environ.get('NOTE', '')",
+                          "os.environ.get('NOTE', '%s')" % NOTE_BY_ROUND[round_no], 1)
         open(os.path.join(d, 'run.py'), 'w').write(src)
         meta = {
             'id': 'theli6ero/chess-errors-l%d-r%d' % (lane, round_no),

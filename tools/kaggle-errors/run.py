@@ -21,7 +21,8 @@ ROUND = int(os.environ.get('ROUND', '1'))
 NGAMES = int(os.environ.get('NGAMES', '1000'))
 MOVETIME = os.environ.get('MOVETIME', '0.1')
 WORKERS = int(os.environ.get('WORKERS', '4'))
-SCREEN_DEPTH = 10
+SCREEN_DEPTH = int(os.environ.get('SCREEN_DEPTH', '10'))
+NOTE = os.environ.get('NOTE', '')
 CONFIRM_DEPTH = 14
 THRESH = 150.0
 
@@ -156,12 +157,14 @@ def main():
             ea.configure({'Hash': 128, 'Eval': 'nnue', 'OwnBook': False,
                           'SearchType': 'alpha-beta', 'Threads': 1})
             eb.configure({'Hash': 128, 'Threads': 1, 'Skill Level': 20})
-            ours = ea if our_white else eb
-            theirs = eb if our_white else ea
+            # ea is always our engine and eb always Stockfish, so the side each
+            # one plays has to be decided here, not by the colour of the board.
+            white_eng, black_eng = (ea, eb) if our_white else (eb, ea)
+            ours = ea
             moves = []
             all_moves = []
             while board.ply() < 250 and not board.is_game_over(claim_draw=True):
-                mover = ea if board.turn == chess.WHITE else eb
+                mover = white_eng if board.turn == chess.WHITE else black_eng
                 mv = mover.play(board, chess.engine.Limit(time=float(MOVETIME)))
                 if mv.move is None or mv.move not in board.legal_moves:
                     return None
@@ -248,6 +251,7 @@ def main():
 
         before, after, best = pool.run(work)
         return dict(game=gid, our_white=our_white, ply=m['ply'], move_number=m['move_number'],
+                    screen_depth=SCREEN_DEPTH,
                     phase=m['phase'], fen=fen, uci=uci, san=m['san'], best_uci=best,
                     before=sgn * before, after=sgn * after,
                     drop=sgn * (before - after), best_drop=(sgn * (before - after) if best == uci else None))
@@ -298,10 +302,15 @@ def main():
                    play_minutes=played / 60.0, screen_minutes=el / 60.0,
                    confirm_minutes=el2 / 60.0,
                    movetime=float(MOVETIME), screen_depth=SCREEN_DEPTH, confirm_depth=CONFIRM_DEPTH,
+                   note=NOTE,
                    threshold=THRESH, workers=WORKERS,
                    ours_won=sum(1 for g in games if g['ours_won'] is True),
                    draws=sum(1 for g in games if g['ours_won'] is None),
-                   losses=sum(1 for g in games if g['ours_won'] is False))
+                   losses=sum(1 for g in games if g['ours_won'] is False),
+                   score_as_white=sum((1.0 if g['ours_won'] else 0.5 if g['ours_won'] is None else 0.0)
+                                      for g in games if g['our_white']) / max(1, sum(1 for g in games if g['our_white'])),
+                   score_as_black=sum((1.0 if g['ours_won'] else 0.5 if g['ours_won'] is None else 0.0)
+                                      for g in games if not g['our_white']) / max(1, sum(1 for g in games if not g['our_white'])))
     json.dump(summary, open(os.path.join(WORK, 'summary_lane%d_round%d.json' % (LANE, ROUND)), 'w'), indent=1)
     log('SUMMARY %s' % json.dumps(summary))
     log('ROUND %d LANE %d DONE' % (ROUND, LANE))
