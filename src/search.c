@@ -311,6 +311,7 @@ static int quiesce(Position *p, int alpha, int beta, int ply) {
         if (!inChk && isCap) {
             int victim = p->board[list[i].to];
             int vv = victim ? CVAL[PT(victim)] : CVAL[PAWN];
+#ifndef NO_DELTA
             if (best + vv + 200 < alpha) {
                 CINC(S.c_delta_skip); /* delta pruning */
 #ifdef INSTRUMENT
@@ -319,6 +320,7 @@ static int quiesce(Position *p, int alpha, int beta, int ply) {
 #endif
                 continue;
             }
+#endif
         }
 #ifdef SEE_PRUNE
         /* Only ask SEE when MVV-LVA does not already answer it: a capture of a
@@ -532,8 +534,10 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
                 red = lmr_tab[ld][lm];
             }
 #else
+#ifndef NO_LMR
             if (depth >= 3 && legal > 3 && !(list[i].flags & FLAG_CAP) && !list[i].promo && !inChk)
                 red = 1 + (legal > 8) + (depth >= 6);
+#endif
 #endif
             if (red > depth - 2) red = depth - 2;
             if (red < 0) red = 0;
