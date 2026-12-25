@@ -63,3 +63,38 @@ second. It also does not recover depth at 4 threads, which stays at 60-62 agains
   window at the same depth: narrower windows and different root orders for the
   helpers, so their work produces cutoffs the main thread can use, with their
   depths staggered.
+
+## Three helper designs, depth at a fixed time
+
+Same eight positions, same 500 ms a position, depth sum is the sum of the depths
+the main thread reached, so it is the quantity strength follows:
+
+| helper design | 1 thread | 2 threads | 4 threads |
+|---|---|---|---|
+| independent full-window deepening from the bottom | 68 | 68 | 63 |
+| joins at the main thread's depth, full window | 68 | 69 | 64 |
+| joins at the main thread's depth, null window around its score | 68 | 69 | 62 |
+
+Nodes per second for the same three, for reference: 1.00x / 1.79-1.92x /
+2.07-2.19x.
+
+None of the three buys a ply at four threads, and at two threads the depth is
+flat (68 to 69) despite 1.8x the nodes.
+
+## Why, with the number
+
+The main thread is what determines the depth we play at, and on this box it does
+not get more machine when helpers are added: four threads share two physical
+cores, so the main thread's own share of the CPU falls as helpers are added. The
+total node count rises 2.1x while the main thread's share falls by about half,
+which is why its depth does not move and at four threads actually drops.
+
+At two threads the split is one core each, the main thread keeps a full core, and
+its depth is unchanged (68 to 69): the helper's nodes do not hurt, and they do
+not help either.
+
+So on this hardware the ceiling for a strength gain from threads is zero, whatever
+the helper design, and that is a hardware property, not a property of the search.
+A test of whether Lazy SMP can buy a ply here needs a machine with four physical
+cores, where the main thread keeps a core of its own and the helpers have three
+more to work in.
