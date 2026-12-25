@@ -132,6 +132,7 @@ static __thread SearchState *T = NULL;
 #define S (*T)
 static _Atomic int g_stop = 0;          /* set by any thread to stop them all */
 static _Atomic int g_main_depth = 0;    /* the main thread's last completed iteration */
+static _Atomic int g_main_score = 0;    /* and its score, for the helpers' window */
 #define STOPPED (S.stopped || atomic_load_explicit(&g_stop, memory_order_relaxed))
 static int g_threads = 1;
 static uint64_t g_last_total_nodes = 0;   /* summed over every thread */
@@ -783,7 +784,16 @@ static void *worker_main(void *arg) {
         int sc = 0;
         Move bm;
         memset(&bm, 0, sizeof(bm));
-        int ok = root_search_multi(&w->pos, d, -INF + 1, INF - 1, &sc, &bm, NULL, 0);
+        /* Helpers search a null window around the main thread's current score
+           instead of the full window. A full-window search by every thread
+           re-derives the same answer and mostly duplicates work; a null-window
+           search at the same depth either confirms the main thread's move or
+           refutes it, and either way it leaves the table with entries the main
+           thread can use. A mate score or no score yet gets the full window. */
+        int a = atomic_load_explicit(&g_main_score, memory_order_relaxed);
+        int lo = -INF + 1, hi = INF - 1;
+        if (a > -MATE + 500 && a < MATE - 500) { lo = a; hi = a + 1; }
+        int ok = root_search_multi(&w->pos, d, lo, hi, &sc, &bm, NULL, 0);
         if (STOPPED || !ok) break;
         S.depth = d;
         /* helpers fill the table and stop there: only the main thread reports.
@@ -804,6 +814,7 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
     if (T == NULL) ctx_bind(0);
     atomic_store_explicit(&g_stop, 0, memory_order_relaxed);
     atomic_store_explicit(&g_main_depth, 0, memory_order_relaxed);
+    atomic_store_explicit(&g_main_score, 0, memory_order_relaxed);
     pthread_mutex_lock(&g_pub_mu);
     g_pub.have = 0;
     g_pub.depth = 0;
@@ -933,6 +944,7 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
         best = chosen[0];
         have = 1;
         atomic_store_explicit(&g_main_depth, d, memory_order_relaxed);
+        atomic_store_explicit(&g_main_score, score, memory_order_relaxed);
         publish(d, score, best);
         if (score > MATE - 500 || score < -MATE + 500) break;
         if (S.time_limit > 0 && now_sec() - S.start > 0.55 * S.time_limit) break;
