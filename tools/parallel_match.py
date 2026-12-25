@@ -155,7 +155,7 @@ def main():
     n, w, d_, l, pct, elo, err, llr = test.report()
     while True:
         while not stop and sent < len(tasks) and sent - finished < args.jobs \
-                and finished + len(done) < args.max_games:
+                and finished < args.max_games:
             q_in.put(tasks[sent]); sent += 1
         if finished >= sent:
             break
