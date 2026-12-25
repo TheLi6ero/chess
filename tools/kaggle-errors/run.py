@@ -159,11 +159,13 @@ def main():
             ours = ea if our_white else eb
             theirs = eb if our_white else ea
             moves = []
+            all_moves = []
             while board.ply() < 250 and not board.is_game_over(claim_draw=True):
                 mover = ea if board.turn == chess.WHITE else eb
                 mv = mover.play(board, chess.engine.Limit(time=float(MOVETIME)))
                 if mv.move is None or mv.move not in board.legal_moves:
                     return None
+                all_moves.append(mv.move.uci())
                 is_ours = (mover is ours)
                 if is_ours:
                     moves.append({'fen_before': board.fen(), 'uci': mv.move.uci(),
@@ -179,6 +181,7 @@ def main():
                 result = '1/2-1/2'
                 ours_won = None
             return {'id': gid, 'opening': fen, 'our_white': our_white, 'moves': moves,
+                    'all_moves': all_moves,
                     'result': result, 'ours_won': ours_won, 'plies': board.ply()}
         finally:
             for e in (ea, eb):
@@ -213,9 +216,9 @@ def main():
             node.headers['FEN'] = g['opening']
             node.headers['SetUp'] = '1'
             cur = node
-            for m in g['moves']:
-                cur = cur.add_variation(chess.Move.from_uci(m['uci']))
-                b.push_uci(m['uci'])
+            for u in g['all_moves']:
+                cur = cur.add_variation(chess.Move.from_uci(u))
+                b.push_uci(u)
             f.write(str(node) + '\n\n')
     log('pgn written, %d games' % len(games))
 
