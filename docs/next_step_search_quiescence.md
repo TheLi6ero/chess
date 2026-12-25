@@ -70,3 +70,40 @@ reported with its 1 sigma and 95 percent interval.
 It tests one change at one time control. A gain would not show that the horizon
 is the whole story, and a loss would not show that quiescence is the wrong place
 to look - only that this version of it, at this time control, does not pay.
+
+## Result, 25 December: depth does not fix them (19.3 percent)
+
+The diagnostic ran on all 481 positions. Our engine was asked for its move at
+depth 8 and again at depth 12, and Stockfish at depth 14 judged the position
+before the move and after the deeper move, from our side.
+
+**93 of 481 collapses are avoided by four more plies: 19.3 percent.** The deeper
+search changed its move in 189 of 481 (39.3 percent), so it often changes its
+mind - but the new move is still a collapse.
+
+| cause | avoided | total | percent |
+|---|---|---|---|
+| king safety | 23 | 161 | 14.3% |
+| material | 27 | 155 | 17.4% |
+| unclassified | 25 | 89 | 28.1% |
+| tactical miss | 14 | 68 | 20.6% |
+| piece trapped | 2 | 4 | 50.0% |
+| pawn structure break | 2 | 4 | 50.0% |
+
+| phase | avoided | total | percent |
+|---|---|---|---|
+| opening | 27 | 61 | 44.3% |
+| middlegame | 43 | 219 | 19.6% |
+| endgame | 23 | 201 | 11.4% |
+
+Against the thresholds set before the run: below 30 percent means depth is not
+the story. **The QSEARCH_CHECKS change is not the next step.** The king-safety
+collapses, the largest class, are the most resistant of all (14.3 percent), and
+the endgame ones are worse still (11.4 percent).
+
+What this does and does not say: it says four more plies of *our* search does not
+avoid these moves, so "search deeper" is not the lever available to us. It does
+not by itself prove the evaluation is wrong - it could also be that our search
+spends its depth badly - but it removes the depth explanation that the collapse
+shape suggested, and it points the next work at the evaluation terms and at how
+the search converts depth into a decision.

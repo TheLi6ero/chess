@@ -49,3 +49,13 @@ flight, Kaggle 4 vCPU (2 physical cores, 4 hyperthreads). Side A is 1 thread.
 Against the earlier runs with helpers allowed to report (2 threads +12.2,
 4 threads -70.0), silencing the helpers moved 4 threads from -70 to -52 and left
 2 threads where it was. Neither is a gain.
+
+6. 4 threads against 1 at 0.2 s a move: 250 games. A 86 W 133 D 31 L = 61.00 percent.
+   4 threads -77.7 modeled Elo, 1 sigma 22.5, LLR +2.25, undecided at the cap,
+   interval upper bound about -33.
+   File: smp_4v1_slow_250.jsonl
+
+Pre-registered stop condition (docs/prereg_smp_helpers_silent.md) met: 4 threads
+is below 0 modeled Elo at both time controls (0.05 s: -51.6; 0.2 s: -77.7) with
+the 95 percent upper bound below +15 in both. Lazy SMP stays in the code, off by
+default.

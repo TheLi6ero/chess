@@ -1240,3 +1240,20 @@ do not treat these numbers as an engine verdict. A real test needs four physical
 cores, where the main thread keeps a core of its own; `docs/measure_smp_on_four_cores.md`
 is the runnable recipe and the pass criteria. The live question is search and
 quiescence, which is where the collapse analysis pointed.
+
+## The collapses are not a horizon effect (25 December)
+
+The 481 collapses from the equal-resource match were re-searched four plies
+deeper and judged the same way: 93 of 481 (19.3 percent) are avoided by the extra
+depth. The deeper search changes its move in 189 of 481 (39.3 percent) but the
+new move is usually still a collapse. By cause: king safety 14.3 percent avoided,
+material 17.4, tactical miss 20.6, unclassified 28.1. By phase: opening 44.3,
+middlegame 19.6, endgame 11.4.
+
+The obligation: the collapse shape ("our move does not answer the immediate
+reply") reads like a horizon, and at 13:26 on 25 December that reading was
+reported as pointing at search and quiescence first. This measurement says four
+more plies of our own search does not avoid the moves, so the depth explanation
+is out and the planned checks-in-quiescence change is not the next step. The next
+work is in the evaluation terms and in how the search turns depth into a decision,
+and any claim about the horizon from now on has to be made against this number.
