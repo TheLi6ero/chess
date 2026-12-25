@@ -89,6 +89,9 @@ def main():
     ap.add_argument('--seed', type=int, default=1)
     ap.add_argument('--out', required=True)
     ap.add_argument('--interval', type=float, default=30.0)
+    ap.add_argument('--stop-margin', type=float, default=0.0,
+                    help='stop only when the LLR is this far clear of the SPRT bound, '
+                         'so a decision is not taken on a value sitting on the boundary')
     args = ap.parse_args()
 
     sprt = load_sprt(args.sprt)
@@ -158,10 +161,13 @@ def main():
         test = sprt.Sprt(args.elo0, args.elo1, args.alpha, args.beta)
         feed()
         n, w, d_, l, pct, elo, err, llr = test.report()
-        if test.decision() != 'continue':
+        crossed = (test.llr >= test.upper + args.stop_margin
+                   or test.llr <= test.lower - args.stop_margin) if args.stop_margin else \
+                  test.decision() != 'continue'
+        if crossed:
             stop = True
             if stopped_on is None:
-                stopped_on = (n, llr, test.decision())
+                stopped_on = (n, llr, 'accept-H1' if test.llr > 0 else 'accept-H0')
         if time.time() >= next_tick:
             next_tick = time.time() + args.interval
             el = time.time() - t0
