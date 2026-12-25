@@ -1208,3 +1208,35 @@ won by 83 and that data size had moved the lever by 178 Elo. That was a sign
 error: side A of the match is the control, and side A scored 61.40 percent. The
 counts were right, the sentence about whose they were was wrong. The corrected
 reading is above.
+
+## Threads are capped by the machine, not by the engine (25 December)
+
+Lazy SMP is implemented and safe: a `Threads` option, per-thread search state, a
+lock-free transposition table whose entries are verified by XOR, thread-local
+NNUE accumulators, helpers that fill the table and never report. It stays in the
+code **off by default** (`Threads` defaults to 1), and this entry exists so it is
+not re-opened as a bug hunt in a month.
+
+The reason is hardware. A Kaggle CPU session reports 4 logical CPUs with
+`cpu cores: 2` and `siblings: 4`: two physical cores with two hyperthreads each.
+Measured on that machine, nodes summed over every thread at a fixed time:
+
+- 1 thread 813,211 nodes/s; 2 threads 1.80x; 4 threads 2.10x; 8 threads 2.12x
+- the ratio is not limited by the transposition table: 4, 16, 128 and 512 MB
+  tables all give 2.05x to 2.22x
+- depth reached at a fixed time, which is what strength follows: 68 at one
+  thread, 68-69 at two, 62-64 at four, across three different helper designs
+  (independent deepening, join-at-depth, join-at-depth with a null window)
+
+Four threads buy 2.1x the nodes and no depth, because the main thread's own share
+of the CPU falls as helpers are added: four threads on two physical cores means
+the main thread gets about half a machine. Strength follows the main thread's
+depth, so the ceiling for a thread gain here is zero, whatever the helper design.
+The game results agree: 2 threads +11.3 modeled Elo (undecided), 4 threads -51.6
+modeled Elo with the interval's upper bound at about -17.
+
+The obligation that follows: do not re-measure threads on a two-core machine and
+do not treat these numbers as an engine verdict. A real test needs four physical
+cores, where the main thread keeps a core of its own; `docs/measure_smp_on_four_cores.md`
+is the runnable recipe and the pass criteria. The live question is search and
+quiescence, which is where the collapse analysis pointed.
