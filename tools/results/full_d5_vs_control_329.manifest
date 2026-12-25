@@ -1,4 +1,4 @@
-Pre-registered full-file match, depth-5 teacher against the static control
+Pre-registered full-file match and its continuation, depth-5 teacher against the static control
 ==========================================================================
 Rule (docs/prereg_match_d5_full_1_6m.md, unchanged): SPRT H0 0 Elo, H1 +15
 Elo, alpha = beta = 0.05, bounds -2.944 and +2.944, cap 1,200 games.
