@@ -131,8 +131,11 @@ static SearchState states[MAX_THREADS];
 static __thread SearchState *T = NULL;
 #define S (*T)
 static _Atomic int g_stop = 0;          /* set by any thread to stop them all */
+static _Atomic int g_main_depth = 0;    /* the main thread's last completed iteration */
 #define STOPPED (S.stopped || atomic_load_explicit(&g_stop, memory_order_relaxed))
 static int g_threads = 1;
+static uint64_t g_last_total_nodes = 0;   /* summed over every thread */
+static double g_last_elapsed = 0.0;
 static int g_quiet = 0;
 static int g_multipv = 1;
 void search_set_multipv(int n) { g_multipv = n < 1 ? 1 : n; }
@@ -154,6 +157,10 @@ void search_set_threads(int n) {
     g_threads = n;
 }
 int search_threads(void) { return g_threads; }
+uint64_t search_last_total_nodes(void) { return g_last_total_nodes; }
+double search_last_elapsed(void) { return g_last_elapsed; }
+static int g_last_depth = 0;
+int search_last_depth(void) { return g_last_depth; }
 
 void search_init(void) {
     ctx_bind(0);
@@ -766,8 +773,13 @@ static void *worker_main(void *arg) {
     nnue_sync(&w->pos);
 
     int limit = (w->maxdepth > 0) ? w->maxdepth : MAX_PLY - 8;
-    int first = 1 + (w->id % 3);
-    for (int d = first; d <= limit; d++) {
+    /* A helper does not run its own deepening from depth 1: it joins at whatever
+       depth the main thread has reached and works one or two plies ahead of it.
+       Running an independent deepening from the bottom means every helper
+       repeats the whole shallow ladder, which is work the main thread has
+       already done and the table already holds. */
+    int d = atomic_load_explicit(&g_main_depth, memory_order_relaxed) + 1 + (w->id % 2);
+    for (; d <= limit; d++) {
         int sc = 0;
         Move bm;
         memset(&bm, 0, sizeof(bm));
@@ -779,6 +791,11 @@ static void *worker_main(void *arg) {
            to 1, and a helper's deeper-but-different iteration becoming the
            played move is the most likely reason. */
         (void)sc; (void)bm;
+        {
+            int m = atomic_load_explicit(&g_main_depth, memory_order_relaxed);
+            int want = m + 1 + (w->id % 2);
+            if (want > d) d = want - 1;   /* the loop's ++ takes it to want */
+        }
     }
     return NULL;
 }
@@ -786,6 +803,7 @@ static void *worker_main(void *arg) {
 void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
     if (T == NULL) ctx_bind(0);
     atomic_store_explicit(&g_stop, 0, memory_order_relaxed);
+    atomic_store_explicit(&g_main_depth, 0, memory_order_relaxed);
     pthread_mutex_lock(&g_pub_mu);
     g_pub.have = 0;
     g_pub.depth = 0;
@@ -914,6 +932,7 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
         S.depth = d;
         best = chosen[0];
         have = 1;
+        atomic_store_explicit(&g_main_depth, d, memory_order_relaxed);
         publish(d, score, best);
         if (score > MATE - 500 || score < -MATE + 500) break;
         if (S.time_limit > 0 && now_sec() - S.start > 0.55 * S.time_limit) break;
@@ -932,6 +951,14 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
         S.depth = g_pub.depth;
     }
     pthread_mutex_unlock(&g_pub_mu);
+
+    /* throughput accounting: nodes summed over every thread, and the wall time
+       the search actually took, which is what a scaling ratio has to be built
+       from. Per-thread node counts are not comparable on their own. */
+    g_last_total_nodes = 0;
+    for (int i = 0; i < g_threads; i++) g_last_total_nodes += states[i].nodes;
+    g_last_elapsed = now_sec() - S.start;
+    g_last_depth = S.depth;
 
     if (g_quiet) return;
     char mv[8];

@@ -351,6 +351,49 @@ static void uci_loop(void) {
 
 int main(int argc, char **argv) {
     search_init();
+
+    if (argc > 3 && !strcmp(argv[1], "smpbench")) {
+        /* smpbench <movetime_ms> <threads>: the same positions, the same fixed
+           time, at a given thread count. Prints nodes per second summed over
+           every thread and the depth the main thread reached, which are the two
+           quantities a thread-scaling claim has to be built from. */
+        static const char *bf[] = {
+            "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+            "r2q1rk1/ppp2ppp/2npbn2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQR1K1 w - - 0 8",
+            "2r3k1/1q2bppp/p2pbn2/1p2p3/4P3/1BN2N2/PPPQ1PPP/2R2RK1 w - - 0 14",
+            "rnbq1rk1/pp3ppp/2pb1n2/3p4/3P4/2NBPN2/PP3PPP/R1BQ1RK1 w - - 0 9",
+            "4rrk1/pp1n1ppp/2pb4/8/2B1P3/2N2P2/PP3P1P/R2R2K1 w - - 0 16",
+            "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1",
+            "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1",
+            "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1",
+        };
+        int ms = atoi(argv[2]);
+        int th = atoi(argv[3]);
+        int mb = (argc > 4) ? atoi(argv[4]) : 0;
+        if (mb > 0) tt_init(mb);
+        search_set_threads(th);
+        g_use_nnue = 1;
+        search_set_quiet(1);
+        uint64_t tn = 0;
+        double te = 0.0;
+        int dsum = 0;
+        int n = (int)(sizeof(bf) / sizeof(bf[0]));
+        for (int i = 0; i < n; i++) {
+            Position p;
+            if (!pos_set_fen(&p, bf[i])) { printf("bad fen %d\n", i); return 2; }
+            tt_clear();
+            search_go(&p, 0, ms / 1000.0, 0);
+            tn += search_last_total_nodes();
+            te += search_last_elapsed();
+            dsum += search_last_depth();
+            printf("pos %d depth %d nodes %llu elapsed %.3f\n", i, search_last_depth(),
+                   (unsigned long long)search_last_total_nodes(), search_last_elapsed());
+            fflush(stdout);
+        }
+        printf("SMPBENCH threads %d movetime_ms %d positions %d nodes %llu elapsed %.3f nps %.0f depthsum %d hash_mb %d\n",
+               th, ms, n, (unsigned long long)tn, te, te > 0 ? tn / te : 0.0, dsum, tt_hash_mb());
+        return 0;
+    }
     if (argc > 1 && !strcmp(argv[1], "perft")) {
         int only = -1;
         if (argc > 2) {
