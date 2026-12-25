@@ -1257,3 +1257,24 @@ more plies of our own search does not avoid the moves, so the depth explanation
 is out and the planned checks-in-quiescence change is not the next step. The next
 work is in the evaluation terms and in how the search turns depth into a decision,
 and any claim about the horizon from now on has to be made against this number.
+
+## No pruning rule is the lever (26 December)
+
+The 481 collapse positions were re-searched with each pruning rule compiled out in
+turn, at a fixed depth of 10: futility, SEE pruning, delta pruning and the coarse
+late move reductions. The reference build already plays a different move in 288
+of the 481 (59.9 percent), and switching any rule off makes the engine avoid
+*fewer* collapses - futility 277, SEE pruning 285, delta pruning 277, late move
+reductions 270. The unique contribution of each rule, positions it avoids that
+the reference does not, is 27, 10, 12 and 32, or 2 to 7 percent of the set.
+
+So no rule is mis-tuned and no rule is the fix. Together with the horizon result
+(four more plies avoids 19.3 percent) and the eval result (the network already
+prefers the better move in 68.7 percent), the picture is that the search is not
+cutting the refutation with one over-eager rule - it is structurally not looking
+at the reply. That is a larger piece of work than a margin change, and any future
+proposal to loosen one pruning margin has to answer this measurement first.
+
+Two limits to keep with it: "avoided" here means the move changed, not that it
+improved - the horizon test shows most changed moves are still collapses - so the
+true benefit of disabling a rule is smaller than the unique-contribution column.
