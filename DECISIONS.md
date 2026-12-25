@@ -1178,36 +1178,33 @@ train both nets and about 3.7 hours to play, and this sandbox kills background
 processes when it restarts, so the wall time is longer than the CPU time. It is
 an overnight job, not an evening one.
 
-## Teacher depth is not a safe inference from the small preview (25 December)
+## Teacher depth: both search teachers lose, and depth 5 loses less (25 December, corrected)
 
-The depth-5 full-file match puts the depth-5 candidate about +83 modeled Elo
-above the static control, where the depth-13 candidate was about -99 modeled Elo
-below it. Same positions, same architecture, same 7,899,930 steps, same seed,
-same control net byte for byte (md5 28ed0bf19e3237d6cfa633b043d749a4), same rule.
-The only thing that changed between those two results is the depth of the teacher
-that produced the labels.
+The depth-5 full-file match puts the static control about +80.6 modeled Elo above
+the depth-5 candidate (1 sigma 19.7, 95 percent +42.9 to +120.4 over 329 games,
+LLR +3.0893, accept H1), where the same control was +99.1 modeled Elo above the
+depth-13 candidate over 252 games. Same positions, same architecture, same
+7,899,930 steps, same seed, same control net byte for byte (md5
+28ed0bf19e3237d6cfa633b043d749a4), same rule. The only thing that changed is the
+depth of the teacher that produced the labels.
 
-That is a swing of about 178 Elo on one lever, and it kills a habit we had
-started to rely on. The 432k preview had depth 13 at -127 and depth 5 at -95,
-both losing and both close together; on the full file the same two teachers are
--99 and +83. Data size alone moved the depth-5 answer by about 178 Elo, past
-zero, in the direction opposite to what the preview showed. So:
+So both search teachers lose to the static evaluation in this network, and the
+shallower one loses by about 18 modeled Elo less. That 18 is inside the 1 sigma
+of either measurement, so this run does not establish that depth 5 is a better
+teacher than depth 13; it establishes that neither is a better teacher than the
+static evaluation at this budget.
 
-- the preview must not be used again to argue about label quality or teacher
-  depth. Its direction was right for one teacher and wrong for the other, and it
-  had no way to show which;
-- no statement about teacher depth is safe from a run under about 1.6 million
-  rows, and a difference of 30-40 Elo between two teachers in a small run carries
-  no information about their order on the full file;
-- "search labels are a worse target than the static evaluation" is not a finding
-  we hold. What we hold is: depth 13 loses badly, depth 5 gains, and the
-  difference between them is not explained by the fit (depth 5 fitted its own
-  target better, MAE 190 against 227 cp, but depth 13 had fitted best of all three
-  in the preview and still lost).
+This matches the 432k preview in direction and roughly in size: the preview had
+depth 13 at -127 and depth 5 at -95, the full file has -99 and -80.6. The
+preview's ordering was right and its magnitudes were pessimistic.
 
-The obligation that follows: before any future teacher is adopted or rejected on
-a small run, the run must be re-done at full size, and no plan may treat a
-sub-million-row result as evidence about label quality. The depth-5 result itself
-is not yet actionable either, because it stopped 0.005 from the boundary; the
-pre-registered continuation in `docs/prereg_match_d5_continuation.md` is what
-settles it.
+The obligation that follows: do not adopt a search teacher on this evidence. The
+static evaluation is the better target at this budget, at both depths tested,
+and the honest next question about labels is not "which depth" but "whether a
+distilled search target can be made to pay at all in this architecture".
+
+CORRECTION, 21:20: an earlier version of this entry said the depth-5 candidate
+won by 83 and that data size had moved the lever by 178 Elo. That was a sign
+error: side A of the match is the control, and side A scored 61.40 percent. The
+counts were right, the sentence about whose they were was wrong. The corrected
+reading is above.

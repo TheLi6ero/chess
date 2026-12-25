@@ -4,27 +4,32 @@ Rule (docs/prereg_match_d5_full_1_6m.md, unchanged): SPRT H0 0 Elo, H1 +15
 Elo, alpha = beta = 0.05, bounds -2.944 and +2.944, cap 1,200 games.
 
 RESULT, and it is a boundary case. The rule crossed at game 301: A (control)
-W 109 D 154 L 38, score 61.79 percent for the candidate, modeled +83.5 Elo for
-the candidate, 1 sigma 20.6, LLR +2.9461 against the +2.9444 bound, accept H1.
+W 109 D 154 L 38, so the CONTROL scored 61.79 percent and the candidate 38.21,
+modeled +83.5 Elo FOR THE CONTROL, 1 sigma 20.6, LLR +2.9461 against the +2.9444
+bound, accept H1. (A is the control in this file: the runner reports side A's
+score, and A was built from net_ctl.txt.)
 The runner stopped on that crossing. Three games already in flight finished
 afterwards and were appended to the record, so the file holds 304 games and
 recomputes to LLR +2.9397, 0.005 BELOW the bound:
 
-  301 games (the stopping point): candidate 61.79 percent, +83.5 modeled Elo,
-    1 sigma 20.6 (95 percent +44 to +125), LLR +2.9461, accept H1
-  304 games (the recorded file):  candidate 61.68 percent, +82.7 modeled Elo,
-    1 sigma 20.5 (95 percent +43 to +124), LLR +2.9397, undecided by 0.005
+  301 games (the stopping point): control 61.79 percent, +83.5 modeled Elo for
+    the control, 1 sigma 20.6 (95 percent +44 to +125), LLR +2.9461, accept H1
+  304 games (the recorded file):  control 61.68 percent, +82.7 modeled Elo for
+    the control, 1 sigma 20.5 (95 percent +43 to +124), LLR +2.9397, undecided
+    by 0.005
 
 The FINAL line printed by the runner said "undecided at the cap". That label is
 wrong twice: the run stopped on the SPRT bound, not on the cap, and the cap of
 1,200 games was never approached. The runner's label is fixed in tools/parallel_match.py
 after this run; the rule itself is unchanged.
 
-DIRECTION: the depth-5 candidate is STRONGER than the static control, where the
-depth-13 candidate was 99 modeled Elo weaker over 252 games under the same rule.
-The pre-registered prediction (docs/prereg_match_d5_full_1_6m.md, written before
-the push) said the depth-5 candidate would also lose, by less than 99. That
-prediction is falsified.
+DIRECTION: the depth-5 candidate is WEAKER than the static control, by about 80
+modeled Elo, exactly as the depth-13 candidate was 99 modeled Elo weaker over
+252 games under the same rule. The pre-registered prediction said the depth-5
+candidate would also lose, by less than 99: that prediction HELD. The gap
+between the two teachers is about 18 modeled Elo, which is inside the 1 sigma of
+either measurement, so nothing here establishes that depth 5 is a better teacher
+than depth 13 either.
 
 Coverage: 304 games is 152 openings from both colours, not the pre-registered
 4,000 openings; the match stopped on the bound long before the book was
@@ -75,15 +80,15 @@ flight then finished and were appended, so the recorded 329-game file recomputes
 to LLR +3.0893.
 
   THE DECISION, read off the recorded file under the ORIGINAL bound of +2.9444:
-  329 games, control 117 W 170 D 42 L, candidate 61.40 percent, modeled +80.6
-  Elo for the depth-5 candidate, 1 sigma 19.7, 95 percent +42.9 to +120.4,
-  LLR +3.0893, accept H1. 0.1 s a move.
+  329 games, control 117 W 170 D 42 L, so the CONTROL scored 61.40 percent and
+  the candidate 38.60, modeled +80.6 Elo for the control, 1 sigma 19.7, 95
+  percent +42.9 to +120.4, LLR +3.0893, accept H1. 0.1 s a move.
 
 That file value is 0.145 clear of the bound, not the 0.2 the continuation asked
 for; the margin was met at the stopping point and the appended games moved it
 back. The sign and rough size are not in doubt: every reading of this run, from
-game 301 onward, puts the depth-5 candidate 80 to 84 modeled Elo above the
-static control.
+game 301 onward, puts the static control 80 to 84 modeled Elo above the depth-5
+candidate.
 
 Coverage: 329 games over the first 165 openings from both colours. No game
 reached the ply cap (longest 283); 159 games ended in checkmate.
@@ -95,3 +100,11 @@ does not pass. The line from inside the kernel:
 
   KAT sprt: 20 games, side b scored 100.0%, LLR +3.07, decision accept-H1 -> PASS
   KAT gate PASSED
+
+CORRECTION, 25 December, 21:20: the first version of this file, the commit message
+that introduced it and the report that went out with it all read side A's score
+as the candidate's. A is the control, so the sign was inverted throughout: the
+depth-5 candidate did not win, it lost by about 80 modeled Elo, which is what
+the pre-registered prediction said would happen. The counts above were always
+right; only the sentence about who they belonged to was wrong. The depth-13
+manifest never had this error because its wording named the control explicitly.
