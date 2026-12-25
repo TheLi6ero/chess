@@ -3,6 +3,8 @@
 #include <string.h>
 #include <stdlib.h>
 #include <time.h>
+#include <pthread.h>
+#include <stdatomic.h>
 
 /* futility margin = FUT_BASE + FUT_SLOPE * depth, in centipawns. Settable at
    compile time for the margin sweep; the defaults are the values in the record. */
@@ -119,7 +121,18 @@ typedef struct {
 #endif
 } SearchState;
 
-static SearchState S;
+/* Per-thread search state. Every mutable field of a search lives in one
+   SearchState, so a second thread needs a second copy of it and nothing else.
+   The existing code refers to the current thread's state as S; that name is now
+   a macro over a thread-local pointer, which is why the single-threaded search
+   below is unchanged line for line. */
+#define MAX_THREADS 64
+static SearchState states[MAX_THREADS];
+static __thread SearchState *T = NULL;
+#define S (*T)
+static _Atomic int g_stop = 0;          /* set by any thread to stop them all */
+#define STOPPED (S.stopped || atomic_load_explicit(&g_stop, memory_order_relaxed))
+static int g_threads = 1;
 static int g_quiet = 0;
 static int g_multipv = 1;
 void search_set_multipv(int n) { g_multipv = n < 1 ? 1 : n; }
@@ -133,7 +146,17 @@ static double now_sec(void) {
     return ts.tv_sec + ts.tv_nsec / 1e9;
 }
 
+static void ctx_bind(int i) { T = &states[i]; }
+
+void search_set_threads(int n) {
+    if (n < 1) n = 1;
+    if (n > MAX_THREADS) n = MAX_THREADS;
+    g_threads = n;
+}
+int search_threads(void) { return g_threads; }
+
 void search_init(void) {
+    ctx_bind(0);
     memset(&S, 0, sizeof(S));
     S.hash_mb = 16;
     tt_init(S.hash_mb);
@@ -143,7 +166,7 @@ void search_init(void) {
 #endif
 }
 
-int search_is_stopped(void) { return S.stopped; }
+int search_is_stopped(void) { return STOPPED; }
 
 void search_counters(uint64_t *v) {
 #ifdef INSTRUMENT
@@ -172,7 +195,7 @@ void search_probe_report(void) {
 #endif
 }
 
-void search_stop(void) { S.stopped = 1; }
+void search_stop(void) { atomic_store_explicit(&g_stop, 1, memory_order_relaxed); }
 
 static int check_limits(void) {
     if (S.node_limit && S.nodes >= S.node_limit) return 1;
@@ -251,7 +274,7 @@ static void sort_moves(Move *list, int *scores, int n) {
 
 static int quiesce(Position *p, int alpha, int beta, int ply) {
     if ((S.nodes & 1023) == 0 && check_limits()) S.stopped = 1;
-    if (S.stopped) return 0;
+    if (STOPPED) return 0;
     S.nodes++;
     CINC(S.c_qnodes);
     if (ply > S.seldepth) S.seldepth = ply;
@@ -324,7 +347,7 @@ static int quiesce(Position *p, int alpha, int beta, int ply) {
         legal++;
         int sc = -quiesce(p, -beta, -alpha, ply + 1);
         unmake_move(p, &caps[i], &u);
-        if (S.stopped) return 0;
+        if (STOPPED) return 0;
         if (sc > best) best = sc;
         if (sc > alpha) {
             alpha = sc;
@@ -348,7 +371,7 @@ int quiesce_score(Position *p) {
 
 static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
     if ((S.nodes & 1023) == 0 && check_limits()) S.stopped = 1;
-    if (S.stopped) return 0;
+    if (STOPPED) return 0;
 
     if (ply >= MAX_PLY - 2) return evaluate(p);
 
@@ -404,7 +427,7 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
 #ifdef CM_ENABLE
         S.prev[ply + 1] = savePrev;
 #endif
-        if (S.stopped) return 0;
+        if (STOPPED) return 0;
         if (sc >= beta) { CINC(S.c_null_cut); return beta; }
     }
 
@@ -436,7 +459,7 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
             int razor = staticEval + 300 + 200 * depth;
             if (razor <= alpha) {
                 int q = quiesce(p, alpha, beta, ply);
-                if (S.stopped) return 0;
+                if (STOPPED) return 0;
 #ifdef FUT_PROBE
                 if (q <= alpha) razWould = 1; /* probe: search the node anyway to test the cut */
 #else
@@ -511,7 +534,7 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
             if (sc > alpha && sc < beta) { CINC(S.c_research); sc = -negamax(p, depth - 1, -beta, -alpha, ply + 1); }
         }
         unmake_move(p, &list[i], &u);
-        if (S.stopped) return 0;
+        if (STOPPED) return 0;
 #ifdef FUT_PROBE
         if (futWould && sc >= alpha) S.p_fut_bad[depth & 7]++;
 #endif
@@ -634,7 +657,7 @@ static int root_search_multi(Position *p, int depth, int winAlpha, int winBeta, 
             if (sc > alpha) sc = -negamax(p, depth - 1, -beta, -alpha, 1);
         }
         unmake_move(p, &list[i], &u);
-        if (S.stopped) return 0;
+        if (STOPPED) return 0;
         scores[i] = sc; /* ordering key for the next iteration */
         if (sc > best) { best = sc; bestMove = list[i]; }
         if (sc > alpha) alpha = sc;
@@ -690,7 +713,79 @@ static void build_pv(const Position *root, char *out, size_t cap) {
     nnue_release(nn_mark);
 }
 
+/* ---------------------------------------------------------------------------
+   Lazy SMP.
+
+   One search, several threads. Each thread runs the same iterative deepening
+   from the same root position with its own SearchState (killers, history, move
+   stack, node and time limits, PV) and they all share the one transposition
+   table, which is lock-free in tt.c. Threads differ only in where they start:
+   helper i skips the first i iterations, which is enough to make them diverge
+   into different parts of the tree while still filling each other's table.
+
+   Reporting: a thread publishes the result of every iteration it completes, and
+   the published result is the deepest iteration any thread has finished, so
+   whichever thread gets deepest first is the one that reports. The main thread
+   still prints the info lines and the bestmove; if a helper got deeper, the
+   helper's move and score are what it prints.
+
+   With Threads = 1 nothing below runs: no thread is created and the search is
+   the single-threaded search, unchanged.
+   --------------------------------------------------------------------------- */
+typedef struct {
+    Position pos;
+    uint64_t nodes;
+    double movetime;
+    double start;
+    int maxdepth;
+    int id;
+} Worker;
+
+static pthread_mutex_t g_pub_mu = PTHREAD_MUTEX_INITIALIZER;
+static struct { int depth; int score; Move move; int have; } g_pub;
+
+static void publish(int depth, int score, Move m) {
+    pthread_mutex_lock(&g_pub_mu);
+    if (!g_pub.have || depth > g_pub.depth) {
+        g_pub.depth = depth;
+        g_pub.score = score;
+        g_pub.move = m;
+        g_pub.have = 1;
+    }
+    pthread_mutex_unlock(&g_pub_mu);
+}
+
+static void *worker_main(void *arg) {
+    Worker *w = (Worker *)arg;
+    ctx_bind(w->id);
+    memset(&S, 0, sizeof(S));
+    S.node_limit = w->nodes;
+    S.time_limit = w->movetime;
+    S.start = w->start;
+    S.hash_mb = tt_hash_mb();
+    nnue_sync(&w->pos);
+
+    int limit = (w->maxdepth > 0) ? w->maxdepth : MAX_PLY - 8;
+    int first = 1 + (w->id % 3);
+    for (int d = first; d <= limit; d++) {
+        int sc = 0;
+        Move bm;
+        memset(&bm, 0, sizeof(bm));
+        int ok = root_search_multi(&w->pos, d, -INF + 1, INF - 1, &sc, &bm, NULL, 0);
+        if (STOPPED || !ok) break;
+        S.depth = d;
+        publish(d, sc, bm);
+    }
+    return NULL;
+}
+
 void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
+    if (T == NULL) ctx_bind(0);
+    atomic_store_explicit(&g_stop, 0, memory_order_relaxed);
+    pthread_mutex_lock(&g_pub_mu);
+    g_pub.have = 0;
+    g_pub.depth = 0;
+    pthread_mutex_unlock(&g_pub_mu);
     S.nodes = 0;
     S.node_limit = nodes;
     S.time_limit = movetime;
@@ -716,6 +811,21 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
     S.rvalid = 0;
     tt_new_search();
     nnue_sync(p);
+
+    /* start the helper threads; the main thread keeps searching below */
+    pthread_t tids[MAX_THREADS];
+    Worker ws[MAX_THREADS];
+    int spawned = 0;
+    for (int i = 1; i < g_threads; i++) {
+        ws[i].pos = *p;
+        ws[i].nodes = nodes;
+        ws[i].movetime = movetime;
+        ws[i].start = S.start;
+        ws[i].maxdepth = maxdepth;
+        ws[i].id = i;
+        if (pthread_create(&tids[i], NULL, worker_main, &ws[i]) != 0) break;
+        spawned++;
+    }
 
     int nmulti = g_multipv > 1 ? g_multipv : 1;
     if (nmulti > 8) nmulti = 8;
@@ -749,7 +859,7 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
 #ifdef ASP_DEBUG
                     fprintf(stderr, "depth %d window [%d,%d] -> score %d nodes %llu\n", d, a, b, sc, (unsigned long long)S.nodes);
 #endif
-                    if (S.stopped || !ok) break;
+                    if (STOPPED || !ok) break;
                     if (sc <= a) {                 /* failed low: widen down */
                         b = (a + b) / 2;
                         a -= delta;
@@ -768,7 +878,7 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
             } else {
                 ok = root_search_multi(p, d, -INF, INF, &sc, &bm, chosen, nchosen);
             }
-            if (S.stopped) { allDone = 0; break; }
+            if (STOPPED) { allDone = 0; break; }
             if (!ok) {
                 if (k == 0) { score = sc; have = 1; }
                 allDone = 0;
@@ -796,14 +906,28 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
                 fflush(stdout);
             }
         }
-        if (S.stopped || !allDone) break;
+        if (STOPPED || !allDone) break;
         S.depth = d;
         best = chosen[0];
         have = 1;
+        publish(d, score, best);
         if (score > MATE - 500 || score < -MATE + 500) break;
         if (S.time_limit > 0 && now_sec() - S.start > 0.55 * S.time_limit) break;
         if (S.node_limit && S.nodes >= S.node_limit) break;
     }
+
+    /* every helper stops when the shared stop flag is set; wait for them before
+       reading the published result or building a PV from the shared table */
+    atomic_store_explicit(&g_stop, 1, memory_order_relaxed);
+    for (int i = 1; i <= spawned; i++) pthread_join(tids[i], NULL);
+    pthread_mutex_lock(&g_pub_mu);
+    if (g_pub.have && (!have || g_pub.depth > S.depth)) {
+        best = g_pub.move;
+        score = g_pub.score;
+        have = 1;
+        S.depth = g_pub.depth;
+    }
+    pthread_mutex_unlock(&g_pub_mu);
 
     if (g_quiet) return;
     char mv[8];

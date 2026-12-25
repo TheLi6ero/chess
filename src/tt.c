@@ -1,10 +1,29 @@
 #include "chess.h"
+#include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
 
-/* Modest transposition table: 16 bytes per entry, default 16 MB (~1M entries).
-   A weak CPU is cache-starved, so a bigger table mostly adds misses; 16 MB
-   keeps the working set close to L3 on small machines. */
+/* Transposition table, safe for several threads to probe and store at once
+   without a lock.
+
+   Each entry is two 64-bit words, each of them atomic on every machine we
+   build for, and the key is stored XORed with the data word:
+
+       ver = key ^ dat          dat = score | move | depth | flag | age
+
+   A reader loads dat and then ver and accepts the entry only if ver ^ dat is
+   the key it is looking for. A writer stores dat and then ver. Any interleaving
+   of the two words is then either the consistent pair or a failed key check:
+   a reader that catches the old data word with the new ver word computes
+   key_new ^ dat_new ^ dat_old, which is not key_new unless the two data words
+   are equal, and a reader that catches the new data word with the old ver word
+   computes key_old ^ dat_old ^ dat_new, which is not key_new either. So a torn
+   pair is always a miss, never a wrong score, and no reader ever waits.
+
+   This replaced a plain 16-byte struct, whose fields could be read half-updated
+   by another thread. The packing below carries the same fields the struct did,
+   with the age narrowed to 6 bits (it wraps at 64 searches, which is harmless:
+   age only decides whether an entry is preferred for replacement). */
 
 #ifdef INSTRUMENT
 #define CINC(x) ((x)++)
@@ -17,20 +36,29 @@
 #define TT_UPPER 3
 
 typedef struct {
-    uint64_t key;
-    int16_t score;
-    uint16_t move;
-    int8_t depth;
-    uint8_t flag;
-    uint8_t age;
-    uint8_t pad;
+    _Atomic uint64_t ver;
+    _Atomic uint64_t dat;
 } TTEntry;
 
 static uint64_t c_stores = 0, c_replaces = 0, c_skips = 0;
 static TTEntry *table = NULL;
 static uint64_t entries = 0;
-static uint8_t cur_age = 0;
+static _Atomic uint8_t cur_age = 0;
 static int tt_mb = 16;
+
+static uint64_t pack(int score, int depth, int flag, int age, uint16_t move) {
+    return ((uint64_t)(uint16_t)score)
+         | ((uint64_t)move << 16)
+         | ((uint64_t)((uint8_t)depth) << 32)
+         | ((uint64_t)(flag & 3) << 40)
+         | ((uint64_t)(age & 63) << 42);
+}
+
+static int d_score(uint64_t d) { return (int)(int16_t)(d & 0xFFFF); }
+static uint16_t d_move(uint64_t d) { return (uint16_t)((d >> 16) & 0xFFFF); }
+static int d_depth(uint64_t d) { return (int)(int8_t)((d >> 32) & 0xFF); }
+static int d_flag(uint64_t d) { return (int)((d >> 40) & 3); }
+static int d_age(uint64_t d) { return (int)((d >> 42) & 63); }
 
 void tt_init(int mb) {
     if (mb < 1) mb = 1;
@@ -44,15 +72,16 @@ void tt_init(int mb) {
     table = calloc(entries, sizeof(TTEntry));
 }
 
+/* Only called between searches, with no thread inside the table. */
 void tt_clear(void) {
     if (table) memset(table, 0, entries * sizeof(TTEntry));
-    cur_age = 0;
+    atomic_store_explicit(&cur_age, 0, memory_order_relaxed);
     c_stores = c_replaces = c_skips = 0;
 }
 
 int tt_hash_mb(void) { return tt_mb; }
 
-void tt_new_search(void) { cur_age++; }
+void tt_new_search(void) { atomic_fetch_add_explicit(&cur_age, 1, memory_order_relaxed); }
 
 void tt_counters(uint64_t *stores, uint64_t *replaces, uint64_t *skips) {
 #ifdef INSTRUMENT
@@ -65,11 +94,14 @@ void tt_counters(uint64_t *stores, uint64_t *replaces, uint64_t *skips) {
 int tt_probe(uint64_t key, int *score, int *depth, int *flag, uint16_t *move) {
     if (!table) return 0;
     TTEntry *e = &table[key & (entries - 1)];
-    if (e->flag == 0 || e->key != key) return 0;
-    *score = e->score;
-    *depth = e->depth;
-    *flag = e->flag;
-    *move = e->move;
+    uint64_t d = atomic_load_explicit(&e->dat, memory_order_acquire);
+    if (d == 0) return 0;                       /* empty: flag is never 0 when stored */
+    uint64_t v = atomic_load_explicit(&e->ver, memory_order_acquire);
+    if ((v ^ d) != key) return 0;
+    *score = d_score(d);
+    *depth = d_depth(d);
+    *flag = d_flag(d);
+    *move = d_move(d);
     return 1;
 }
 
@@ -77,15 +109,26 @@ void tt_store(uint64_t key, int score, int depth, int flag, uint16_t move) {
     if (!table) return;
     CINC(c_stores);
     TTEntry *e = &table[key & (entries - 1)];
-    if (e->flag != 0 && e->key == key && depth < e->depth - 2 && e->age == cur_age) { CINC(c_skips); return; }
-    if (e->flag != 0 && e->key != key && e->age == cur_age && e->depth > depth + 2) { CINC(c_skips); return; }
-    if (e->flag != 0 && e->key != key) CINC(c_replaces);
-    e->key = key;
-    e->score = (int16_t)score;
-    e->move = move;
-    e->depth = (int8_t)depth;
-    e->flag = (uint8_t)flag;
-    e->age = cur_age;
+    int age = (int)atomic_load_explicit(&cur_age, memory_order_relaxed) & 63;
+
+    /* The replacement policy is unchanged from the single-threaded table: an
+       entry for the same position is kept if it is more than two plies deeper
+       and was written this search, and an entry for another position is kept if
+       it is more than two plies deeper and was written this search. */
+    uint64_t od = atomic_load_explicit(&e->dat, memory_order_relaxed);
+    if (od != 0) {
+        uint64_t ov = atomic_load_explicit(&e->ver, memory_order_relaxed);
+        int same = ((ov ^ od) == key);
+        int odepth = d_depth(od);
+        int oage = d_age(od);
+        if (same && depth < odepth - 2 && oage == age) { CINC(c_skips); return; }
+        if (!same && oage == age && odepth > depth + 2) { CINC(c_skips); return; }
+        if (!same) CINC(c_replaces);
+    }
+
+    uint64_t nd = pack(score, depth, flag, age, move);
+    atomic_store_explicit(&e->dat, nd, memory_order_release);
+    atomic_store_explicit(&e->ver, key ^ nd, memory_order_release);
 }
 
 uint16_t pack_move(const Move *m) {

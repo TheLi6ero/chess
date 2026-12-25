@@ -100,6 +100,7 @@ static void uci_loop(void) {
             printf("id name Baseline 0.2\n");
             printf("id author Instinct\n");
             printf("option name Hash type spin default 16 min 1 max 512\n");
+            printf("option name Threads type spin default 1 min 1 max 64\n");
             printf("option name SearchType type combo default alpha-beta var alpha-beta var mcts\n");
             printf("option name Eval type combo default handcrafted var handcrafted var nnue\n");
             printf("option name MultiPV type spin default 1 min 1 max 8\n");
@@ -126,6 +127,8 @@ static void uci_loop(void) {
             if (!strcasecmp(name, "Hash")) {
                 int mb = atoi(val);
                 if (mb >= 1 && mb <= 512) tt_init(mb);
+            } else if (!strcasecmp(name, "Threads")) {
+                search_set_threads(atoi(val));
             } else if (!strcasecmp(name, "MultiPV")) {
                 search_set_multipv(atoi(val));
             } else if (!strcasecmp(name, "Eval")) {
@@ -749,6 +752,7 @@ int main(int argc, char **argv) {
                 printf("id name Baseline-MCTS 0.1\nid author Instinct\n");
                 printf("option name SearchType type combo default mcts var alpha-beta var mcts\n");
                 printf("option name Hash type spin default 16 min 1 max 512\n");
+            printf("option name Threads type spin default 1 min 1 max 64\n");
                 printf("uciok\n");
             } else if (!strcmp(tok, "isready")) {
                 printf("readyok\n");

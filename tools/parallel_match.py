@@ -26,7 +26,7 @@ def load_sprt(path):
 
 
 def play(job):
-    oi, a_colour, fen, cmd_a, cmd_b, movetime, hash_mb, maxply = job
+    oi, a_colour, fen, cmd_a, cmd_b, movetime, hash_mb, maxply, thr_a, thr_b = job
     white, black = (cmd_a, cmd_b) if a_colour == 'white' else (cmd_b, cmd_a)
     board = chess.Board(fen)
     ea = chess.engine.SimpleEngine.popen_uci(white)
@@ -35,6 +35,13 @@ def play(job):
         for e in (ea, eb):
             e.configure({'Hash': hash_mb, 'Eval': 'nnue', 'OwnBook': False,
                          'BookFile': '', 'SearchType': 'alpha-beta'})
+        # thread counts are set separately because they differ between the two
+        # engines in a thread-scaling match; an engine without a Threads option
+        # simply ignores the setoption
+        if thr_a > 1:
+            (ea if a_colour == 'white' else eb).configure({'Threads': thr_a})
+        if thr_b > 1:
+            (eb if a_colour == 'white' else ea).configure({'Threads': thr_b})
         # 'capped' must mean the ply limit was hit, not "not checkmate": the
         # first version initialised how to 'capped' and so labelled every draw
         # by rule as a capped game, 134 of 252 in the first full-file match
@@ -89,6 +96,8 @@ def main():
     ap.add_argument('--seed', type=int, default=1)
     ap.add_argument('--out', required=True)
     ap.add_argument('--interval', type=float, default=30.0)
+    ap.add_argument('--threads-a', type=int, default=1)
+    ap.add_argument('--threads-b', type=int, default=1)
     ap.add_argument('--stop-margin', type=float, default=0.0,
                     help='stop only when the LLR is this far clear of the SPRT bound, '
                          'so a decision is not taken on a value sitting on the boundary')
@@ -127,7 +136,7 @@ def main():
             if (oi, colour) in done:
                 continue
             tasks.append((oi, colour, book[oi], args.a, args.b, args.movetime,
-                          args.hash, args.maxply))
+                          args.hash, args.maxply, args.threads_a, args.threads_b))
 
     out = open(args.out, 'a')
     q_in, q_out = Queue(), Queue()

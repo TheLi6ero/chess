@@ -105,6 +105,8 @@ int search_is_stopped(void);
 void search_counters(uint64_t *v);
 void search_set_quiet(int q);
 void search_set_multipv(int n);
+void search_set_threads(int n);
+int search_threads(void);
 int search_last_score(void);
 int quiesce_score(Position *p);
 void eval_init(void);

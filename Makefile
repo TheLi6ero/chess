@@ -1,5 +1,5 @@
 CC = gcc
-CFLAGS = -O3 -std=gnu11 -Wall -Wextra
+CFLAGS = -O3 -std=gnu11 -Wall -Wextra -pthread
 SRC = src/book.c src/board.c src/movegen.c src/hash.c src/tt.c src/eval.c src/see.c src/search.c src/mcts.c src/nnue.c src/main.c
 
 # The reference build. `make` used to produce a binary without the taper flags

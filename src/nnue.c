@@ -64,8 +64,8 @@ int g_use_nnue = 0;
 #ifndef NN_BUCKETS
 #define NN_BUCKETS 1
 #endif
-static int nn_bkt[2][MAX_PLY + 1];
-static unsigned char nn_valid[2][MAX_PLY + 1];
+static __thread int nn_bkt[2][MAX_PLY + 1];
+static __thread unsigned char nn_valid[2][MAX_PLY + 1];
 
 static int nn_ksq(const Position *p, int persp) {
     for (int sq = 0; sq < 64; sq++) {
@@ -98,9 +98,9 @@ static int dbg_from[8], dbg_to[8], dbg_flags[8], dbg_promo[8], dbg_i = 0;
    perspective accumulator. The black one is maintained and gated but not yet
    read: it is there for the widened two-perspective net. */
 
-static int16_t nn_acc[2][MAX_PLY + 1][NN_H1];
-static int nn_sp = 0;
-static int nn_ready = 0;
+static __thread int16_t nn_acc[2][MAX_PLY + 1][NN_H1];
+static __thread int nn_sp = 0;
+static __thread int nn_ready = 0;
 
 static int nn_feat_row(int persp, int pc, int sq, int bkt) {
     int own = (PCCOL(pc) == persp) ? 0 : 6;
