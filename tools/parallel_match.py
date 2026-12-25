@@ -139,6 +139,7 @@ def main():
     next_tick = t0 + args.interval
     sent = finished = 0
     stop = False
+    stopped_on = None
     n, w, d_, l, pct, elo, err, llr = test.report()
     while True:
         while not stop and sent < len(tasks) and sent - finished < args.jobs \
@@ -159,6 +160,8 @@ def main():
         n, w, d_, l, pct, elo, err, llr = test.report()
         if test.decision() != 'continue':
             stop = True
+            if stopped_on is None:
+                stopped_on = (n, llr, test.decision())
         if time.time() >= next_tick:
             next_tick = time.time() + args.interval
             el = time.time() - t0
@@ -175,10 +178,15 @@ def main():
     test = sprt.Sprt(args.elo0, args.elo1, args.alpha, args.beta)
     feed()
     n, w, d_, l, pct, elo, err, llr = test.report()
+    dec_key = stopped_on[2] if stopped_on else test.decision()
     decision = {'accept-H1': 'accept H1', 'accept-H0': 'accept H0',
-                'continue': 'undecided at the cap'}[test.decision()]
+                'continue': 'undecided at the cap'}[dec_key]
     print('FINAL games %d  W %d D %d L %d  score %.2f%%  modeled elo %+.1f (1 sigma %.1f)  LLR %+.2f  %s'
           % (n, w, d_, l, pct, elo, err, llr, decision), flush=True)
+    if stopped_on and dec_key != test.decision():
+        print('STOP was taken at %d games with LLR %+.4f; games already in flight '
+              'then finished and were appended, so the %d-game record recomputes to '
+              'LLR %+.4f' % (stopped_on[0], stopped_on[1], n, llr), flush=True)
     print('elapsed %.1f min, %.0f games/h'
           % ((time.time() - t0) / 60, 3600.0 * finished / max(time.time() - t0, 1e-9)), flush=True)
 

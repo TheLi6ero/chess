@@ -1,0 +1,65 @@
+Pre-registered full-file match, depth-5 teacher against the static control
+==========================================================================
+Rule (docs/prereg_match_d5_full_1_6m.md, unchanged): SPRT H0 0 Elo, H1 +15
+Elo, alpha = beta = 0.05, bounds -2.944 and +2.944, cap 1,200 games.
+
+RESULT, and it is a boundary case. The rule crossed at game 301: A (control)
+W 109 D 154 L 38, score 61.79 percent for the candidate, modeled +83.5 Elo for
+the candidate, 1 sigma 20.6, LLR +2.9461 against the +2.9444 bound, accept H1.
+The runner stopped on that crossing. Three games already in flight finished
+afterwards and were appended to the record, so the file holds 304 games and
+recomputes to LLR +2.9397, 0.005 BELOW the bound:
+
+  301 games (the stopping point): candidate 61.79 percent, +83.5 modeled Elo,
+    1 sigma 20.6 (95 percent +44 to +125), LLR +2.9461, accept H1
+  304 games (the recorded file):  candidate 61.68 percent, +82.7 modeled Elo,
+    1 sigma 20.5 (95 percent +43 to +124), LLR +2.9397, undecided by 0.005
+
+The FINAL line printed by the runner said "undecided at the cap". That label is
+wrong twice: the run stopped on the SPRT bound, not on the cap, and the cap of
+1,200 games was never approached. The runner's label is fixed in tools/parallel_match.py
+after this run; the rule itself is unchanged.
+
+DIRECTION: the depth-5 candidate is STRONGER than the static control, where the
+depth-13 candidate was 99 modeled Elo weaker over 252 games under the same rule.
+The pre-registered prediction (docs/prereg_match_d5_full_1_6m.md, written before
+the push) said the depth-5 candidate would also lose, by less than 99. That
+prediction is falsified.
+
+Coverage: 304 games is 152 openings from both colours, not the pre-registered
+4,000 openings; the match stopped on the bound long before the book was
+exhausted. No game reached the ply cap (longest 283 plies); 147 of 304 games
+ended in checkmate, 157 draws.
+
+Data: same 1,599,986 positions, same 20,000 held out by FEN.
+  control labels    ctl_train.txt        sha256 ee5c7d7a5396c0543339339be9145a4d64fd1c261e7f5a329103d207145efb3c
+  candidate labels  d5_fixed_1_6m.txt    sha256 3b38bbc2fce45c203dfdaeced1d399de9cf74097c8e3243750b1a5723cc740a2
+Training identical to the depth-13 run: 7,899,930 steps each, same seed.
+Fit, each net against its own teacher on the held-out 20,000 (not comparable
+across rows, and not the measurement): control corr 0.961 MAE 105.5 cp;
+depth-5 corr 0.891 MAE 190.0 cp; depth-13 for comparison corr 0.907 MAE 226.6 cp.
+
+Engines: reference build, every flag at 1 (TAPER_WEIGHTS, TAPER_PAWNSTRUCT,
+TAPER_END_ORIG, NNUE_V2, NNUE_AVX2, FUTILITY).
+  control   md5 09a04bd9be61bdaf416537e0173f05f6  (byte-identical to the control
+            engine in the depth-13 match, so only the candidate differs)
+  candidate md5 f61bdbee4c7d4dcfdbdf5e83e29bccd5
+
+Match: 0.1 s a move, hash 128 MB, one thread each, 2moves_v1, four games at a
+time on Kaggle's four cores, 1,568 games an hour, 11.6 minutes.
+
+DEVIATION, stated rather than buried: the games were moved by
+tools/parallel_match.py (four processes, writing tools/sprt.py's own record
+format) and the decision was computed by tools/sprt.py's own Sprt class. Same
+deviation as the depth-13 match.
+
+KAT GATE DID NOT RUN. The pre-registration requires a KAT gate at 5,000 nodes
+before the match. sprt.py's gate shells out to kat_sprt.py, which was not
+shipped into the dataset, so the gate refused to start and the match began
+anyway. The same failure happened in the depth-13 match and was reported wrongly
+as a pass; see the correction appended to full_d13_vs_control_252.manifest. The
+gate exists to catch a net that cannot mate a random mover; 147 of these 304
+games ended in checkmate, and both engines are the same reference build that
+passed every earlier check, but the gate itself was not run in either match.
+
+Kernel: theli6ero/chess-match-full-d5-vs-ctl (version 1, COMPLETE)

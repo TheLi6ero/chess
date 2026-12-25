@@ -36,3 +36,11 @@ time and would have taken about 3.7 hours here; the rule, the bounds, the cap
 and the stopping behaviour are sprt.py's own.
 
 Kernel: theli6ero/chess-match-full-both-nets
+
+CORRECTION, added 25 December after the depth-5 match exposed it: the KAT gate
+at 5,000 nodes did NOT pass before this match and did not run. sprt.py's gate
+shells out to kat_sprt.py, which was not shipped into the dataset; the gate
+refused to start and the match began anyway. The earlier statement in this file
+that the gate was passed is wrong. Everything else here stands: the engines are
+the reference builds with every flag at 1, the control engine md5 is unchanged,
+and 118 of the 252 games were decisive with 0 ply-capped games.
