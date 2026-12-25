@@ -189,7 +189,7 @@ def main():
                 'continue': 'undecided at the cap'}[dec_key]
     print('FINAL games %d  W %d D %d L %d  score %.2f%%  modeled elo %+.1f (1 sigma %.1f)  LLR %+.2f  %s'
           % (n, w, d_, l, pct, elo, err, llr, decision), flush=True)
-    if stopped_on and dec_key != test.decision():
+    if stopped_on and stopped_on[0] != n:
         print('STOP was taken at %d games with LLR %+.4f; games already in flight '
               'then finished and were appended, so the %d-game record recomputes to '
               'LLR %+.4f' % (stopped_on[0], stopped_on[1], n, llr), flush=True)

@@ -63,3 +63,35 @@ games ended in checkmate, and both engines are the same reference build that
 passed every earlier check, but the gate itself was not run in either match.
 
 Kernel: theli6ero/chess-match-full-d5-vs-ctl (version 1, COMPLETE)
+
+CONTINUATION, pre-registered in docs/prereg_match_d5_continuation.md before it
+ran, kernel theli6ero/chess-match-full-d5-continuation (COMPLETE, 1.0 minute of
+play):
+
+The continuation rule was: stop when the LLR is 0.2 clear of a bound (at or
+above +3.1444), or at 1,200 games in the record. It stopped on the MARGIN, at
+game 326, where the running LLR first reached +3.1456. Three games already in
+flight then finished and were appended, so the recorded 329-game file recomputes
+to LLR +3.0893.
+
+  THE DECISION, read off the recorded file under the ORIGINAL bound of +2.9444:
+  329 games, control 117 W 170 D 42 L, candidate 61.40 percent, modeled +80.6
+  Elo for the depth-5 candidate, 1 sigma 19.7, 95 percent +42.9 to +120.4,
+  LLR +3.0893, accept H1. 0.1 s a move.
+
+That file value is 0.145 clear of the bound, not the 0.2 the continuation asked
+for; the margin was met at the stopping point and the appended games moved it
+back. The sign and rough size are not in doubt: every reading of this run, from
+game 301 onward, puts the depth-5 candidate 80 to 84 modeled Elo above the
+static control.
+
+Coverage: 329 games over the first 165 openings from both colours. No game
+reached the ply cap (longest 283); 159 games ended in checkmate.
+
+KAT GATE, this time it ran and passed. The harness (kat_sprt.py), its random-move
+opponent (random_engine.py) and the book it needs (book/2moves_v1.epd) were
+shipped into the dataset, and the kernel now exits without playing if the gate
+does not pass. The line from inside the kernel:
+
+  KAT sprt: 20 games, side b scored 100.0%, LLR +3.07, decision accept-H1 -> PASS
+  KAT gate PASSED
