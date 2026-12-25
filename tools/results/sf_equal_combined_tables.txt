@@ -1,0 +1,89 @@
+# Our engine against full-strength Stockfish, equal resources
+
+Every position judged by Stockfish at depth 14, never by the playing engines.
+
+| match | games | W-D-L | score | score 95 percent | modeled Elo for us | Elo 95 percent |
+|---|---|---|---|---|---|---|
+| A, equal 1 thread each | 100 | 0-2-98 | 1.00% | 0.18 to 5.45% | -798 | -1101 to -496 |
+| B, Stockfish 4 threads vs our 1 | 100 | 0-1-99 | 0.50% | 0.05 to 4.61% | -920 | -1313 to -526 |
+
+## A, equal 1 thread each
+
+Collapses: 481 over 100 games, 4.8 per game, in 100 games, median drop 305 cp.
+
+| cause | count | share |
+|---|---|---|
+| king safety | 161 | 33.5% |
+| material | 155 | 32.2% |
+| unclassified | 89 | 18.5% |
+| tactical miss | 68 | 14.1% |
+| piece trapped | 4 | 0.8% |
+| pawn structure break | 4 | 0.8% |
+
+| phase | count | share |
+|---|---|---|
+| opening | 61 | 12.7% |
+| middlegame | 219 | 45.5% |
+| endgame | 201 | 41.8% |
+
+| move band | count | share |
+|---|---|---|
+| 1-10 | 38 | 7.9% |
+| 11-20 | 90 | 18.7% |
+| 21-30 | 73 | 15.2% |
+| 31-40 | 123 | 25.6% |
+| 41-60 | 152 | 31.6% |
+| 61+ | 5 | 1.0% |
+
+## B, Stockfish 4 threads vs our 1
+
+Collapses: 475 over 100 games, 4.8 per game, in 100 games, median drop 279 cp.
+
+| cause | count | share |
+|---|---|---|
+| material | 153 | 32.2% |
+| king safety | 153 | 32.2% |
+| unclassified | 93 | 19.6% |
+| tactical miss | 67 | 14.1% |
+| piece trapped | 6 | 1.3% |
+| pawn structure break | 3 | 0.6% |
+
+| phase | count | share |
+|---|---|---|
+| opening | 68 | 14.3% |
+| middlegame | 233 | 49.1% |
+| endgame | 174 | 36.6% |
+
+| move band | count | share |
+|---|---|---|
+| 1-10 | 49 | 10.3% |
+| 11-20 | 87 | 18.3% |
+| 21-30 | 98 | 20.6% |
+| 31-40 | 144 | 30.3% |
+| 41-60 | 91 | 19.2% |
+| 61+ | 6 | 1.3% |
+
+## What the extra Stockfish threads changed
+
+Score: 1.00% to 0.50% (-0.50 points).
+Collapses per game: 4.8 to 4.8.
+Median drop: 305 to 279 cp.
+
+| cause | A | B | change |
+|---|---|---|---|
+| king safety | 161 | 153 | -8 |
+| material | 155 | 153 | -2 |
+| unclassified | 89 | 93 | +4 |
+| tactical miss | 68 | 67 | -1 |
+| piece trapped | 4 | 6 | +2 |
+| pawn structure break | 4 | 3 | -1 |
+
+| move band | A | B | change |
+|---|---|---|---|
+| 1-10 | 38 | 49 | +11 |
+| 11-20 | 90 | 87 | -3 |
+| 21-30 | 73 | 98 | +25 |
+| 31-40 | 123 | 144 | +21 |
+| 41-60 | 152 | 91 | -61 |
+| 61+ | 5 | 6 | +1 |
+

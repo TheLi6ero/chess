@@ -1,0 +1,41 @@
+{
+  "games": 100,
+  "wins": 0,
+  "draws": 2,
+  "losses": 98,
+  "score_pct": 1.0,
+  "movetime_s": 0.1,
+  "hash_mb": 128,
+  "judge_depth": 14,
+  "engine": "/tmp/se/engine_d5",
+  "sf": "/tmp/se/stockfish",
+  "positions_judged": 8471,
+  "collapses": 481,
+  "games_with_collapse": 100,
+  "training_positions": 481,
+  "by_phase": {
+    "middlegame": 219,
+    "endgame": 201,
+    "opening": 61
+  },
+  "by_move_band": {
+    "41-60": 152,
+    "31-40": 123,
+    "11-20": 90,
+    "21-30": 73,
+    "1-10": 38,
+    "61+": 5
+  },
+  "by_cause": {
+    "king safety": 161,
+    "material": 155,
+    "unclassified": 89,
+    "tactical miss": 68,
+    "piece trapped": 4,
+    "pawn structure break": 4
+  },
+  "unclassified": 89,
+  "capped_games": 0,
+  "mean_plies": 84.7,
+  "drop_cp_median": 305.0
+}
