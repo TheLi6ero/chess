@@ -1,0 +1,33 @@
+Lazy SMP, three matches, 25 December
+====================================
+All three: same build on both sides, same net (depth-5, md5 874a713d95eceb3dacd93e69637635ca),
+0.05 s a move, Hash 128 MB, one game in flight, Kaggle 4 vCPU.
+The runner reports side A's score; each line below says what side A was.
+
+1. No regression: old build (A) against new build (B), 1 thread each, 403 games.
+   A 104 W 188 D 111 L = 49.13 percent. B (new) scored 50.87 percent.
+   New build +6.0 modeled Elo, 1 sigma 17.3, 95 percent about -28 to +40.
+   No regression detected; a loss larger than about 28 Elo is excluded.
+   File: smp_no_regression_403.jsonl
+
+2. 2 threads against 1: A = 1 thread, B = 2 threads, 400 games.
+   A 91 W 204 D 105 L = 48.25 percent. B (2 threads) scored 51.75 percent.
+   2 threads +12.2 modeled Elo, 1 sigma 17.4, LLR -0.98, undecided.
+   File: smp_2v1_400.jsonl
+
+3. 4 threads against 1: A = 1 thread, B = 4 threads, 372 games.
+   A 130 W 186 D 56 L = 59.95 percent. B (4 threads) scored 40.05 percent.
+   4 threads -70.0 modeled Elo, 1 sigma 18.4, LLR +2.96, accept H1: one thread
+   is at least 15 modeled Elo stronger than four.
+   File: smp_4v1_372.jsonl
+
+Reading: as built, Lazy SMP is neutral at 2 threads and harmful at 4. The
+oversubscription explanation is weak, because the 2-thread match shared the
+machine with its opponent too and still came out slightly ahead; the difference
+between runs 2 and 3 is one extra thread per side. The reporting rule is the next
+suspect: any helper that finishes a deeper iteration than the main thread has
+finished becomes the played move, and more helpers means more chances for that.
+
+Note on the cap: the first run of each of these stopped at half its cap because
+the runner counted finished games twice; fixed in commit b0335df. These three
+files are from runs with the fix.

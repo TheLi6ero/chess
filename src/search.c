@@ -774,7 +774,11 @@ static void *worker_main(void *arg) {
         int ok = root_search_multi(&w->pos, d, -INF + 1, INF - 1, &sc, &bm, NULL, 0);
         if (STOPPED || !ok) break;
         S.depth = d;
-        publish(d, sc, bm);
+        /* helpers fill the table and stop there: only the main thread reports.
+           Measured first with helpers allowed to report, 4 threads lost 70 Elo
+           to 1, and a helper's deeper-but-different iteration becoming the
+           played move is the most likely reason. */
+        (void)sc; (void)bm;
     }
     return NULL;
 }
