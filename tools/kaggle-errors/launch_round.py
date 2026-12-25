@@ -4,25 +4,41 @@
 One kernel per lane per round: the round boundary is real, because a round's
 output files exist on Kaggle before the next round's kernels are pushed.
 
-  python3 launch_round.py 1          # build dirs and push round 1
-  python3 launch_round.py 2 --dry    # build dirs only
+The seven-round plan (his orders, 00:52, 01:14, 01:16):
+  round 1        screen depth 10, slice 1 openings, current engine
+  rounds 2, 3, 4 screen depth 12, slices 2, 3, 4,     current engine
+  the fix
+  round 5        screen depth 12, slice 2 (paired with round 2), FIXED engine
+  rounds 6, 7    screen depth 13, slices 2 and 3,     FIXED engine
+
+Rounds 5 and 6 replay round 2's openings and round 7 replays round 3's, so the
+before-and-after on the fix is paired on identical openings, and the depth-12
+against depth-13 comparison is paired too. Without that, every comparison would
+differ in two things at once.
+
+  python3 launch_round.py 2          # build dirs and push round 2
+  python3 launch_round.py 5 --dry    # build dirs only
 """
-import json, os, shutil, subprocess, sys
+import json, os, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LANES = 5
-# Round 1 screens at depth 10, round 2 at 12 (his order, 01:14). The two rounds
-# also play different opening slices, so the two error rates are pooled, never
-# read as the effect of the depth.
-SCREEN_DEPTH_BY_ROUND = {1: 10, 2: 12, 3: 12, 4: 12}
-NOTE_BY_ROUND = {
-    1: 'round 1, screen depth 10, opening slice 0-2499, current engine',
-    2: 'round 2, screen depth 12, opening slice 2500-4999, current engine; differs from round 1 in screen depth AND opening slice, so the two error rates are pooled and not compared',
-    3: 'round 3, screen depth 12, opening slice 0-2499, fixed engine',
-    4: 'round 4, screen depth 12, opening slice 2500-4999, fixed engine',
-}
 DATASETS = ['theli6ero/chess-match-baseline', 'theli6ero/chess-smp-build',
             'theli6ero/chess-distill-positions']
+
+SCREEN_DEPTH_BY_ROUND = {1: 10, 2: 12, 3: 12, 4: 12, 5: 12, 6: 13, 7: 13}
+SLICE_ROUND_BY_ROUND = {1: 1, 2: 2, 3: 3, 4: 4, 5: 2, 6: 2, 7: 3}
+ENGINE_BY_ROUND = {1: 'current', 2: 'current', 3: 'current', 4: 'current',
+                   5: 'fixed', 6: 'fixed', 7: 'fixed'}
+NOTE_BY_ROUND = {
+    1: 'round 1, screen depth 10, slice 1 openings, current engine',
+    2: 'round 2, screen depth 12, slice 2 openings, current engine',
+    3: 'round 3, screen depth 12, slice 3 openings, current engine',
+    4: 'round 4, screen depth 12, slice 4 openings, current engine',
+    5: 'round 5, screen depth 12, slice 2 openings (paired with round 2), FIXED engine; the only difference from round 2 is the engine',
+    6: 'round 6, screen depth 13, slice 2 openings (paired with rounds 2 and 5), FIXED engine; differs from round 5 in screen depth only',
+    7: 'round 7, screen depth 13, slice 3 openings (paired with round 3), FIXED engine; differs from round 3 in screen depth and engine',
+}
 
 
 def build(round_no):
@@ -33,6 +49,8 @@ def build(round_no):
         src = open(os.path.join(HERE, 'run.py')).read()
         src = src.replace("os.environ.get('LANE', '1')", "os.environ.get('LANE', '%d')" % lane, 1)
         src = src.replace("os.environ.get('ROUND', '1')", "os.environ.get('ROUND', '%d')" % round_no, 1)
+        src = src.replace("os.environ.get('SLICE_ROUND', str(ROUND))",
+                          "os.environ.get('SLICE_ROUND', '%d')" % SLICE_ROUND_BY_ROUND[round_no], 1)
         src = src.replace("os.environ.get('SCREEN_DEPTH', '10')",
                           "os.environ.get('SCREEN_DEPTH', '%d')" % SCREEN_DEPTH_BY_ROUND[round_no], 1)
         src = src.replace("os.environ.get('NOTE', '')",
@@ -72,6 +90,9 @@ def push(dirs):
 if __name__ == '__main__':
     rnd = int(sys.argv[1])
     dirs = build(rnd)
-    print('built %d lane dirs for round %d' % (len(dirs), rnd))
+    print('built %d lane dirs for round %d (screen depth %d, slice round %d, %s engine)'
+          % (len(dirs), rnd, SCREEN_DEPTH_BY_ROUND[rnd], SLICE_ROUND_BY_ROUND[rnd], ENGINE_BY_ROUND[rnd]))
     if '--dry' not in sys.argv:
         push(dirs)
+        with open(os.path.join(HERE, '..', 'chess-engine', 'errors', 'state.txt'), 'w') as f:
+            f.write('round=%d\nkernels=chess-errors-l1-r%d..l5-r%d\n' % (rnd, rnd, rnd))
