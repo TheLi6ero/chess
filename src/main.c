@@ -403,6 +403,44 @@ int main(int argc, char **argv) {
         }
         return run_suite(only);
     }
+
+    if (argc > 4 && !strcmp(argv[1], "evalpair")) {
+        /* evalpair <fen> <uci a> <uci b>: the network's evaluation of the
+           position after each move, from the mover's side, plus the handcrafted
+           term decomposition of the same two positions. Used to ask which
+           feature class would have to move for the engine to prefer b over a. */
+        Position p0;
+        if (!pos_set_fen(&p0, argv[2])) { printf("bad fen\n"); return 2; }
+        const char *mv[2] = {argv[3], argv[4]};
+        double net[2], tot[2];
+        double terms[2][64];
+        int nf = eval_nfeatures();
+        if (nf > 64) nf = 64;
+        for (int k = 0; k < 2; k++) {
+            Position q = p0;
+            Move list[MAX_MOVES];
+            int n = gen_legal(&q, list), found = 0;
+            Move m = {0};
+            for (int i = 0; i < n; i++) {
+                char buf[8];
+                move_to_str(&list[i], buf);
+                if (!strcmp(buf, mv[k])) { m = list[i]; found = 1; break; }
+            }
+            if (!found) { printf("bad move %s\n", mv[k]); return 2; }
+            int sgn = (q.side == WHITE) ? 1 : -1;
+            Undo u;
+            make_move(&q, &m, &u);
+            net[k] = sgn * (double)evaluate_nnue(&q);
+            eval_terms(&q, terms[k]);
+            tot[k] = 0.0;
+            for (int i = 0; i < nf; i++) tot[k] += terms[k][i];
+        }
+        printf("NET a %.1f b %.1f gap %.1f\n", net[0], net[1], net[1] - net[0]);
+        for (int i = 0; i < nf; i++)
+            printf("TERM %s a %.2f b %.2f delta %.2f\n", eval_feature_name(i),
+                   terms[0][i], terms[1][i], terms[1][i] - terms[0][i]);
+        return 0;
+    }
     if (argc > 3 && !strcmp(argv[1], "labelq")) {
         FILE *in = fopen(argv[2], "r");
         FILE *out = fopen(argv[3], "a");
