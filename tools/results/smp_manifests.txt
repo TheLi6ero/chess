@@ -31,3 +31,21 @@ finished becomes the played move, and more helpers means more chances for that.
 Note on the cap: the first run of each of these stopped at half its cap because
 the runner counted finished games twice; fixed in commit b0335df. These three
 files are from runs with the fix.
+
+Silent helpers (helpers fill the table, never report), 25 December
+===================================================================
+Same build on both sides, same net, 0.05 s a move, Hash 128 MB, one game in
+flight, Kaggle 4 vCPU (2 physical cores, 4 hyperthreads). Side A is 1 thread.
+
+4. 2 threads against 1: 400 games. A 94 W 199 D 107 L = 48.38 percent.
+   2 threads +11.3 modeled Elo, 1 sigma 17.4, LLR -0.93, undecided.
+   File: smp_2v1_silent_400.jsonl
+
+5. 4 threads against 1: 400 games. A 131 W 197 D 72 L = 57.38 percent.
+   4 threads -51.6 modeled Elo, 1 sigma 17.6, LLR +2.22, undecided at the cap,
+   interval upper bound about -17.
+   File: smp_4v1_silent_400.jsonl
+
+Against the earlier runs with helpers allowed to report (2 threads +12.2,
+4 threads -70.0), silencing the helpers moved 4 threads from -70 to -52 and left
+2 threads where it was. Neither is a gain.
