@@ -1,0 +1,38 @@
+Pre-registered full-file match, depth-13 teacher against the static control
+=============================================================================
+Decision rule (docs/prereg_match_full_1_6m.md, unchanged): SPRT H0 0 Elo,
+H1 +15 Elo, alpha = beta = 0.05, bounds -2.944 and +2.944, cap 1,200 games.
+
+Result: 252 games, A (control) W 94 D 134 L 24, score 63.89 percent,
+modeled +99.1 Elo for the control, 1 sigma 22.8 (95 percent about +54 to +144),
+LLR +3.02, bound crossed, accept H1.
+
+So the depth-13 candidate is about 99 Elo WORSE than the static control on the
+full 1,599,986 positions. Same direction as the 28 percent preview, which put
+it at -127 Elo over 133 games.
+
+Both nets: 768-256-16-1, one bucket, 5 epochs, lr 0.003, trained on the same
+1,579,986 rows with the same 20,000 held out by FEN, same seed.
+  control labels  ctl_train.txt          sha256 ee5c7d7a5396c0543339339be9145a4d64fd1c261e7f5a329103d207145efb3c
+  candidate labels d13_fixed_1_6m.txt    sha256 f823e7b86576e9b5955eaf9a86abe75e7e3f5cfde09279cb328f9a252f7ad4f9
+Fit, each net against its own teacher on the held-out 20,000:
+  control    corr 0.961  MAE 105.5 cp
+  candidate  corr 0.907  MAE 226.6 cp
+
+Engines: reference build, both reporting TAPER_WEIGHTS, TAPER_PAWNSTRUCT,
+TAPER_END_ORIG, NNUE_V2, NNUE_AVX2, FUTILITY all at 1.
+  control   md5 09a04bd9be61bdaf416537e0173f05f6
+  candidate md5 33bd3540c653c96269138b495d9d12ec
+
+Match: 0.1 s a move, hash 128 MB, one thread each, 2moves_v1 first 4,000
+openings, every opening from both colours, KAT gate at 5,000 nodes before the
+match. Played on Kaggle, four cores, 1,538 games an hour.
+
+Deviation from the pre-registration's wording, stated rather than buried: the
+games were moved by tools/parallel_match.py, a four-process runner that writes
+tools/sprt.py's own record format, and the decision was computed by importing
+tools/sprt.py's own Sprt class over those records. sprt.py plays one game at a
+time and would have taken about 3.7 hours here; the rule, the bounds, the cap
+and the stopping behaviour are sprt.py's own.
+
+Kernel: theli6ero/chess-match-full-both-nets
