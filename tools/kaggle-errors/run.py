@@ -18,6 +18,7 @@ WORK = os.environ.get('KB_WORK', '/kaggle/working')
 TMP = '/tmp/er'
 LANE = int(os.environ.get('LANE', '1'))
 ROUND = int(os.environ.get('ROUND', '1'))
+SLICE_ROUND = int(os.environ.get('SLICE_ROUND', str(ROUND)))
 NGAMES = int(os.environ.get('NGAMES', '1000'))
 MOVETIME = os.environ.get('MOVETIME', '0.1')
 WORKERS = int(os.environ.get('WORKERS', '4'))
@@ -140,10 +141,10 @@ def main():
     # its own slice of the book and a later round moves further along it, so no
     # two lanes and no two rounds replay the same game.
     per_game_openings = NGAMES // 2
-    start = (LANE - 1) * per_game_openings + (ROUND - 1) * 5 * per_game_openings
+    start = (LANE - 1) * per_game_openings + (SLICE_ROUND - 1) * 5 * per_game_openings
     mine = [openings[(start + i) % len(openings)] for i in range(per_game_openings)]
-    log('openings %d, lane %d round %d plays %d games from index %d'
-        % (len(openings), LANE, ROUND, 2 * len(mine), start))
+    log('openings %d, lane %d round %d slice round %d plays %d games from index %d'
+        % (len(openings), LANE, ROUND, SLICE_ROUND, 2 * len(mine), start))
 
     games_dir = os.path.join(WORK, 'games')
     os.makedirs(games_dir, exist_ok=True)
@@ -295,7 +296,7 @@ def main():
     with open(out, 'w') as f:
         for s in errors:
             f.write(json.dumps(s) + '\n')
-    summary = dict(lane=LANE, round=ROUND, engine_md5=eng_md5, net_md5=net_md5,
+    summary = dict(lane=LANE, round=ROUND, slice_round=SLICE_ROUND, engine_md5=eng_md5, net_md5=net_md5,
                    games=len(games), positions=len(screened),
                    flagged=len(flagged), confirmed=len(errors),
                    screen_rate_pos_per_s=len(screened) / max(el, 1),

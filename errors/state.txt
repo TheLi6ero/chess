@@ -1,0 +1,2 @@
+round=1
+kernels=chess-errors-l1-r1..l5-r1
