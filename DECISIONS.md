@@ -1278,3 +1278,29 @@ proposal to loosen one pruning margin has to answer this measurement first.
 Two limits to keep with it: "avoided" here means the move changed, not that it
 improved - the horizon test shows most changed moves are still collapses - so the
 true benefit of disabling a rule is smaller than the unique-contribution column.
+
+## Spend the time budget (26 December)
+
+The iterative deepening loop stopped as soon as 55 percent of the time allowance
+was gone, so a move given 0.1 s finished in a median 0.077 s. A quarter of every
+move's time was never spent. Raised to 85 percent.
+
+Measured on sixty catalogue positions at 0.1 s a move, single thread: median wall
+time 0.077 to 0.101 s, median nodes 95,630 to 116,616, and the tail of the depth
+distribution moved - positions reaching depth 9 or more went from 23 in 80 to 28
+while the median stayed at 8. Nothing else about the search changed, and an
+iteration that cannot finish is abandoned when the budget expires, so a deeper
+start cannot corrupt a result.
+
+Two limits, stated because the temptation is to call this a fix. Fourteen percent
+more nodes is about a tenth of a ply at the effective branching factor this
+engine has, and the catalogue's errors need roughly seven more plies to become
+visible. It ships because it is free, not because it is the answer.
+
+Two other search changes were built and measured against the catalogue and both
+lost. Ordering losing captures by SEE cut nodes 14 percent at depth 8 but cost 32
+percent of throughput, so at a fixed time it searched less. A one-ply check
+extension, the direct answer to "the search does not look at the reply", grew the
+tree by about an order of magnitude: eighty positions at depth 8 did not finish
+in two minutes against thirteen seconds for the reference. Recorded in
+docs/search_experiments.md so neither is re-proposed as new.
