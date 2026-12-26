@@ -34,14 +34,15 @@ def find_one(pattern, files=True):
 
 def build(src_dir, net_path, out, header_gen):
     d = os.path.join(TMP, 'build_' + os.path.basename(out))
-    shutil.copytree(src_dir, d, dirs_exist_ok=True)
+    shutil.copytree(src_dir, os.path.join(d, 'src'), dirs_exist_ok=True)
     r = subprocess.run([sys.executable, header_gen, net_path], cwd=d,
                        capture_output=True, text=True, env=dict(os.environ, NN_H2='16'))
     if r.returncode != 0:
-        sys.exit('header generation failed: %s' % (r.stderr or '')[-500:])
-    log('%s header: %s' % (os.path.basename(out), (r.stdout or '').strip().splitlines()[-1:]))
-    files = [os.path.join(d, f) for f in ('book.c', 'board.c', 'movegen.c', 'hash.c', 'tt.c',
-                                          'eval.c', 'see.c', 'search.c', 'mcts.c', 'nnue.c', 'main.c')]
+        sys.exit('header generation failed: %s' % ((r.stderr or '') + (r.stdout or ''))[-700:])
+    for line in (r.stdout or '').strip().splitlines()[-3:]:
+        log('  %s' % line)
+    files = [os.path.join(d, 'src', f) for f in ('book.c', 'board.c', 'movegen.c', 'hash.c', 'tt.c',
+                                                 'eval.c', 'see.c', 'search.c', 'mcts.c', 'nnue.c', 'main.c')]
     cmd = ['gcc', '-O3', '-std=gnu11', '-pthread', '-DTAPER_WEIGHTS', '-DTAPER_PAWNSTRUCT',
            '-DTAPER_END_ORIG', '-DFUTILITY', '-mavx2', '-mfma', '-DNNUE_V2', '-DNNUE_AVX2',
            '-o', out] + files + ['-lm']
@@ -88,6 +89,24 @@ def main():
     net_new = find_one('**/net_corpus.txt')
     if not net_new:
         sys.exit('net_corpus.txt not found in inputs')
+    # the header generator calibrates its quantisation on a sample of positions
+    os.makedirs('/tmp/nnue', exist_ok=True)
+    sample_fens = []
+    for f in sorted(glob.glob(os.path.join(IN, '**/positions_lane1_round3.jsonl'), recursive=True)):
+        for line in open(f):
+            line = line.strip()
+            if line:
+                sample_fens.append(json.loads(line)['fen'])
+            if len(sample_fens) >= 4000:
+                break
+        break
+    if not sample_fens:
+        sys.exit('no sample positions for the header generator')
+    with open('/tmp/nnue/test.txt', 'w') as f:
+        for fen in sample_fens:
+            f.write('%s\n' % fen)
+    log('header sample %d positions' % len(sample_fens))
+
     eng_cur = build(src_dir, net_cur, os.path.join(TMP, 'engine_cur'), header_gen)
     eng_new = build(src_dir, net_new, os.path.join(TMP, 'engine_new'), header_gen)
 

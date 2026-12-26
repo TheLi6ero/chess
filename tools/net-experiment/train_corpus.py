@@ -116,15 +116,17 @@ def main():
                 n_tr += 1
     log('train %d, validation %d' % (n_tr, n_va))
 
-    mk = find_one('**/src/Makefile')
-    root = os.path.dirname(mk)
-    for item in ('Makefile', 'src', 'tools'):
-        p = os.path.join(root, item)
-        dst = os.path.join(TMP, item)
-        if os.path.isdir(p):
-            shutil.copytree(p, dst, dirs_exist_ok=True)
-        elif os.path.isfile(p):
-            shutil.copy(p, dst)
+    # the trainer and the engine source come from the tools dataset, and the
+    # trainer is built before the long relabel so a build failure costs seconds
+    # rather than the forty minutes it took to label the corpus
+    trainer_c = find_one('**/train_nnue.c')
+    src_board = find_one('**/src/board.c')
+    if not trainer_c or not src_board:
+        sys.exit('trainer source or engine source missing: %s %s' % (trainer_c, src_board))
+    src_dir = os.path.dirname(src_board)
+    os.makedirs(os.path.join(TMP, 'tools'), exist_ok=True)
+    shutil.copy(trainer_c, os.path.join(TMP, 'tools', 'train_nnue.c'))
+    shutil.copytree(src_dir, os.path.join(TMP, 'src'), dirs_exist_ok=True)
     trainer = os.path.join(TMP, 'trainer')
     cmd = ['gcc', '-O3', '-std=gnu11', '-DTAPER_WEIGHTS', '-DTAPER_PAWNSTRUCT',
            '-DTAPER_END_ORIG', '-DFUTILITY', '-DNNUE_V2', '-o', trainer,
