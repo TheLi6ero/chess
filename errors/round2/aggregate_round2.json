@@ -1,0 +1,206 @@
+{
+ "errors": 9002,
+ "by_round": {
+  "2": 9002
+ },
+ "by_phase": {
+  "opening": 1246,
+  "middlegame": 6162,
+  "endgame": 1594
+ },
+ "by_move_band": {
+  "1-10": 717,
+  "11-20": 2920,
+  "31-40": 1533,
+  "41+": 2097,
+  "21-30": 1735
+ },
+ "by_drop_band": {
+  "200-299": 2594,
+  "150-199": 2017,
+  "900+": 1998,
+  "300-499": 1693,
+  "500-899": 700
+ },
+ "by_signature": {
+  "minor-piece-move": 1766,
+  "capture-instead-of-quiet": 822,
+  "major-or-king-move": 3599,
+  "pawn-move": 1519,
+  "check-instead-of-quiet": 133,
+  "quiet-instead-of-capture": 988,
+  "missed-check": 175
+ },
+ "by_phase_and_signature": {
+  "opening": {
+   "minor-piece-move": 384,
+   "capture-instead-of-quiet": 131,
+   "major-or-king-move": 220,
+   "check-instead-of-quiet": 28,
+   "pawn-move": 322,
+   "quiet-instead-of-capture": 133,
+   "missed-check": 28
+  },
+  "middlegame": {
+   "major-or-king-move": 2461,
+   "minor-piece-move": 1206,
+   "capture-instead-of-quiet": 608,
+   "pawn-move": 906,
+   "quiet-instead-of-capture": 769,
+   "missed-check": 121,
+   "check-instead-of-quiet": 91
+  },
+  "endgame": {
+   "pawn-move": 291,
+   "capture-instead-of-quiet": 83,
+   "major-or-king-move": 918,
+   "minor-piece-move": 176,
+   "quiet-instead-of-capture": 86,
+   "check-instead-of-quiet": 14,
+   "missed-check": 26
+  }
+ },
+ "drop_quantiles": {
+  "median": 294.0,
+  "p25": 206.0,
+  "p75": 681.0,
+  "max": 2993.0
+ },
+ "worst": [
+  {
+   "game": 923,
+   "move_number": 10,
+   "phase": "opening",
+   "san": "Kc6",
+   "best_uci": "c7c6",
+   "drop14": 2993.0,
+   "fen": "rnbq1b1r/pppkn2p/3p4/3N1p1Q/4Pp2/3P2PB/PPP1N2P/R3K2R b KQ - 7 10"
+  },
+  {
+   "game": 170,
+   "move_number": 18,
+   "phase": "middlegame",
+   "san": "Kh1",
+   "best_uci": "f4e3",
+   "drop14": 2980.0,
+   "fen": "r1b2k1r/ppp2Bp1/8/2q4p/5Bn1/1QP5/P5PP/RN2R1K1 w - - 3 18"
+  },
+  {
+   "game": 491,
+   "move_number": 21,
+   "phase": "middlegame",
+   "san": "Be6",
+   "best_uci": "b4e7",
+   "drop14": 2906.0,
+   "fen": "r1b2rk1/pp4p1/1q6/3p1pN1/1b1n4/2N2PP1/PP1Q4/1BR2K1R b - - 1 21"
+  },
+  {
+   "game": 119,
+   "move_number": 11,
+   "phase": "opening",
+   "san": "a4",
+   "best_uci": "d8d6",
+   "drop14": 2697.0,
+   "fen": "rnbq1rk1/4ppbp/2p4p/pp5N/3P4/1BN1PQ2/PP3PPP/R3K2R b KQ - 1 11"
+  },
+  {
+   "game": 48,
+   "move_number": 15,
+   "phase": "middlegame",
+   "san": "Qg6",
+   "best_uci": "f7c4",
+   "drop14": 2687.0,
+   "fen": "r1bk1b1r/pp1p1Qp1/2pP4/q5Np/P3p3/7P/1P2PPP1/n1BK1B1R w - - 2 15"
+  },
+  {
+   "game": 339,
+   "move_number": 13,
+   "phase": "middlegame",
+   "san": "Bxb5",
+   "best_uci": "e6e5",
+   "drop14": 2678.0,
+   "fen": "rn3rk1/pp1b1pbp/4p2p/1N1p3N/3P3P/2PB4/q4PP1/1R1QK2R b K - 1 13"
+  },
+  {
+   "game": 910,
+   "move_number": 18,
+   "phase": "middlegame",
+   "san": "Nxe5",
+   "best_uci": "c2b3",
+   "drop14": 2666.0,
+   "fen": "r1bqk2r/1pp2pp1/3p4/p3n3/2B1Pb2/P1P2N2/1PQN2PP/R4R1K w k - 5 18"
+  },
+  {
+   "game": 496,
+   "move_number": 26,
+   "phase": "middlegame",
+   "san": "Bh3",
+   "best_uci": "e1c1",
+   "drop14": 2621.0,
+   "fen": "6r1/ppkb4/3p3p/2p5/4n1rP/P1P1RN2/P3PPB1/4RK2 w - - 6 26"
+  },
+  {
+   "game": 77,
+   "move_number": 16,
+   "phase": "middlegame",
+   "san": "cxd4",
+   "best_uci": "e7d6",
+   "drop14": 2556.0,
+   "fen": "r1b2rk1/ppq1b1pp/4pn2/2pnN1N1/3P1P2/2PQp3/PPB3PP/R1B2RK1 b - - 1 16"
+  },
+  {
+   "game": 990,
+   "move_number": 16,
+   "phase": "middlegame",
+   "san": "Nd5",
+   "best_uci": "d1d3",
+   "drop14": 2554.0,
+   "fen": "r1b1kb2/pp3p1p/2n2n2/q3p3/8/2N1BNQ1/PrP2PPP/2KR1B1R w q - 0 16"
+  },
+  {
+   "game": 945,
+   "move_number": 16,
+   "phase": "middlegame",
+   "san": "Nd7",
+   "best_uci": "g7g6",
+   "drop14": 2535.0,
+   "fen": "r1bq1rk1/pp2bpp1/4pn2/4N1B1/2BP3R/P1P3P1/7P/R2Q2K1 b - - 0 16"
+  },
+  {
+   "game": 487,
+   "move_number": 16,
+   "phase": "middlegame",
+   "san": "Bxd3",
+   "best_uci": "c4f7",
+   "drop14": 2523.0,
+   "fen": "r2q1rk1/pp2b1p1/2np1nP1/2p2p2/2b2N2/3P2P1/PP1B1PB1/R2QK2R b Q - 0 16"
+  },
+  {
+   "game": 750,
+   "move_number": 20,
+   "phase": "middlegame",
+   "san": "Bd2",
+   "best_uci": "d5f4",
+   "drop14": 2500.0,
+   "fen": "1brq2k1/pp3ppp/8/3N4/4r2P/P2QPbP1/1P3P2/R1B1R1K1 w - - 3 20"
+  },
+  {
+   "game": 632,
+   "move_number": 15,
+   "phase": "middlegame",
+   "san": "Kh1",
+   "best_uci": "g1f1",
+   "drop14": 2500.0,
+   "fen": "r4rk1/pbpq1p1p/3p2p1/1P3n2/3b1P2/2NP4/PP1B2PP/RB1QR1K1 w - - 0 15"
+  },
+  {
+   "game": 795,
+   "move_number": 14,
+   "phase": "middlegame",
+   "san": "cxd4",
+   "best_uci": "c5c4",
+   "drop14": 2494.0,
+   "fen": "r1bq1r2/pp1nppk1/5n2/2pp3p/3P3N/1NP3P1/PP2PPBP/R1Q1K2R b KQ - 1 14"
+  }
+ ]
+}
