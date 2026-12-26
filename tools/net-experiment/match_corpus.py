@@ -102,9 +102,11 @@ def main():
         break
     if not sample_fens:
         sys.exit('no sample positions for the header generator')
+    # the generator takes "fen<TAB>value" and skips any line without a tab, so a
+    # plain FEN list silently produces an empty sample and divides by zero
     with open('/tmp/nnue/test.txt', 'w') as f:
         for fen in sample_fens:
-            f.write('%s\n' % fen)
+            f.write('%s\t0\n' % fen)
     log('header sample %d positions' % len(sample_fens))
 
     eng_cur = build(src_dir, net_cur, os.path.join(TMP, 'engine_cur'), header_gen)
