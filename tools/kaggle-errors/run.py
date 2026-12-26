@@ -251,8 +251,8 @@ def main():
             return before, after, best
 
         before, after, best = pool.run(work)
-        return dict(game=gid, our_white=our_white, ply=m['ply'], move_number=m['move_number'],
-                    screen_depth=SCREEN_DEPTH,
+        return dict(game=gid, round=ROUND, lane=LANE, our_white=our_white, ply=m['ply'],
+                    move_number=m['move_number'], screen_depth=SCREEN_DEPTH,
                     phase=m['phase'], fen=fen, uci=uci, san=m['san'], best_uci=best,
                     before=sgn * before, after=sgn * after,
                     drop=sgn * (before - after), best_drop=(sgn * (before - after) if best == uci else None))
