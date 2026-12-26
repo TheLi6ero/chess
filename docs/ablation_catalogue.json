@@ -1,0 +1,51 @@
+{
+ "depth10": {
+  "ref": {
+   "recovered": 130,
+   "n": 400,
+   "percent": 32.5
+  },
+  "nofut": {
+   "recovered": 137,
+   "n": 400,
+   "percent": 34.25
+  },
+  "nodelta": {
+   "recovered": 136,
+   "n": 400,
+   "percent": 34.0
+  },
+  "nolmr": {
+   "recovered": 52,
+   "n": 148,
+   "percent": 35.14
+  }
+ },
+ "depth8": {
+  "ref": {
+   "recovered": 43,
+   "n": 150,
+   "percent": 28.67
+  },
+  "nofut": {
+   "recovered": 49,
+   "n": 150,
+   "percent": 32.67
+  },
+  "nodelta": {
+   "recovered": 43,
+   "n": 150,
+   "percent": 28.67
+  },
+  "nolmr": {
+   "recovered": 50,
+   "n": 150,
+   "percent": 33.33
+  },
+  "relaxed": {
+   "recovered": 55,
+   "n": 150,
+   "percent": 36.67
+  }
+ }
+}
