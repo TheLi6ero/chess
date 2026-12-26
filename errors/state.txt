@@ -1,2 +1,2 @@
-round=4
-kernels=chess-errors-l1-r4..l5-r4
+round=5
+kernels=chess-errors-l1-r5..l5-r5

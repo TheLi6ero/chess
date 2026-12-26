@@ -1304,3 +1304,29 @@ extension, the direct answer to "the search does not look at the reply", grew th
 tree by about an order of magnitude: eighty positions at depth 8 did not finish
 in two minutes against thirteen seconds for the reference. Recorded in
 docs/search_experiments.md so neither is re-proposed as new.
+
+## The time-budget change did not move the error catalogue (26 December)
+
+Round 4 was the test: 5,000 games at 0.1 s a move against full-strength
+Stockfish, judge depth 12, the fixed engine, replaying round 2's openings and
+colours exactly, so the comparison is game for game.
+
+| | round 2, before | round 4, after |
+| --- | --- | --- |
+| engine md5 | 038767dd | 6c66954d |
+| positions judged | 216,527 | 216,748 |
+| flagged above 150 cp | 17,706 (8.2 percent) | 17,669 (8.2 percent) |
+| confirmed at depth 14 | 9,002 | 9,102 |
+| errors per game | 1.800 | 1.820 |
+| score against Stockfish | 1.0 percent | 1.0 percent |
+
+Paired on the 4,917 openings both rounds played, errors per opening went from
+1.831 to 1.851: a mean difference of +0.020 with a standard error of 0.023, nine
+tenths of a sigma. Of those openings 1,842 had fewer errors after the change,
+1,927 had more and 1,148 were unchanged.
+
+So the change is null. It bought fourteen percent more nodes a move and about a
+tenth of a ply, and a tenth of a ply does not show up in a catalogue whose errors
+need seven more plies to become visible. It stays in because it costs nothing and
+is not harmful, but it is recorded here as a measured null result rather than as
+an improvement, and nothing downstream should treat the engine as fixed.
