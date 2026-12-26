@@ -55,21 +55,21 @@ def build(src_dir, net_path, out, header_gen):
 
 
 def sprt_llr(w, d, l):
-    """Trinomial SPRT, H0 zero Elo against H1 fifteen."""
+    """The project's own SPRT, from tools/sprt.py: the normal approximation on
+    the score of the candidate, H0 at zero Elo against H1 at fifteen.
+
+        LLR += (e1 - e0) * (S - n*(e0+e1)/2) / var,  var = s*(1-s)
+    """
     n = w + d + l
     if n == 0:
         return 0.0
-    p = 1.0 / (1.0 + 10 ** (-15.0 / 400.0))
-    q = 1.0 - p
-    pe = 0.5
-    llr = 0.0
-    if w:
-        llr += w * math.log(p / pe)
-    if l:
-        llr += l * math.log(q / pe)
-    if d:
-        llr += d * math.log(2.0 * math.sqrt(p * q) / 1.0)
-    return llr
+    e0 = 0.5
+    e1 = 1.0 / (1.0 + 10 ** (-15.0 / 400.0))
+    s = (w + 0.5 * d) / n
+    var = s * (1.0 - s)
+    if var <= 0:
+        return 0.0
+    return (e1 - e0) * (s * n - n * (e0 + e1) / 2.0) / var
 
 
 def main():
@@ -215,7 +215,7 @@ def main():
         log('recovery %s: %d/%d = %.2f percent' % (tag, hit, len(sample), 100.0 * hit / len(sample)))
 
     out = dict(games=n, wins=w, draws=d, losses=l, score=round(score, 4),
-               elo=round(elo, 1), elo_1sigma=round(400.0 * se * 0.4343, 1),
+               elo=round(elo, 1), elo_1sigma=round(173.7178 * se / max(1e-9, score * (1 - score)), 1),
                elo_95=[round(lo, 1), round(hi, 1)], llr=round(sprt_llr(w, d, l), 3),
                stopped=stopped, minutes=round(el / 60, 1), movetime=float(MOVETIME),
                recovery=recovery)
