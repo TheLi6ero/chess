@@ -973,8 +973,15 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
         atomic_store_explicit(&g_main_score, score, memory_order_relaxed);
         publish(d, score, best);
         if (score > MATE - 500 || score < -MATE + 500) break;
+/* How much of the time budget the iterative deepening may use before it stops
+   starting another iteration. At 0.55 a move given 0.1 s finished in a median
+   0.077 s, so a quarter of the budget was never spent: 95,630 nodes a move
+   against 116,616 at 0.85, measured on catalogue positions. The iteration that
+   is running when the budget expires is abandoned, so nothing is corrupted by
+   starting one that cannot finish. -DTIME_FRACTION=0.55 restores the old
+   behaviour for a comparison. */
 #ifndef TIME_FRACTION
-#define TIME_FRACTION 0.55
+#define TIME_FRACTION 0.85
 #endif
         if (S.time_limit > 0 && now_sec() - S.start > TIME_FRACTION * S.time_limit) break;
         if (S.node_limit && S.nodes >= S.node_limit) break;
