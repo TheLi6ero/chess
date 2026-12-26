@@ -13,16 +13,17 @@ two-core Kaggle session - 78 minutes, about 1,700 steps a second.
 ## The training set the catalogue makes available
 
 The screen already evaluates every one of our positions with Stockfish: round 1
-alone produced 214,147 positions with a depth-10 judge, and rounds 2 to 6 at
-depth 12 and 13 will produce about 1.3 million each. Those are positions from
-games this engine actually played, not generic positions, which is exactly the
-population the catalogue says it errs in.
+alone produced 214,147 positions with a depth-10 judge, and each of rounds 2 to 6
+about 215,000 at depth 12 and 13, so six rounds give roughly 1.3 million
+positions. Those are positions from games this engine actually played, not
+generic positions, which is exactly the population the catalogue says it errs
+in.
 
 From round 3 onward the harness writes them out as they are judged - position,
 judge score, phase, move number - so the corpus costs nothing beyond the screen
-that is already running. Six rounds gives roughly 6.4 million positions, of which
-the 15,000 to 20,000 confirmed errors are the interesting tail and can be
-weighted up.
+that is already running. Round 3 wrote 215,345 of them, 8.4 megabytes a lane; the
+25,000 or so confirmed errors across the rounds are the interesting tail and can
+be weighted up.
 
 For comparison, the corpus the current net was drawn from holds 8,934,982
 positions. So the catalogue is not a bigger corpus; it is a better targeted one,
@@ -54,9 +55,10 @@ is worth a match.
 
 ## Time
 
-At 1,700 steps a second on two cores: 6.4 million positions for 4 epochs is 25.6
-million steps, about 4.2 hours. The same on this machine's single core is about
-8.4 hours. Training, relabelling and two matches is a night's work on Kaggle, not
+At 1,700 steps a second on two cores: 1.3 million positions for 6 epochs is 7.8
+million steps, about 76 minutes. The same on this machine's single core is about
+2.5 hours. (An earlier draft of this note said 6.4 million positions and 4.2
+hours; that was the per-round figure multiplied by six twice. Corrected here.) Training, relabelling and two matches is a night's work on Kaggle, not
 a project measured in days - but it is a night that has to be chosen, not started
 at four in the morning on the strength of one catalogue.
 
