@@ -7,3 +7,7 @@ engine5m
 engine_rl
 engine_sf
 engine_see
+
+# the judged-position corpus is large and lives on Kaggle; it is regenerated
+# by the screen in tools/kaggle-errors/run.py
+errors/round*/positions_lane*.jsonl
