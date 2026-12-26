@@ -292,6 +292,19 @@ def main():
     errors = [s for s in confirmed if s['drop14'] > THRESH]
     log('confirmed %d errors at depth %d in %.1f min' % (len(errors), CONFIRM_DEPTH, el2 / 60))
 
+    # every screened position with the judge's score, not only the errors: this
+    # is the training corpus a better network would need, produced for free by
+    # the screen that is already running
+    pos_out = os.path.join(WORK, 'positions_lane%d_round%d.jsonl' % (LANE, ROUND))
+    with open(pos_out, 'w') as f:
+        for s in screened:
+            f.write(json.dumps({'fen': s['fen'], 'uci': s['uci'], 'cp': s['before'],
+                                'cp_after': s['after'], 'phase': s['phase'],
+                                'move_number': s['move_number'],
+                                'our_white': s['our_white'],
+                                'screen_depth': SCREEN_DEPTH}) + '\n')
+    log('positions written: %d' % len(screened))
+
     out = os.path.join(WORK, 'errors_lane%d_round%d.jsonl' % (LANE, ROUND))
     with open(out, 'w') as f:
         for s in errors:

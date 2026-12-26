@@ -238,6 +238,18 @@ static void score_moves(const Position *p, Move *list, int *scores, int n, uint1
             int victim = p->board[list[i].to];
             int vv = victim ? CVAL[PT(victim)] : CVAL[PAWN];
             sc = (1 << 21) + vv * 16 - PT(p->board[list[i].from]);
+#ifdef SEE_ORDER
+#ifndef SEE_ORDER_PLY
+#define SEE_ORDER_PLY 2
+#endif
+            /* A capture that loses material is a bad first try: it either fails
+               low and wastes a search, or it fails high and drags a re-search
+               behind it. Ordered below the quiet moves, behind a TT move and a
+               killer, so the tree reaches the same depth on fewer nodes. The
+               SEE is only paid for at nodes deep enough to have several moves
+               left; at the frontier the ordering cannot pay it back. */
+            if (ply > 0 && ply <= SEE_ORDER_PLY && see((Position *)p, list[i].to) < 0) sc = (1 << 17);
+#endif
         } else if (list[i].promo) {
             sc = (1 << 21) + CVAL[list[i].promo] * 16;
         } else {
@@ -514,6 +526,16 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
         make_move(p, &list[i], &u);
         if (in_check(p, p->side ^ 1)) { unmake_move(p, &list[i], &u); continue; }
         legal++;
+#ifdef CHK_EXT
+        /* A move that gives check is the one the opponent must answer, and the
+           catalogue's complaint is that the search does not look at the reply.
+           Extending the checking line by one ply is the cheapest way to make it
+           look one move further down the forcing line. Bounded by ply so a
+           perpetual cannot blow the tree up. */
+        int ext = (in_check(p, p->side) && ply < 32) ? 1 : 0;
+#else
+        int ext = 0;
+#endif
         int isKiller = 0;
         for (int kk = 0; kk < 2; kk++)
             if (S.killers[ply][kk].from == list[i].from && S.killers[ply][kk].to == list[i].to &&
@@ -524,7 +546,7 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
 #endif
         int sc;
         if (legal == 1) {
-            sc = -negamax(p, depth - 1, -beta, -alpha, ply + 1);
+            sc = -negamax(p, depth - 1 + ext, -beta, -alpha, ply + 1);
         } else {
             int red = 0;
 #ifdef LMR_TABLE
@@ -541,9 +563,9 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
 #endif
             if (red > depth - 2) red = depth - 2;
             if (red < 0) red = 0;
-            sc = -negamax(p, depth - 1 - red, -alpha - 1, -alpha, ply + 1);
-            if (sc > alpha && red > 0) { CINC(S.c_research); sc = -negamax(p, depth - 1, -alpha - 1, -alpha, ply + 1); }
-            if (sc > alpha && sc < beta) { CINC(S.c_research); sc = -negamax(p, depth - 1, -beta, -alpha, ply + 1); }
+            sc = -negamax(p, depth - 1 - red + ext, -alpha - 1, -alpha, ply + 1);
+            if (sc > alpha && red > 0) { CINC(S.c_research); sc = -negamax(p, depth - 1 + ext, -alpha - 1, -alpha, ply + 1); }
+            if (sc > alpha && sc < beta) { CINC(S.c_research); sc = -negamax(p, depth - 1 + ext, -beta, -alpha, ply + 1); }
         }
         unmake_move(p, &list[i], &u);
         if (STOPPED) return 0;
@@ -951,7 +973,10 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
         atomic_store_explicit(&g_main_score, score, memory_order_relaxed);
         publish(d, score, best);
         if (score > MATE - 500 || score < -MATE + 500) break;
-        if (S.time_limit > 0 && now_sec() - S.start > 0.55 * S.time_limit) break;
+#ifndef TIME_FRACTION
+#define TIME_FRACTION 0.55
+#endif
+        if (S.time_limit > 0 && now_sec() - S.start > TIME_FRACTION * S.time_limit) break;
         if (S.node_limit && S.nodes >= S.node_limit) break;
     }
 
