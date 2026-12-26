@@ -1,0 +1,29 @@
+[{"stream_name":"stdout","time":1.02894231,"data":"04:47:15 lane 5 round 6, nproc 4, movetime 0.1\n"}
+,{"stream_name":"stdout","time":9.235797293,"data":"04:47:24 engine md5 6c66954db137d20979a51be595f63ba8, net md5 874a713d95eceb3dacd93e69637635ca\n"}
+,{"stream_name":"stdout","time":10.440402571,"data":"04:47:25 openings 40457, lane 5 round 6 slice round 3 plays 1000 games from index 7000\n"}
+,{"stream_name":"stdout","time":250.030392853,"data":"04:51:24 games 100/1000 in 4.0 min\n"}
+,{"stream_name":"stdout","time":479.977887821,"data":"04:55:14 games 200/1000 in 7.8 min\n"}
+,{"stream_name":"stdout","time":697.04411747,"data":"04:58:51 games 300/1000 in 11.4 min\n"}
+,{"stream_name":"stdout","time":942.252105947,"data":"05:02:57 games 400/1000 in 15.5 min\n"}
+,{"stream_name":"stdout","time":1175.378940202,"data":"05:06:50 games 500/1000 in 19.4 min\n"}
+,{"stream_name":"stdout","time":1408.071661124,"data":"05:10:42 games 600/1000 in 23.3 min\n"}
+,{"stream_name":"stdout","time":1635.356128508,"data":"05:14:30 games 700/1000 in 27.1 min\n"}
+,{"stream_name":"stdout","time":1867.919599609,"data":"05:18:22 games 800/1000 in 31.0 min\n"}
+,{"stream_name":"stdout","time":2102.598722295,"data":"05:22:17 games 900/1000 in 34.9 min\n"}
+,{"stream_name":"stdout","time":2336.708259245,"data":"05:26:11 games 1000/1000 in 38.8 min\n"}
+,{"stream_name":"stdout","time":2336.709013986,"data":"05:26:11 played 1000 games in 38.8 min (1548 games/h)\n"}
+,{"stream_name":"stdout","time":2343.272217005,"data":"05:26:18 pgn written, 1000 games\n"}
+,{"stream_name":"stdout","time":2343.290577189,"data":"05:26:18 positions to screen: 42762\n"}
+,{"stream_name":"stdout","time":4348.610619966,"data":"05:59:43 screen: 42762 positions in 33.4 min = 21.35 positions/s\n"}
+,{"stream_name":"stdout","time":4348.627752196,"data":"05:59:43 flagged 3404 positions (8.0 percent)\n"}
+,{"stream_name":"stdout","time":4608.216234076,"data":"06:04:03 confirmed 2082 errors at depth 14 in 4.3 min\n"}
+,{"stream_name":"stdout","time":4608.512201,"data":"06:04:03 positions written: 42762\n"}
+,{"stream_name":"stdout","time":4608.537396106,"data":"06:04:03 SUMMARY {\"lane\": 5, \"round\": 6, \"slice_round\": 3, \"engine_md5\": \"6c66954db137d20979a51be595f63ba8\", \"net_md5\": \"874a713d95eceb3dacd93e69637635ca\", \"games\": 1000, \"positions\": 42762, \"flagged\": 3404, \"confirmed\": 2082, \"screen_rate_pos_per_s\": 21.345485483012144, \"play_minutes\": 38.77113847732544, \"screen_minutes\": 33.388793174425764, \"confirm_minutes\": 4.3264299909273785, \"movetime\": 0.1, \"screen_depth\": 13, \"confirm_depth\": 14, \"note\": \"round 6, screen depth 13, slice 3 openings (paired with round 3), FIXED engine; differs from round 3 in screen depth and engine, so it replicates the direction rather than isolating either\", \"threshold\": 150.0, \"workers\": 4, \"ours_won\": 0, \"draws\": 19, \"losses\": 981, \"score_as_white\": 0.014, \"score_as_black\": 0.005}\n"}
+,{"stream_name":"stdout","time":4608.537445026,"data":"06:04:03 ROUND 6 LANE 5 DONE\n"}
+,{"stream_name":"stderr","time":4612.35541802,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":4612.355462333,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":4612.917106588,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":4612.917143723,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":4616.095079698,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":4617.817002535,"data":"[NbConvertApp] Writing 353119 bytes to __results__.html\n"}
+]

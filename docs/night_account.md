@@ -35,6 +35,16 @@ confirmed. 1.82 a game, 51.5 percent confirmed.
 Round 5, judge depth 13: 215,828 judged, 17,080 flagged, 10,437 confirmed. 2.09 a
 game, 61.1 percent confirmed.
 
+Round 6, judge depth 13 on round 3's openings: 216,630 judged, 16,890 flagged,
+10,386 confirmed. 2.08 a game, 61.5 percent confirmed - which replicates round 5
+on openings that were seen only once, so the depth-13 level is not an accident of
+one set of games.
+
+All six rounds together: 30,000 games, 1,295,225 of our positions judged, 55,924
+errors confirmed at depth 14. 1.86 errors a game across the night. The score
+against full-strength Stockfish was 1.0 percent in every round, between 0.9 and
+1.1, as it was before any of this started.
+
 ## The judge's depth matters more than the engine did
 
 On identical games, 4,917 openings played in all three of rounds 2, 4 and 5:
@@ -51,13 +61,18 @@ about a third against the deepest judge used here.
 
 ## The shape of the errors
 
-Across rounds 1 to 3, 25,999 confirmed errors: middlegame 70 percent, opening 15,
-endgame 14. By move number, 11 to 20 carries the most. By size, the bulk sits at
-200 to 300 centipawns with a long tail above 900. By signature no single one
-exceeds 39 percent and the top two only 58 percent between them - major or king
-move 38.6, minor piece 20.1, pawn 17.2, quiet where a capture was available 11.5,
-capture where quiet was better 9.2, missed check 2.0, check where quiet was
-better 1.5.
+Across all six rounds, 55,924 confirmed errors: middlegame 68.1 percent, endgame
+17.8, opening 14.1. By move number, 11 to 20 carries 31.6 percent, 41+ carries
+23.6, 21 to 30 carries 19.3. By size, 22.4 percent sit at 150 to 199 centipawns,
+29.0 at 200 to 299, 18.8 at 300 to 499, 7.9 at 500 to 899 and 21.8 above 900 - so
+the bulk is a steady two to three hundred centipawns with a long tail, not one
+catastrophic failure mode.
+
+By signature no single one exceeds 40 percent and the top two only 59 percent
+between them: major or king move 39.4, minor piece 19.8, pawn 17.2, quiet where a
+capture was available 10.9, capture where quiet was better 9.1, missed check 2.0,
+check where quiet was better 1.5. That distribution is the reason the catalogue
+does not name a rule: there is no rule that covers 40 percent of it.
 
 ## What was tested and rejected
 
