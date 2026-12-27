@@ -1124,7 +1124,7 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
        the score went from 0.01 to 0.05, so neither was the whole fault and the
        rest is not diagnosed. Until it is, the Lazy SMP path stays the active
        one. Recorded in docs/root_split_negative.md. */
-    int split_mode = 0 && (g_threads > 1 && nmulti == 1);
+    int split_mode = (g_threads > 1 && nmulti == 1) && getenv("NO_SPLIT") == NULL;
 
     /* start the helper threads; the main thread keeps searching below */
     pthread_t tids[MAX_THREADS];
@@ -1174,41 +1174,57 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
             int a0 = (havePrev && prevScore > -MATE + 500 && prevScore < MATE - 500)
                      ? prevScore - 50 : -INF + 1;
             if (a0 < -INF + 1) a0 = -INF + 1;
-            atomic_store_explicit(&g_alpha, a0, memory_order_relaxed);
-            pthread_mutex_lock(&g_best_mu);
-            atomic_store_explicit(&g_best_score, -INF, memory_order_relaxed);
-            memset(&g_best_move, 0, sizeof(g_best_move));
-            pthread_mutex_unlock(&g_best_mu);
-            atomic_store_explicit(&g_iter_depth, d, memory_order_relaxed);
-            pthread_barrier_wait(&g_bar);
-            {
-                int sc = 0;
-                Move bm;
-                memset(&bm, 0, sizeof(bm));
-                g_tb[0].have = 0;
-                int a = atomic_load_explicit(&g_alpha, memory_order_relaxed);
-                if (!STOPPED && root_subset_search(p, d, a, INF - 1, &sc, &bm, 0, g_bar_n)) {
-                    g_tb[0].score = sc;
-                    g_tb[0].move = bm;
-                    g_tb[0].have = 1;
+            int bsc = -INF;
+            Move bmv;
+            memset(&bmv, 0, sizeof(bmv));
+            int any = 0, cut = 0;
+            /* The shared alpha starts narrow, like the single-threaded aspiration
+               window. A narrow window fails low for one of two reasons: the true
+               score is under it, or no move beat it. The single-threaded path
+               widens and searches the depth again. This one used to end the whole
+               search instead, so any depth whose score fell more than 50 cp below
+               the previous depth returned the shallower move with most of its
+               node budget unspent - a depth-2 move after 352 nodes on a 200,000
+               node budget, which is how a mate in one gets missed. One widening
+               retry at the full window, then the depth is finished either way. */
+            for (int attempt = 0; attempt < 2; attempt++) {
+                atomic_store_explicit(&g_alpha, a0, memory_order_relaxed);
+                pthread_mutex_lock(&g_best_mu);
+                atomic_store_explicit(&g_best_score, -INF, memory_order_relaxed);
+                memset(&g_best_move, 0, sizeof(g_best_move));
+                pthread_mutex_unlock(&g_best_mu);
+                atomic_store_explicit(&g_iter_depth, d, memory_order_relaxed);
+                pthread_barrier_wait(&g_bar);
+                {
+                    int sc = 0;
+                    Move bm;
+                    memset(&bm, 0, sizeof(bm));
+                    g_tb[0].have = 0;
+                    int a = atomic_load_explicit(&g_alpha, memory_order_relaxed);
+                    if (!STOPPED && root_subset_search(p, d, a, INF - 1, &sc, &bm, 0, g_bar_n)) {
+                        g_tb[0].score = sc;
+                        g_tb[0].move = bm;
+                        g_tb[0].have = 1;
+                    }
                 }
-            }
-            pthread_barrier_wait(&g_bar);
-            /* A cut iteration is abandoned, exactly as the single-threaded path
-               abandons it. Adopting the best move of a half-searched iteration
-               is what made the first split build lose 48 games of 50: the
-               shared alpha can be raised by a move whose search was interrupted,
-               so that move is not the best move at that depth. */
-            if (STOPPED || (S.time_limit > 0 && now_sec() - S.start > S.time_limit)) break;
-            {
-                int bsc;
-                Move bmv;
-                int any = 0;
+                pthread_barrier_wait(&g_bar);
+                /* A cut iteration is abandoned, exactly as the single-threaded
+                   path abandons it. Adopting the best move of a half-searched
+                   iteration is what made the first split build lose 48 games of
+                   50: the shared alpha can be raised by a move whose search was
+                   interrupted, so that move is not the best move at that depth. */
+                if (STOPPED || (S.time_limit > 0 && now_sec() - S.start > S.time_limit)) { cut = 1; break; }
                 pthread_mutex_lock(&g_best_mu);
                 bsc = atomic_load_explicit(&g_best_score, memory_order_relaxed);
                 bmv = g_best_move;
                 if (bsc > -INF && (bmv.from || bmv.to)) any = 1;
                 pthread_mutex_unlock(&g_best_mu);
+                if (any) break;
+                if (a0 <= -INF + 1) break;   /* already full window: nothing beat it */
+                a0 = -INF + 1;               /* fail low: widen, do not stop */
+            }
+            if (cut) break;
+            {
                 if (!any) break;
                 best = bmv;
                 score = bsc;
