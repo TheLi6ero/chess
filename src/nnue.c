@@ -54,6 +54,7 @@ static void nn_synth_init(void) {
 #endif
 
 int g_use_nnue = 0;
+unsigned long long nn_eval_calls = 0;   /* how often the evaluation is entered */
 
 /* King buckets multiply the first-layer table by NN_BUCKETS. The bucket is the
    perspective's own king, mirrored for black so "own half" means the same for
@@ -286,6 +287,7 @@ int nn_check_fail = 0, nn_check_total = 0, nn_check_ready0 = 0;
 #endif
 
 int evaluate_nnue(const Position *p) {
+    nn_eval_calls++;
 #ifdef NNUE_CHECK
     nn_check_total++;
     if (!nn_ready) {
@@ -375,6 +377,43 @@ double bench_layer2(int iterations) {
         nn_layer2(h1, h2);
         sink += h2[i & (NN_H2 - 1)];
         if (sink == 123456789) printf(" ");
+    }
+    clock_gettime(CLOCK_MONOTONIC, &t1);
+    double ns = (t1.tv_sec - t0.tv_sec) * 1e9 + (t1.tv_nsec - t0.tv_nsec);
+    if (sink == 123456789) printf(" ");
+    return ns / iterations;
+}
+
+double bench_clamp(int iterations) {
+    /* the accumulator read and the ReLU that turns it into the layer-2 input:
+       the part of an evaluation that is not arithmetic but memory */
+    static int16_t h1[NN_IN2];
+    int16_t *acc = nn_acc[0][nn_sp];
+    struct timespec t0, t1;
+    long sink = 0;
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    for (int i = 0; i < iterations; i++) {
+        for (int j = 0; j < NN_H1; j++) h1[j] = acc[j] > 0 ? acc[j] : 0;
+        for (int j = 0; j < NN_H1; j++) h1[NN_H1 + j] = acc[j] > 0 ? acc[j] : 0;
+        sink += h1[i & (2 * NN_H1 - 1)];
+    }
+    clock_gettime(CLOCK_MONOTONIC, &t1);
+    double ns = (t1.tv_sec - t0.tv_sec) * 1e9 + (t1.tv_nsec - t0.tv_nsec);
+    if (sink == 123456789) printf(" ");
+    return ns / iterations;
+}
+
+double bench_output(int iterations) {
+    /* the output layer alone: NN_H2 multiplies and a bias */
+    static int16_t h2[NN_H2];
+    for (int i = 0; i < NN_H2; i++) h2[i] = (int16_t)(i * 13 - 40);
+    struct timespec t0, t1;
+    long sink = 0;
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    for (int i = 0; i < iterations; i++) {
+        int32_t o = nn_b3;
+        for (int j = 0; j < NN_H2; j++) o += (int32_t)nn_w3[j] * (int32_t)h2[j];
+        sink += o;
     }
     clock_gettime(CLOCK_MONOTONIC, &t1);
     double ns = (t1.tv_sec - t0.tv_sec) * 1e9 + (t1.tv_nsec - t0.tv_nsec);

@@ -18,6 +18,9 @@ extern int nn_check_fail, nn_check_total, nn_check_ready0;
 #include <stdlib.h>
 #include <time.h>
 #include <strings.h>
+#include <unistd.h>
+
+static int physical_cores(void);
 
 static double now_sec(void) {
     struct timespec ts;
@@ -100,7 +103,7 @@ static void uci_loop(void) {
             printf("id name Baseline 0.2\n");
             printf("id author Instinct\n");
             printf("option name Hash type spin default 16 min 1 max 512\n");
-            printf("option name Threads type spin default 1 min 1 max 64\n");
+            printf("option name Threads type spin default %d min 1 max 64\n", physical_cores());
             printf("option name SearchType type combo default alpha-beta var alpha-beta var mcts\n");
             printf("option name Eval type combo default handcrafted var handcrafted var nnue\n");
             printf("option name MultiPV type spin default 1 min 1 max 8\n");
@@ -349,8 +352,50 @@ static void uci_loop(void) {
     }
 }
 
+/* Physical cores, not logical processors.
+
+   A hyperthread pair shares one core's execution units, so a second search
+   thread placed on the sibling adds contention, not throughput. The earlier SMP
+   measurement on a four-vCPU box found two threads neutral and four threads
+   harmful for exactly this reason: four logical processors were two physical
+   cores. Reading the topology is the only way to size the default honestly. */
+static int physical_cores(void) {
+    int pk[512], cr[512], n = 0;
+    FILE *f = fopen("/proc/cpuinfo", "r");
+    if (f) {
+        char line[512];
+        int pkg = -1, core = -1;
+        while (fgets(line, sizeof line, f)) {
+            if (!strncmp(line, "physical id", 11)) {
+                char *c = strchr(line, ':');
+                if (c) pkg = atoi(c + 1);
+            } else if (!strncmp(line, "core id", 7)) {
+                char *c = strchr(line, ':');
+                if (c) core = atoi(c + 1);
+            } else if (line[0] == '\n') {
+                if (pkg >= 0 && core >= 0 && n < 512) { pk[n] = pkg; cr[n] = core; n++; }
+                pkg = core = -1;
+            }
+        }
+        if (pkg >= 0 && core >= 0 && n < 512) { pk[n] = pkg; cr[n] = core; n++; }
+        fclose(f);
+    }
+    int uniq = 0;
+    for (int i = 0; i < n; i++) {
+        int dup = 0;
+        for (int j = 0; j < i; j++) if (pk[j] == pk[i] && cr[j] == cr[i]) { dup = 1; break; }
+        if (!dup) uniq++;
+    }
+    if (uniq < 1) {
+        long on = sysconf(_SC_NPROCESSORS_ONLN);
+        uniq = on > 0 ? (int)on : 1;
+    }
+    return uniq;
+}
+
 int main(int argc, char **argv) {
     search_init();
+    search_set_threads(physical_cores());
 
     if (argc > 3 && !strcmp(argv[1], "smpbench")) {
         /* smpbench <movetime_ms> <threads>: the same positions, the same fixed
@@ -708,6 +753,25 @@ int main(int argc, char **argv) {
         printf("%llu %.3f\n", (unsigned long long)nodes, now_sec() - t0);
         return 0;
     }
+    if (argc > 2 && !strcmp(argv[1], "evalshare")) {
+        /* evaluations per node, so the cost of one evaluation can be turned into
+           its share of the cost of one node instead of being guessed at */
+        Position p;
+        if (!pos_set_fen(&p, argv[2])) { printf("bad fen\n"); return 2; }
+        int ms = argc > 3 ? atoi(argv[3]) : 300;
+        g_use_nnue = 1;
+        search_set_quiet(1);
+        search_set_threads(1);
+        tt_clear();
+        nn_eval_calls = 0;
+        search_go(&p, 0, ms / 1000.0, 0);
+        unsigned long long nodes = search_last_total_nodes();
+        double el = search_last_elapsed();
+        printf("EVALSHARE nodes %llu evals %llu evals_per_node %.3f elapsed %.3f ns_per_node %.1f\n",
+               nodes, nn_eval_calls, nodes ? (double)nn_eval_calls / (double)nodes : 0.0,
+               el, nodes && el > 0 ? el * 1e9 / (double)nodes : 0.0);
+        return 0;
+    }
     if (argc > 1 && !strcmp(argv[1], "benchlayer2")) {
         int iters = argc > 2 ? atoi(argv[2]) : 2000000;
         double a = bench_layer2(iters);
@@ -798,6 +862,25 @@ int main(int argc, char **argv) {
                n_cap, n_ep, n_promo, n_under, n_castle);
         return bad ? 1 : 0;
     }
+    if (argc > 2 && !strcmp(argv[1], "profileeval")) {
+        /* where the nanoseconds in one evaluation actually go, measured in the
+           same process and build rather than inferred from a net-size sweep */
+        Position p;
+        if (!pos_set_fen(&p, argv[2])) { printf("bad fen\n"); return 2; }
+        int iters = argc > 3 ? atoi(argv[3]) : 300000;
+        g_use_nnue = 1;
+        nnue_sync(&p);
+        double total = bench_nnue(&p, iters, 0);
+        double l2 = bench_layer2(iters);
+        double out = bench_output(iters);
+        double clamp = bench_clamp(iters);
+        double rest = total - l2 - out - clamp;
+        printf("PROFILE total %.1f ns  layer2 %.1f  output %.1f  clamp_read %.1f  remainder %.1f\n",
+               total, l2, out, clamp, rest);
+        printf("PROFILE share total100 layer2 %.1f output %.1f clamp_read %.1f remainder %.1f\n",
+               100 * l2 / total, 100 * out / total, 100 * clamp / total, 100 * rest / total);
+        return 0;
+    }
     if (argc > 2 && !strcmp(argv[1], "benchnnue")) {
         Position p;
         if (!pos_set_fen(&p, argv[2])) { printf("bad fen\n"); return 2; }
@@ -833,7 +916,7 @@ int main(int argc, char **argv) {
                 printf("id name Baseline-MCTS 0.1\nid author Instinct\n");
                 printf("option name SearchType type combo default mcts var alpha-beta var mcts\n");
                 printf("option name Hash type spin default 16 min 1 max 512\n");
-            printf("option name Threads type spin default 1 min 1 max 64\n");
+            printf("option name Threads type spin default %d min 1 max 64\n", physical_cores());
                 printf("uciok\n");
             } else if (!strcmp(tok, "isready")) {
                 printf("readyok\n");
