@@ -1101,6 +1101,12 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
                 }
             }
             pthread_barrier_wait(&g_bar);
+            /* A cut iteration is abandoned, exactly as the single-threaded path
+               abandons it. Adopting the best move of a half-searched iteration
+               is what made the first split build lose 48 games of 50: the
+               shared alpha can be raised by a move whose search was interrupted,
+               so that move is not the best move at that depth. */
+            if (STOPPED || (S.time_limit > 0 && now_sec() - S.start > S.time_limit)) break;
             {
                 int bsc;
                 Move bmv;
