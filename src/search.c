@@ -134,6 +134,11 @@ static __thread SearchState *T = NULL;
 static _Atomic int g_stop = 0;          /* set by any thread to stop them all */
 static _Atomic int g_main_depth = 0;    /* the main thread's last completed iteration */
 static _Atomic int g_main_score = 0;    /* and its score, for the helpers' window */
+/* How much of the time budget iterative deepening may use before it stops
+   starting another iteration; -DTIME_FRACTION=0.55 restores the older value. */
+#ifndef TIME_FRACTION
+#define TIME_FRACTION 0.85
+#endif
 #define STOPPED (S.stopped || atomic_load_explicit(&g_stop, memory_order_relaxed))
 static int g_threads = 1;
 static uint64_t g_last_total_nodes = 0;   /* summed over every thread */
@@ -766,6 +771,119 @@ static void build_pv(const Position *root, char *out, size_t cap) {
     nnue_release(nn_mark);
 }
 
+typedef struct {
+    Position pos;
+    uint64_t nodes;
+    double movetime;
+    double start;
+    int maxdepth;
+    int id;
+} Worker;
+
+/* ---------------------------------------------------------------------------
+   Root split.
+
+   Lazy SMP left the main thread doing the whole root search on its own and the
+   helpers duplicating it, which measured 1.8 times the nodes for no extra
+   depth. A root split instead divides the root moves at each depth across the
+   threads, so one iteration finishes in about one over N of the time and the
+   main thread starts the next ply with what it saved. That is the only way
+   extra nodes can become depth at a fixed time control.
+
+   Each thread takes the root moves whose index is congruent to its id modulo
+   the thread count, searches each with the shared alpha, and publishes a better
+   alpha as it finds one. A barrier at the start and the end of every depth keeps
+   the threads on the same iteration. The main thread combines the per-thread
+   results and is the only one that publishes an info line or a best move.
+   --------------------------------------------------------------------------- */
+typedef struct { int score; Move move; int have; } ThreadBest;
+
+/* nodes summed over every thread so far, for a split iteration's info line */
+static uint64_t g_last_nodes_all(void) {
+    uint64_t n = 0;
+    for (int i = 0; i < MAX_THREADS; i++) n += states[i].nodes;
+    return n;
+}
+
+static pthread_barrier_t g_bar;
+static int g_bar_n = 0;
+static _Atomic int g_iter_depth = 0;
+static _Atomic int g_alpha = 0;
+static Move g_rlist[MAX_MOVES];
+static int g_rscore[MAX_MOVES];
+static int g_rn = 0;
+static ThreadBest g_tb[MAX_THREADS];
+
+/* one thread's share of the root at one depth */
+static int root_subset_search(Position *p, int depth, int alpha, int beta, int *outScore,
+                              Move *bestOut, int id, int stride) {
+    int best = -INF, legal = 0;
+    Move bestMove;
+    memset(&bestMove, 0, sizeof(bestMove));
+    S.keyCount = 0;
+    S.keys[S.keyCount++] = p->key;
+    for (int i = id; i < g_rn; i += stride) {
+        Undo u;
+        make_move(p, &g_rlist[i], &u);
+        if (in_check(p, p->side ^ 1)) { unmake_move(p, &g_rlist[i], &u); continue; }
+        legal++;
+        int sc;
+        if (legal == 1) {
+            sc = -negamax(p, depth - 1, -beta, -alpha, 1);
+        } else {
+            int a = atomic_load_explicit(&g_alpha, memory_order_relaxed);
+            if (a > alpha) alpha = a;
+            sc = -negamax(p, depth - 1, -alpha - 1, -alpha, 1);
+            if (sc > alpha) sc = -negamax(p, depth - 1, -beta, -alpha, 1);
+        }
+        unmake_move(p, &g_rlist[i], &u);
+        if (STOPPED) return 0;
+        if (sc > best) {
+            best = sc;
+            bestMove = g_rlist[i];
+            if (sc > alpha) {
+                alpha = sc;
+                int cur = atomic_load_explicit(&g_alpha, memory_order_relaxed);
+                while (sc > cur && !atomic_compare_exchange_weak(&g_alpha, &cur, sc)) { }
+            }
+        }
+    }
+    if (!legal) return 0;
+    *outScore = best;
+    *bestOut = bestMove;
+    return 1;
+}
+
+static void *worker_split(void *arg) {
+    Worker *w = (Worker *)arg;
+    ctx_bind(w->id);
+    memset(&S, 0, sizeof(S));
+    S.node_limit = w->nodes;
+    S.time_limit = w->movetime;
+    S.start = w->start;
+    S.hash_mb = tt_hash_mb();
+    nnue_sync(&w->pos);
+    for (;;) {
+        pthread_barrier_wait(&g_bar);
+        int d = atomic_load_explicit(&g_iter_depth, memory_order_relaxed);
+        if (d < 0) break;
+        g_tb[w->id].have = 0;
+        if (!STOPPED) {
+            int sc = 0;
+            Move bm;
+            memset(&bm, 0, sizeof(bm));
+            int a = atomic_load_explicit(&g_alpha, memory_order_relaxed);
+            if (root_subset_search(&w->pos, d, a, INF - 1, &sc, &bm, w->id, g_bar_n)) {
+                g_tb[w->id].score = sc;
+                g_tb[w->id].move = bm;
+                g_tb[w->id].have = 1;
+            }
+        }
+        pthread_barrier_wait(&g_bar);
+    }
+    return NULL;
+}
+
 /* ---------------------------------------------------------------------------
    Lazy SMP.
 
@@ -785,15 +903,6 @@ static void build_pv(const Position *root, char *out, size_t cap) {
    With Threads = 1 nothing below runs: no thread is created and the search is
    the single-threaded search, unchanged.
    --------------------------------------------------------------------------- */
-typedef struct {
-    Position pos;
-    uint64_t nodes;
-    double movetime;
-    double start;
-    int maxdepth;
-    int id;
-} Worker;
-
 static pthread_mutex_t g_pub_mu = PTHREAD_MUTEX_INITIALIZER;
 static struct { int depth; int score; Move move; int have; } g_pub;
 
@@ -905,10 +1014,22 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
     tt_new_search();
     nnue_sync(p);
 
+    int nmulti = g_multipv > 1 ? g_multipv : 1;
+    if (nmulti > 8) nmulti = 8;
+
+    /* A root split needs every thread on the same iteration, so it runs only for
+       a single PV line; multiple lines keep the older Lazy SMP arrangement. */
+    int split_mode = (g_threads > 1 && nmulti == 1);
+
     /* start the helper threads; the main thread keeps searching below */
     pthread_t tids[MAX_THREADS];
     Worker ws[MAX_THREADS];
     int spawned = 0;
+    if (split_mode) {
+        g_bar_n = g_threads;
+        pthread_barrier_init(&g_bar, NULL, g_threads);
+        atomic_store_explicit(&g_iter_depth, 0, memory_order_relaxed);
+    }
     for (int i = 1; i < g_threads; i++) {
         ws[i].pos = *p;
         ws[i].nodes = nodes;
@@ -916,12 +1037,17 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
         ws[i].start = S.start;
         ws[i].maxdepth = maxdepth;
         ws[i].id = i;
-        if (pthread_create(&tids[i], NULL, worker_main, &ws[i]) != 0) break;
+        void *(*fn)(void *) = split_mode ? worker_split : worker_main;
+        if (pthread_create(&tids[i], NULL, fn, &ws[i]) != 0) break;
         spawned++;
     }
-
-    int nmulti = g_multipv > 1 ? g_multipv : 1;
-    if (nmulti > 8) nmulti = 8;
+    if (split_mode && spawned + 1 != g_bar_n) {
+        /* a thread failed to start: resize the barrier to what exists so the
+           survivors cannot deadlock waiting for it */
+        pthread_barrier_destroy(&g_bar);
+        g_bar_n = spawned + 1;
+        pthread_barrier_init(&g_bar, NULL, g_bar_n);
+    }
 
     Move best = {0};
     int score = 0, have = 0;
@@ -931,6 +1057,68 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
     int prevScore = 0, havePrev = 0;
     for (int d = 1; d <= limit; d++) {
         int nchosen = 0, allDone = 1;
+        if (split_mode) {
+            /* one iteration, shared: the root moves are divided by thread */
+            uint16_t tm2 = 0;
+            int ts, td, tf;
+            if (tt_probe(p->key, &ts, &td, &tf, &tm2)) { } else tm2 = 0;
+            int n0 = gen_moves(p, g_rlist);
+            score_moves(p, g_rlist, g_rscore, n0, tm2, 0);
+            sort_moves(g_rlist, g_rscore, n0);
+            g_rn = n0;
+            int a0 = (havePrev && prevScore > -MATE + 500 && prevScore < MATE - 500)
+                     ? prevScore - 50 : -INF + 1;
+            if (a0 < -INF + 1) a0 = -INF + 1;
+            atomic_store_explicit(&g_alpha, a0, memory_order_relaxed);
+            atomic_store_explicit(&g_iter_depth, d, memory_order_relaxed);
+            pthread_barrier_wait(&g_bar);
+            {
+                int sc = 0;
+                Move bm;
+                memset(&bm, 0, sizeof(bm));
+                g_tb[0].have = 0;
+                int a = atomic_load_explicit(&g_alpha, memory_order_relaxed);
+                if (!STOPPED && root_subset_search(p, d, a, INF - 1, &sc, &bm, 0, g_bar_n)) {
+                    g_tb[0].score = sc;
+                    g_tb[0].move = bm;
+                    g_tb[0].have = 1;
+                }
+            }
+            pthread_barrier_wait(&g_bar);
+            {
+                int bsc = -INF, any = 0;
+                Move bmv;
+                memset(&bmv, 0, sizeof(bmv));
+                for (int i = 0; i < g_bar_n; i++)
+                    if (g_tb[i].have && (!any || g_tb[i].score > bsc)) { bsc = g_tb[i].score; bmv = g_tb[i].move; any = 1; }
+                if (!any) break;
+                best = bmv;
+                score = bsc;
+                have = 1;
+                prevScore = score;
+                havePrev = 1;
+                S.best = best;
+                S.depth = d;
+                atomic_store_explicit(&g_main_depth, d, memory_order_relaxed);
+                atomic_store_explicit(&g_main_score, score, memory_order_relaxed);
+                publish(d, score, best);
+                if (!g_quiet) {
+                    char pvline[160];
+                    build_pv(p, pvline, sizeof(pvline));
+                    double el = now_sec() - S.start;
+                    uint64_t nps = el > 0 ? (uint64_t)(g_last_nodes_all() / el) : 0;
+                    printf("info depth %d multipv 1 seldepth %d score cp %d nodes %llu nps %llu time %d pv %s\n",
+                           d, S.seldepth, score, (unsigned long long)g_last_nodes_all(), (unsigned long long)nps,
+                           (int)(el * 1000), pvline);
+                    fflush(stdout);
+                }
+            }
+            if (STOPPED) break;
+            if (score > MATE - 500 || score < -MATE + 500) break;
+            if (S.time_limit > 0 && now_sec() - S.start > TIME_FRACTION * S.time_limit) break;
+            if (S.node_limit && g_last_nodes_all() >= S.node_limit) break;
+            continue;
+        }
         for (int k = 0; k < nmulti; k++) {
             int sc = 0;
             Move bm;
@@ -1023,6 +1211,11 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
 
     /* every helper stops when the shared stop flag is set; wait for them before
        reading the published result or building a PV from the shared table */
+    if (split_mode) {
+        atomic_store_explicit(&g_iter_depth, -1, memory_order_relaxed);
+        pthread_barrier_wait(&g_bar);   /* releases every helper from its wait */
+        pthread_barrier_destroy(&g_bar);
+    }
     atomic_store_explicit(&g_stop, 1, memory_order_relaxed);
     for (int i = 1; i <= spawned; i++) pthread_join(tids[i], NULL);
     pthread_mutex_lock(&g_pub_mu);
