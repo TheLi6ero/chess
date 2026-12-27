@@ -109,6 +109,8 @@ void search_set_quiet(int q);
 void search_set_multipv(int n);
 void search_set_threads(int n);
 int search_threads(void);
+extern double g_thread_cpu[64];
+double thread_cpu_now(void);
 uint64_t search_last_total_nodes(void);
 double search_last_elapsed(void);
 int search_last_depth(void);

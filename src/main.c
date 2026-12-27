@@ -862,6 +862,34 @@ int main(int argc, char **argv) {
                n_cap, n_ep, n_promo, n_under, n_castle);
         return bad ? 1 : 0;
     }
+    if (argc > 2 && !strcmp(argv[1], "utilbench")) {
+        /* CPU seconds per thread against wall seconds, so "the cores are both
+           working" is measured rather than inferred from a node ratio */
+        Position p;
+        const char *fen = "r2q1rk1/ppp2ppp/2npbn2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQR1K1 w - - 0 8";
+        if (!pos_set_fen(&p, fen)) { printf("bad fen\n"); return 2; }
+        int ms = atoi(argv[2]);
+        int th = argc > 3 ? atoi(argv[3]) : 2;
+        int mb = argc > 4 ? atoi(argv[4]) : 128;
+        g_use_nnue = 1;
+        search_set_quiet(1);
+        search_set_threads(th);
+        tt_init(mb);
+        tt_clear();
+        for (int i = 0; i < 64; i++) g_thread_cpu[i] = 0;
+        search_go(&p, 0, ms / 1000.0, 0);
+        double wall = search_last_elapsed();
+        double sum = 0;
+        for (int i = 0; i < th; i++) sum += g_thread_cpu[i];
+        for (int i = 0; i < th; i++)
+            printf("UTIL thread %d cpu %.3f s  wall %.3f s  util %.1f pct\n",
+                   i, g_thread_cpu[i], wall, wall > 0 ? 100.0 * g_thread_cpu[i] / wall : 0.0);
+        printf("UTIL threads %d ms %d hash %d  total cpu %.3f s  wall %.3f s  mean util %.1f pct  nodes %llu  nps %.0f\n",
+               th, ms, mb, sum, wall, wall > 0 ? 100.0 * sum / (wall * th) : 0.0,
+               (unsigned long long)search_last_total_nodes(),
+               wall > 0 ? search_last_total_nodes() / wall : 0.0);
+        return 0;
+    }
     if (argc > 1 && !strcmp(argv[1], "components")) {
         /* the cost of one call of each node primitive, over the same eight
            positions the scaling bench uses, so calls per node from a real search

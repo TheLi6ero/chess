@@ -141,6 +141,13 @@ static _Atomic int g_main_score = 0;    /* and its score, for the helpers' windo
 #endif
 #define STOPPED (S.stopped || atomic_load_explicit(&g_stop, memory_order_relaxed))
 static int g_threads = 1;
+double g_thread_cpu[MAX_THREADS];   /* CPU seconds used by each thread in the last search */
+
+double thread_cpu_now(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t);
+    return t.tv_sec + t.tv_nsec / 1e9;
+}
 static uint64_t g_last_total_nodes = 0;   /* summed over every thread */
 static double g_last_elapsed = 0.0;
 static int g_quiet = 0;
@@ -1005,6 +1012,7 @@ static void publish(int depth, int score, Move m) {
 
 static void *worker_main(void *arg) {
     Worker *w = (Worker *)arg;
+    double c0 = thread_cpu_now();
     ctx_bind(w->id);
     memset(&S, 0, sizeof(S));
     S.node_limit = w->nodes;
@@ -1062,6 +1070,7 @@ static void *worker_main(void *arg) {
             if (want > d) d = want - 1;   /* the loop's ++ takes it to want */
         }
     }
+    g_thread_cpu[w->id] = thread_cpu_now() - c0;
     return NULL;
 }
 
@@ -1081,6 +1090,7 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
     S.seldepth = 0;
     S.depth = 0;
     S.start = now_sec();
+    double c0_main = thread_cpu_now();
     S.keyCount = 0;
 #ifdef INSTRUMENT
     S.c_tt_probe = S.c_tt_hit = S.c_tt_cut = S.c_tt_order = 0;
@@ -1341,6 +1351,7 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
     g_last_total_nodes = 0;
     for (int i = 0; i < g_threads; i++) g_last_total_nodes += states[i].nodes;
     g_last_elapsed = now_sec() - S.start;
+    g_thread_cpu[0] = thread_cpu_now() - c0_main;
     g_last_depth = S.depth;
 
     if (g_quiet) return;
