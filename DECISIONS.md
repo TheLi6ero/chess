@@ -1330,3 +1330,32 @@ tenth of a ply, and a tenth of a ply does not show up in a catalogue whose error
 need seven more plies to become visible. It stays in because it costs nothing and
 is not harmful, but it is recorded here as a measured null result rather than as
 an improvement, and nothing downstream should treat the engine as fixed.
+
+## The SEE re-test at the current evaluation: +2.6, inconclusive, stays off (28 December)
+
+Pre-registered in `docs/prereg_search_retest_see.md`, committed as f966f1e
+before the run. Two builds from one source, side A with `-DSEE_ORDER` and side
+B without, both sides two threads, 0.1 s a move, 2,000 games over five shards on
+the slice-2 openings.
+
+    A 454 W / 1,107 D / 439 L, score 50.38 percent
+    modeled +2.6 Elo, 1 sigma 5.2, 95 percent interval -7.6 to +12.8
+    LLR -1.21 against H0 zero and H1 +15
+    per shard: 49.00, 50.50, 51.38, 48.38, 52.62
+
+Decision under the pre-registered rule: the interval contains zero, so this is
+inconclusive and SEE stays off. Not adopted, not refuted.
+
+**What this changes about the earlier rejection.** The 26 December rejection
+was on cost, and it predicted a loss: 32 percent less throughput against 14.1
+percent fewer nodes, which at a fixed clock searched 66,234 nodes instead of
+95,630. On Elo that cost is invisible. The node saving and the throughput cost
+cancel at 0.1 s, to within the interval. So the earlier reading, that SEE is a
+bad trade, is not what the games say: it is a wash, and a wash with an interval
+of plus or minus ten is not worth a compile flag.
+
+**The obligation.** SEE stays off. It is not a candidate for a later
+evaluation, because the mechanism is material exchange and no evaluation makes a
+material exchange test more accurate. What would revisit it is a search that
+reaches materially deeper, where the ordering pays more than the cost, and that
+is not on the table at 0.1 s.
