@@ -104,6 +104,7 @@ typedef struct {
     int rscore[MAX_MOVES];
     int rn;
     int rvalid;
+    int rrot;   /* helper-only: rotate the root order so threads diverge */
 #ifdef INSTRUMENT
     /* instrumentation only: plain increments, never read by the search */
     uint64_t c_tt_probe, c_tt_hit, c_tt_cut, c_tt_order;
@@ -660,6 +661,24 @@ static int root_search_multi(Position *p, int depth, int winAlpha, int winBeta, 
     }
     int n = S.rn;
 
+    /* A helper thread searches the same root in a different order, so its tree is
+       not a copy of the main thread's. The first move stays first: it is the
+       table move or the best of the previous iteration, and moving it would cost
+       more than the divergence is worth. */
+    if (S.rrot > 0 && n > 2) {
+        int k = S.rrot % (n - 1);
+        if (k > 0) {
+            static __thread Move mt[MAX_MOVES];
+            static __thread int st[MAX_MOVES];
+            for (int i = 0; i < n - 1; i++) {
+                int j = 1 + (i + k) % (n - 1);
+                mt[i] = list[j];
+                st[i] = scores[j];
+            }
+            for (int i = 0; i < n - 1; i++) { list[1 + i] = mt[i]; scores[1 + i] = st[i]; }
+        }
+    }
+
     int alpha = winAlpha, beta = winBeta, best = -INF, legal = 0;
     Move bestMove;
     memset(&bestMove, 0, sizeof(bestMove));
@@ -805,7 +824,25 @@ static void *worker_main(void *arg) {
        Running an independent deepening from the bottom means every helper
        repeats the whole shallow ladder, which is work the main thread has
        already done and the table already holds. */
-    int d = atomic_load_explicit(&g_main_depth, memory_order_relaxed) + 1 + (w->id % 2);
+    /* Diversification.
+
+       The previous policy gave every helper the same root order and a null
+       window at the main thread's depth, and it measured 1.82 times the nodes
+       for no extra depth: the helpers re-derived what the main thread had just
+       written and the table answered them immediately. Three things change:
+
+       1. a helper leads the main thread by more than one ply, by its own id, so
+          it is searching a deeper tree rather than the same one;
+       2. it searches a full window, so what it writes into the shared table is
+          an exact score at that depth instead of a fail-high or fail-low bound
+          the main thread cannot use;
+       3. it walks the root moves in its own rotated order, so its tree diverges
+          instead of repeating the main thread's.
+
+       A helper still never reports: the recorded 70 Elo loss came from a
+       helper's iteration becoming the played move. */
+    S.rrot = w->id;
+    int d = atomic_load_explicit(&g_main_depth, memory_order_relaxed) + 1 + w->id;
     for (; d <= limit; d++) {
         int sc = 0;
         Move bm;
@@ -816,10 +853,7 @@ static void *worker_main(void *arg) {
            search at the same depth either confirms the main thread's move or
            refutes it, and either way it leaves the table with entries the main
            thread can use. A mate score or no score yet gets the full window. */
-        int a = atomic_load_explicit(&g_main_score, memory_order_relaxed);
-        int lo = -INF + 1, hi = INF - 1;
-        if (a > -MATE + 500 && a < MATE - 500) { lo = a; hi = a + 1; }
-        int ok = root_search_multi(&w->pos, d, lo, hi, &sc, &bm, NULL, 0);
+        int ok = root_search_multi(&w->pos, d, -INF + 1, INF - 1, &sc, &bm, NULL, 0);
         if (STOPPED || !ok) break;
         S.depth = d;
         /* helpers fill the table and stop there: only the main thread reports.
@@ -829,7 +863,7 @@ static void *worker_main(void *arg) {
         (void)sc; (void)bm;
         {
             int m = atomic_load_explicit(&g_main_depth, memory_order_relaxed);
-            int want = m + 1 + (w->id % 2);
+            int want = m + 1 + w->id;
             if (want > d) d = want - 1;   /* the loop's ++ takes it to want */
         }
     }
