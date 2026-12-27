@@ -489,7 +489,9 @@ static int see_attacker_legal(Position *p, int to, int side, Move *out_move) {
     return -1;
 }
 
+extern unsigned long long g_c_see;
 int see(Position *p, int to) {
+    g_c_see++;
     if (to < 0 || to > 63) return 0;
     if (!p->board[to]) return 0; /* not a capture */
 

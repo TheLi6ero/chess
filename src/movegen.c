@@ -25,7 +25,10 @@ static void add_pawn_move(Move *list, int *n, int from, int to, int flags, int p
     }
 }
 
+unsigned long long g_c_gen = 0, g_c_make = 0, g_c_score = 0, g_c_sort = 0;
+
 int gen_moves(const Position *p, Move *list) {
+    g_c_gen++;
     int n = 0;
     int side = p->side, opp = side ^ 1;
 

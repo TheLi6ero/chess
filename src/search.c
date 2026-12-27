@@ -236,6 +236,7 @@ static int is_repetition(const Position *p) {
 }
 
 static void score_moves(const Position *p, Move *list, int *scores, int n, uint16_t ttMove, int ply) {
+    g_c_score++;
     for (int i = 0; i < n; i++) {
         int sc;
         if (ttMove && pack_move(&list[i]) == ttMove) {
@@ -284,6 +285,7 @@ static void score_moves(const Position *p, Move *list, int *scores, int n, uint1
 }
 
 static void sort_moves(Move *list, int *scores, int n) {
+    g_c_sort++;
     for (int i = 1; i < n; i++) {
         Move m = list[i];
         int s = scores[i];
@@ -296,6 +298,78 @@ static void sort_moves(Move *list, int *scores, int n) {
         list[j + 1] = m;
         scores[j + 1] = s;
     }
+}
+
+/* ---- primitive benchmarks for the node profile ----------------------------
+   Each of these times one primitive over the same position set, so the share of
+   a node it accounts for is calls per node times cost per call, both measured
+   rather than assumed. */
+static double ns_since(struct timespec t0) {
+    struct timespec t1;
+    clock_gettime(CLOCK_MONOTONIC, &t1);
+    return (t1.tv_sec - t0.tv_sec) * 1e9 + (t1.tv_nsec - t0.tv_nsec);
+}
+
+void bench_prims(const Position *p, int iters, double *gen, double *mu, double *ord, double *tt,
+                 double *store, double *see_c, double *chk) {
+    /* make and unmake only touch the NNUE accumulator when the evaluation is on,
+       so without this the bench measures a cheaper move than the search makes */
+    int saved_nnue = g_use_nnue;
+    g_use_nnue = 1;
+    nnue_sync((Position *)p);
+    struct timespec t0;
+    long sink = 0;
+    Move list[MAX_MOVES];
+    int scores[MAX_MOVES];
+    int n = gen_moves(p, list);
+
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    for (int i = 0; i < iters; i++) sink += gen_moves(p, list);
+    *gen = ns_since(t0) / iters;
+
+    Position q = *p;
+    Undo u;
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    for (int i = 0; i < iters; i++) {
+        Move m = list[i % (n > 0 ? n : 1)];
+        make_move(&q, &m, &u);
+        unmake_move(&q, &m, &u);
+        sink += q.key & 1;
+    }
+    *mu = ns_since(t0) / iters;
+
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    for (int i = 0; i < iters; i++) {
+        score_moves(p, list, scores, n, 0, 0);
+        sort_moves(list, scores, n);
+        sink += scores[i % (n > 0 ? n : 1)];
+    }
+    *ord = ns_since(t0) / iters;
+
+    int sc = 0, d = 0, f = 0;
+    uint16_t tm = 0;
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    for (int i = 0; i < iters; i++) sink += tt_probe(p->key ^ (uint64_t)i, &sc, &d, &f, &tm);
+    *tt = ns_since(t0) / iters;
+
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    for (int i = 0; i < iters; i++) { tt_store(p->key ^ (uint64_t)i, 0, 1, 1, 0); sink += i & 1; }
+    *store = ns_since(t0) / iters;
+
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    for (int i = 0; i < iters; i++) sink += in_check(p, p->side);
+    *chk = ns_since(t0) / iters;
+
+    int capTo = -1;
+    for (int i = 0; i < n; i++) if (list[i].flags & FLAG_CAP) { capTo = list[i].to; break; }
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    if (capTo >= 0) {
+        for (int i = 0; i < iters; i++) { Position r = *p; sink += see(&r, capTo); }
+    }
+    *see_c = (capTo >= 0) ? ns_since(t0) / iters : 0.0;
+
+    if (sink == 123456789) printf(" ");
+    g_use_nnue = saved_nnue;
 }
 
 static int quiesce(Position *p, int alpha, int beta, int ply) {

@@ -105,7 +105,10 @@ int tt_probe(uint64_t key, int *score, int *depth, int *flag, uint16_t *move) {
     return 1;
 }
 
+unsigned long long g_c_store = 0, g_c_see = 0, g_c_check = 0;
+
 void tt_store(uint64_t key, int score, int depth, int flag, uint16_t move) {
+    g_c_store++;
     if (!table) return;
     CINC(c_stores);
     TTEntry *e = &table[key & (entries - 1)];

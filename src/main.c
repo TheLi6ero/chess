@@ -862,6 +862,60 @@ int main(int argc, char **argv) {
                n_cap, n_ep, n_promo, n_under, n_castle);
         return bad ? 1 : 0;
     }
+    if (argc > 1 && !strcmp(argv[1], "components")) {
+        /* the cost of one call of each node primitive, over the same eight
+           positions the scaling bench uses, so calls per node from a real search
+           turn into a share of the node */
+        static const char *bf[] = {
+            "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+            "r2q1rk1/ppp2ppp/2npbn2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQR1K1 w - - 0 8",
+            "2r3k1/1q2bppp/p2pbn2/1p2p3/4P3/1BN2N2/PPPQ1PPP/2R2RK1 w - - 0 14",
+            "rnbq1rk1/pp3ppp/2pb1n2/3p4/3P4/2NBPN2/PP3PPP/R1BQ1RK1 w - - 0 9",
+            "4rrk1/pp1n1ppp/2pb4/8/2B1P3/2N2P2/PP3P1P/R2R2K1 w - - 0 16",
+            "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1",
+            "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1",
+            "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1",
+        };
+        int iters = argc > 2 ? atoi(argv[2]) : 200000;
+        int n = (int)(sizeof(bf) / sizeof(bf[0]));
+        double tg = 0, tm = 0, to = 0, tt = 0, ts = 0, tsee = 0, tc = 0;
+        for (int i = 0; i < n; i++) {
+            Position p;
+            if (!pos_set_fen(&p, bf[i])) { printf("bad fen %d\n", i); return 2; }
+            double g, m, o, t, st, se, ck;
+            bench_prims(&p, iters, &g, &m, &o, &t, &st, &se, &ck);
+            tg += g; tm += m; to += o; tt += t; ts += st; tsee += se; tc += ck;
+            printf("COMP pos %d gen %.1f makeunmake %.1f order %.1f ttprobe %.1f ttstore %.1f see %.1f incheck %.1f\n",
+                   i, g, m, o, t, st, se, ck);
+        }
+        printf("COMPONENTS positions %d iters %d  gen %.1f  makeunmake %.1f  order %.1f  ttprobe %.1f  ttstore %.1f  see %.1f  incheck %.1f ns per call\n",
+               n, iters, tg / n, tm / n, to / n, tt / n, ts / n, tsee / n, tc / n);
+        return 0;
+    }
+    if (argc > 2 && !strcmp(argv[1], "profc")) {
+        /* one real search, then the counters per node */
+        Position p;
+        if (!pos_set_fen(&p, argv[2])) { printf("bad fen\n"); return 2; }
+        int ms = argc > 3 ? atoi(argv[3]) : 300;
+        g_use_nnue = 1;
+        search_set_quiet(1);
+        search_set_threads(1);
+        tt_clear();
+        g_c_gen = g_c_make = g_c_score = g_c_sort = 0;
+        nn_eval_calls = 0;
+        search_go(&p, 0, ms / 1000.0, 0);
+        unsigned long long nodes = search_last_total_nodes();
+        double el = search_last_elapsed();
+        printf("PROFC nodes %llu gen %llu make %llu order %llu sort %llu evals %llu store %llu see %llu check %llu\n",
+               nodes, g_c_gen, g_c_make, g_c_score, g_c_sort, nn_eval_calls, g_c_store, g_c_see, g_c_check);
+        printf("PROFC per node gen %.3f make %.3f order %.3f evals %.3f store %.3f see %.3f check %.3f  ns_per_node %.1f\n",
+               nodes ? (double)g_c_gen / nodes : 0.0, nodes ? (double)g_c_make / nodes : 0.0,
+               nodes ? (double)g_c_score / nodes : 0.0, nodes ? (double)nn_eval_calls / nodes : 0.0,
+               nodes ? (double)g_c_store / nodes : 0.0, nodes ? (double)g_c_see / nodes : 0.0,
+               nodes ? (double)g_c_check / nodes : 0.0,
+               nodes && el > 0 ? el * 1e9 / nodes : 0.0);
+        return 0;
+    }
     if (argc > 2 && !strcmp(argv[1], "profileeval")) {
         /* where the nanoseconds in one evaluation actually go, measured in the
            same process and build rather than inferred from a net-size sweep */

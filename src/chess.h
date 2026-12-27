@@ -58,6 +58,8 @@ void make_null(Position *p, Undo *u);
 void unmake_null(Position *p, Undo *u);
 
 int gen_moves(const Position *p, Move *list);
+/* profile counters: one increment per call, search and bench alike */
+extern unsigned long long g_c_gen, g_c_make, g_c_score, g_c_sort, g_c_store, g_c_see, g_c_check;
 int see(Position *p, int to);         /* attack tables, every capture legality-tested */
 int see_approx(Position *p, int to);  /* attack tables, no legality test at all */
 int see_replay(Position *p, int to);  /* replay through the move generator, exact */
@@ -132,6 +134,8 @@ int evaluate_nnue(const Position *p);
 extern unsigned long long nn_eval_calls;
 double bench_nnue(const Position *p, int iterations, int which);
 double bench_clamp(int iterations);
+void bench_prims(const Position *p, int iters, double *gen, double *mu, double *ord, double *tt,
+                 double *store, double *see_c, double *chk);
 double bench_output(int iterations);
 extern int g_use_nnue;
 extern double eval_w[];

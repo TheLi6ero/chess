@@ -155,11 +155,15 @@ int square_attacked(const Position *p, int sq, int by) {
 }
 
 int in_check(const Position *p, int color) {
+    extern unsigned long long g_c_check;
+    g_c_check++;
     if (p->king[color] < 0) return 0;
     return square_attacked(p, p->king[color], color ^ 1);
 }
 
 void make_move(Position *p, const Move *m, Undo *u) {
+    extern unsigned long long g_c_make;
+    g_c_make++;
     int side = p->side;
     u->castling = p->castling;
     u->ep = p->ep;
