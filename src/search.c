@@ -813,6 +813,12 @@ static Move g_rlist[MAX_MOVES];
 static int g_rscore[MAX_MOVES];
 static int g_rn = 0;
 static ThreadBest g_tb[MAX_THREADS];
+/* The move that actually raised the shared alpha. Taking the maximum of each
+   thread's own best is wrong: a thread whose moves all failed low returns an
+   upper bound, not a score, so the maximum of those is not the best move. */
+static _Atomic int g_best_score = 0;
+static Move g_best_move;
+static pthread_mutex_t g_best_mu = PTHREAD_MUTEX_INITIALIZER;
 
 /* one thread's share of the root at one depth */
 static int root_subset_search(Position *p, int depth, int alpha, int beta, int *outScore,
@@ -843,6 +849,12 @@ static int root_subset_search(Position *p, int depth, int alpha, int beta, int *
             bestMove = g_rlist[i];
             if (sc > alpha) {
                 alpha = sc;
+                pthread_mutex_lock(&g_best_mu);
+                if (sc > atomic_load_explicit(&g_best_score, memory_order_relaxed)) {
+                    atomic_store_explicit(&g_best_score, sc, memory_order_relaxed);
+                    g_best_move = g_rlist[i];
+                }
+                pthread_mutex_unlock(&g_best_mu);
                 int cur = atomic_load_explicit(&g_alpha, memory_order_relaxed);
                 while (sc > cur && !atomic_compare_exchange_weak(&g_alpha, &cur, sc)) { }
             }
@@ -1070,6 +1082,10 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
                      ? prevScore - 50 : -INF + 1;
             if (a0 < -INF + 1) a0 = -INF + 1;
             atomic_store_explicit(&g_alpha, a0, memory_order_relaxed);
+            pthread_mutex_lock(&g_best_mu);
+            atomic_store_explicit(&g_best_score, -INF, memory_order_relaxed);
+            memset(&g_best_move, 0, sizeof(g_best_move));
+            pthread_mutex_unlock(&g_best_mu);
             atomic_store_explicit(&g_iter_depth, d, memory_order_relaxed);
             pthread_barrier_wait(&g_bar);
             {
@@ -1086,11 +1102,14 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
             }
             pthread_barrier_wait(&g_bar);
             {
-                int bsc = -INF, any = 0;
+                int bsc;
                 Move bmv;
-                memset(&bmv, 0, sizeof(bmv));
-                for (int i = 0; i < g_bar_n; i++)
-                    if (g_tb[i].have && (!any || g_tb[i].score > bsc)) { bsc = g_tb[i].score; bmv = g_tb[i].move; any = 1; }
+                int any = 0;
+                pthread_mutex_lock(&g_best_mu);
+                bsc = atomic_load_explicit(&g_best_score, memory_order_relaxed);
+                bmv = g_best_move;
+                if (bsc > -INF && (bmv.from || bmv.to)) any = 1;
+                pthread_mutex_unlock(&g_best_mu);
                 if (!any) break;
                 best = bmv;
                 score = bsc;
