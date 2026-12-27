@@ -50,3 +50,20 @@ Elo from the score, with 1 sigma and the 95 percent interval. No SPRT bound.
 
 Nodes per move and depth per move recorded for both sides as the signature
 reading, not as the decision.
+
+## Validity check before the run
+
+Two builds were made and compared at a fixed depth 7 on three positions, one
+thread, so the numbers are the tree size and nothing else:
+
+    position                     base      -DLMR_TABLE   -DLMR_TABLE -DLMR_TABLE_INVARIANT
+    2r3k1/1q2bppp/... (mid)      172,481   160,949       172,481
+    r3k2r/p1ppqpb1/... (kiwi)    237,523   234,382       237,523
+    r1bqkbnr/pppp1ppp/... (open)  75,393    64,607        75,393
+
+The invariant build fills the same table with the coarse rule and comes out
+bit-identical to the base on all three, which separates the table plumbing from
+the numbers it carries: if the flag were wired wrongly, the invariant build
+would differ. The real table saves 1.3 to 14.3 percent of nodes on these three
+positions, which is larger than the 1.94 percent the record has for it and is
+the reason the node reading is worth recording alongside the Elo.
