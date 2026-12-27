@@ -1031,7 +1031,16 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
 
     /* A root split needs every thread on the same iteration, so it runs only for
        a single PV line; multiple lines keep the older Lazy SMP arrangement. */
-    int split_mode = (g_threads > 1 && nmulti == 1);
+    /* DISABLED. The root split is built and measured and it is not ready: on the
+       eight-position bench it turned two threads from +0 plies into +4, and in a
+       clock match at 0.1 s a move it lost 45 games of 50 to the Lazy SMP build,
+       score 0.05, modeled Elo -511 with 1 sigma 113. Two selection bugs were
+       found and fixed on the way (the max of per-thread bounds is not the best
+       move, and a time-cut iteration must be abandoned rather than adopted) and
+       the score went from 0.01 to 0.05, so neither was the whole fault and the
+       rest is not diagnosed. Until it is, the Lazy SMP path stays the active
+       one. Recorded in docs/root_split_negative.md. */
+    int split_mode = 0 && (g_threads > 1 && nmulti == 1);
 
     /* start the helper threads; the main thread keeps searching below */
     pthread_t tids[MAX_THREADS];
