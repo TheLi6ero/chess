@@ -1646,3 +1646,49 @@ the same run on it.
 **The cost was wrong by 20 to 40 times** and the deviation is recorded above:
 25 minutes pre-registered, 342 to 445 minutes per rung measured, five rungs
 concurrently.
+
+## The MAE-to-Elo conversion: 8.3 cp of MAE is worth +38 Elo (28 December)
+
+Pre-registered as e413288 in `docs/prereg_match_mae_conversion.md` before the
+run, with the user's thresholds written in first. Two nets, same architecture,
+same static teacher, same quantisation, same engine source and flags, differing
+only in how much static-labelled data they saw and the steps that came with it:
+
+    side A  8.4M net, 8.4M positions, about 40M steps   MAE 95.4 cp
+    side B  ladder top rung, 1.58M positions, 7.9M steps MAE 103.9 cp
+    both measured on the ladder's own 20,000 held-out rows
+
+2,000 games, 0.1 s a move, two threads a side, the slice-2 openings, five shards
+of 400, both binaries verified by md5 before the first game.
+
+    A 495 W / 1,228 D / 277 L, score 55.45 percent
+    modelled +38.0 Elo, 1 sigma 4.8, 95 percent interval +28.6 to +47.4
+    LLR +7.64 against H0 zero and H1 +15
+    per shard: 54.37, 53.87, 57.25, 55.75, 56.00
+
+**The decision under the pre-registered rule.** The 95 percent lower bound is
++28.6, at or above the +15 threshold, so the MAE-to-Elo conversion is
+established and a corpus ladder is justified.
+
+**The conversion rate.** 8.3 cp on a 103.9 cp base is 8.0 percent of MAE, and
++38 Elo is 4.75 Elo per percent of MAE. The only earlier conversion point, the
+bucketing run, gave 2.6 Elo per percent from a single measurement with a 95
+percent interval of -24.5 to +43.7. So the new rate is nearly twice the old
+point estimate, and the old point estimate is inside the new interval's
+neighbourhood rather than contradicted by it.
+
+**What this does not establish.** The pair differs in data volume and in the
+steps that came with it, because both were trained five epochs over their own
+sets. So the conversion measured is "8.3 cp of MAE, however it was obtained, is
+worth about 38 Elo", which is what the data axis needs, and it is not a claim
+that data alone at a fixed budget would buy the same. The ladder's own
+400k-to-1.6M gain was 7.6 cp at a fixed budget, a slightly smaller MAE gain than
+this pair's, and its Elo value is not measured directly; the honest statement is
+that the conversion at this size of MAE difference is around 38 Elo, not that
+every 8 cp is 38 Elo.
+
+**The obligation.** A corpus ladder is now justified: the shipped net trains on
+corpus labels and the overlap between the ladder's positions and the corpus is
+494 of 1,599,986, so the ladder has to be repeated on corpus labels before any
+decision to buy corpus data. That is the next thing the data axis needs, and it
+is a labelling cost, not a training cost.
