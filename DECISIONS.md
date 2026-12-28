@@ -1559,3 +1559,43 @@ corpus labels, a different target. So the ladder answers whether data volume is
 binding for this architecture at this step budget, and it does not answer it for
 the label set the current net uses. Buying data on the strength of a falling
 ladder would still need the same check on the corpus labels.
+
+## The 1.8 cp comparison is withdrawn, and the clean number is 8.3 cp (28 December)
+
+The claim that the ladder's top rung and the older 4.2M net were "the first two
+points on the same held-out rows and the same teacher" was wrong, and the user
+caught it.
+
+    net                                     positions   steps      MAE on its own split
+    4.2M net                                4.2M        ~23.7M     101.9 cp on 200,013 rows
+    ladder top rung                         1.58M       8.0M       103.7 cp on 20,000 rows
+
+Two different validation sets, one drawn from the 4.2M dataset's own split and
+one the last 20,000 rows of this morning's seed-12345 shuffle. So the two numbers
+were never comparable and the "1.8 cp for five times the budget" reading is
+withdrawn rather than defended.
+
+**The clean measurement.** `tools/evalnet.c` scores any net the trainer cannot
+load, using the engine's own evaluation against a FEN-and-label file, and it
+reproduces the trainer's held-out MAE to within 0.2 cp on the ladder's own rows
+(103.9 against 103.7), which is what makes it usable as the same instrument. Run
+on the ladder's exact 20,000 validation rows:
+
+    ladder top rung, 1.58M positions at 8.0M steps     MAE 103.9 cp
+    8.4M net, 8.4M positions at about 40M steps        MAE  95.4 cp
+
+So the larger run is 8.3 cp better on the same rows, not 1.8 worse. The earlier
+figure was an artefact of two splits, and the paradox the user spotted - more
+budget appearing to buy less - dissolves once the rows are held fixed.
+
+**What the corrected numbers say about the curve.** Inside the ladder, 400k to
+1.6M bought 7.6 cp at a fixed budget. Across nets on the same rows, 1.6M to 8.4M
+positions bought 8.3 cp, at five times the budget. So the data axis is still
+paying at 8.4M positions, and it is not a hard plateau: the two gains are the
+same size for a five-fold increase in data.
+
+**The convention that made this hard, recorded so it is not rediscovered.**
+`evaluate()` returns a side-to-move relative score and the label files are
+white-relative. Compared directly, the ladder's best net reads MAE 455 cp, which
+looks like a broken net rather than a broken comparison. Converted properly it
+reads 103.9.
