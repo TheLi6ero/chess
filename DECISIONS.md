@@ -1482,3 +1482,34 @@ later search comparison runs with it on both sides. SEE, countermove and
 aspiration stay off, each with the note above saying why it is not worth a flag
 rather than that it was disproved. Re-running any of them needs a change to the
 mechanism, not another evaluation.
+
+## Bookkeeping, 28 December: the bank stays the bank
+
+Stated by the user and recorded as stated. The bank stays +182.8 as the one clean
+single measurement of the current configuration against classical v4. The work of
+28 December is recorded as an approximate delta with additivity assumed, not as a
+new bank: LMR +12.5 adopted and the three washes (SEE +2.6, countermove -2.6,
+aspiration +3.5). A clean bank update would need a current-against-classical
+match, which is not being run and is not urgent.
+
+The root-split thread match, +36.3, was measured on 27 December at 22:55 and is
+not part of the 28 December delta.
+
+## The data ladder's cost figure is wrong by a factor of twenty to forty (28 December)
+
+`docs/prereg_data_ladder_v1.md` says each rung is 8,000,000 steps at about
+29,000 steps per second, five minutes a rung, 25 minutes for the ladder. That
+figure is a carried-forward number and it does not survive being measured, which
+is the third time this exact failure has appeared in this record.
+
+Measured on this sandbox, the trainer at `net-corpus/local/trainer` on
+`tr.txt`, one process, nothing else running: 140,000 steps in 97.7 seconds of
+CPU, which is 1,433 steps a second, so 8,000,000 steps is 1.6 hours a rung. The
+record's earlier measurement of 667 positions a second gives 3.3 hours a rung.
+So the ladder is 8 to 16 hours of CPU for five rungs, not 25 minutes, and the
+pre-registered cost line is off by a factor of 20 to 40.
+
+The plan that follows from it: measure the trainer's rate on the machine that
+will run the ladder before starting it, run the five rungs concurrently rather
+than in sequence, and report the measured rate rather than the pre-registered
+one.
