@@ -359,18 +359,16 @@ static void uci_loop(void) {
    measurement on a four-vCPU box found two threads neutral and four threads
    harmful for exactly this reason: four logical processors were two physical
    cores. Reading the topology is the only way to size the default honestly. */
-/* The default thread count is two, whatever the machine, so one configuration
-   is measured everywhere and results from different boxes stay comparable. The
-   count is capped by the hardware threads actually present, so a one-thread
-   container runs one thread rather than asking for two it cannot have, and the
-   UCI Threads option overrides it either way.
-
-   Two engines at two threads each fill a four-hardware-thread session exactly,
-   which is what the match harness relies on. */
+/* The default thread count is every hardware thread the machine has, floored at
+   one and capped at the UCI maximum of 64. Playing on its own, the engine should
+   use the whole machine. A match is the exception and the division lives in the
+   harness: every match sets Threads explicitly on both sides, so a measurement
+   never inherits the machine's full count by accident. */
 static int default_threads(void) {
     long hw = sysconf(_SC_NPROCESSORS_ONLN);
     if (hw < 1) hw = 1;
-    return hw < 2 ? (int)hw : 2;
+    if (hw > 64) hw = 64;
+    return (int)hw;
 }
 
 int main(int argc, char **argv) {
