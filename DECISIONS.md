@@ -1359,3 +1359,40 @@ evaluation, because the mechanism is material exchange and no evaluation makes a
 material exchange test more accurate. What would revisit it is a search that
 reaches materially deeper, where the ordering pays more than the cost, and that
 is not on the table at 0.1 s.
+
+## The LMR table re-test at the current evaluation: +12.5, adopted (28 December)
+
+Pre-registered in `docs/prereg_search_retest_lmr.md`, committed as fcf507c
+before the run. Two builds from one source, side A with `-DLMR_TABLE` and side B
+without, both sides two threads, 0.1 s a move, 2,000 games over five shards on
+the slice-2 openings.
+
+    A 457 W / 1,158 D / 385 L, score 51.80 percent
+    modeled +12.5 Elo, 1 sigma 5.0, 95 percent interval +2.6 to +22.4
+    LLR +1.25 against H0 zero and H1 +15
+    per shard: 52.12, 51.38, 52.38, 53.63, 49.50
+
+Decision under the pre-registered rule: the 95 percent lower bound is above
+zero, so the table is adopted and is on by default from this commit. Build with
+`-DLMR_TABLE_OFF` to get the coarse rule back.
+
+**This reverses the earlier reading, and the reason it was worth re-testing is
+the mechanism, not the sample.** Against the classical evaluation the table
+scored minus 0.9 Elo with 1.94 percent fewer nodes and 0.050 ply more depth,
+which the signature rule reads as a speed change that lost Elo. The
+pre-registration said before the run that a late-move reduction is a bet the
+evaluation cannot tell the reduced move from the best one, and a more accurate
+evaluation makes that bet safer. That is what happened: the same change, on the
+corpus net, is +12.5 with the interval clear of zero.
+
+**Validity check that makes the node reading trustworthy.** The table is built
+at startup, so a build with `-DLMR_TABLE -DLMR_TABLE_INVARIANT` fills the same
+table with the coarse rule and comes out bit-identical to the baseline at a
+fixed depth 7 on all three positions tried. The table is wired in correctly and
+the difference in play comes from its numbers. The real table saved 1.3 to 14.3
+percent of nodes on those three positions, more than the 1.94 percent in the
+record, so the old node figure did not reproduce either.
+
+**The obligation.** The table is now part of the shipped configuration, so every
+later search comparison runs with it on both sides. If a future evaluation
+change moves the LMR result again, that is the same mechanism and the same test.

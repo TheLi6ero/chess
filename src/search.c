@@ -18,14 +18,22 @@
 #define FUT_SLOPE 120
 #endif
 
-/* Late move reductions as a depth by move-index table. Off by default: without
-   LMR_TABLE the coarse rule inside negamax_inner is used unchanged, so the
-   default build is untouched. The table is r(d, m) = 0.75 + ln(d) * ln(m) / 2.25,
+/* Late move reductions as a depth by move-index table. ON by default since
+   28 December: 2,000 games at 0.1 s a move on the current evaluation, two
+   threads a side, scored 51.80 percent, modeled +12.5 Elo with a 95 percent
+   interval of +2.6 to +22.4, against the coarse rule it replaces. It was
+   minus 0.9 Elo against the classical evaluation, so the sign moved with the
+   evaluation, which is the one mechanism the deferral predicted. Build with
+   -DLMR_TABLE_OFF to get the coarse rule back for a comparison.
+   The table itself: The table is r(d, m) = 0.75 + ln(d) * ln(m) / 2.25,
    truncated to whole plies, and zero below depth 3 or the fourth legal move,
    which are the guards the coarse rule already carried.
    LMR_TABLE_INVARIANT fills the same table with the coarse rule instead, so the
    search has to come out bit-identical to the baseline: that separates the table
    plumbing from the numbers it carries. */
+#if !defined(LMR_TABLE_OFF) && !defined(LMR_TABLE)
+#define LMR_TABLE 1
+#endif
 #ifdef LMR_TABLE
 #include <math.h>
 #define LMR_MAXD 64
