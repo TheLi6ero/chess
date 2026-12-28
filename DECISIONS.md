@@ -1513,3 +1513,49 @@ The plan that follows from it: measure the trainer's rate on the machine that
 will run the ladder before starting it, run the five rungs concurrently rather
 than in sequence, and report the measured rate rather than the pre-registered
 one.
+
+## Data ladder: a timing deviation, accepted, with its root cause (28 December)
+
+The user accepted the timing deviation and asked for it recorded as a deviation
+in time and not in the question or the metric. The five rungs, the nested
+subsets, the fixed 8,000,000-step budget, the readout and the decision rule are
+unchanged from `docs/prereg_data_ladder_v1.md`. Only the wall clock moves: 25
+minutes pre-registered, 8 to 9.5 hours measured.
+
+**Root cause, stated as the class of error rather than the factor.** The
+pre-registered figure was 29,000 steps a second. That number came from the
+corpus-net run note, which records 24,391 steps a second measured on this
+sandbox. Neither reproduces: the same trainer, same data, same flags, measured
+today, does about 1,200 to 1,400 steps a second here and the corpus note's own
+Kaggle measurement was 578 a second. So a number was taken from one context,
+where it may have been timed over a short warm window, and carried into another
+as a planning premise. It is the same failure as the 6-minute net, the 3.3-hour
+training estimate and the 6.4-million-position corpus: a figure becomes a
+premise by being quoted, and quoting is not verification.
+
+## The user's prediction for the ladder, recorded before the data (28 December)
+
+His words, recorded as his and not as a finding: MAE falls as data grows; the
+sweet spot is around 400k to 800k positions at 8,000,000 steps; the plateau
+starts after 800k; and the whole curve sits above the 101.9 cp measured at the
+older nets' larger step budgets, because 8,000,000 steps will not reach the same
+convergence. If that holds, the ladder says nothing about the 21-million-step
+regime.
+
+**Where the record agrees and where it corrects the premise.** The 101.9 cp
+figure belongs to the 4.2M net trained five epochs over 4.73 million rows,
+about 23.7 million steps, and the 8.4M net at about 40 million. The net that
+actually ships now, the corpus net, was trained at 7,600,959 steps, and the two
+distillation nets at 7,899,930. So 8,000,000 steps is not below the budget the
+current engine is trained at; it is that budget. The ladder therefore measures
+the regime of the shipped net and does not transfer to the 19-to-40-million-step
+regime the older nets used. Both halves of his prediction can be true at once:
+the curve sits above 101.9 because of the step budget, and it is still the
+budget the current net uses.
+
+**The limitation that follows, stated before the run.** The ladder's teacher is
+the static evaluation, because those labels exist. The shipped net is trained on
+corpus labels, a different target. So the ladder answers whether data volume is
+binding for this architecture at this step budget, and it does not answer it for
+the label set the current net uses. Buying data on the strength of a falling
+ladder would still need the same check on the corpus labels.
