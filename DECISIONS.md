@@ -1599,3 +1599,50 @@ same size for a five-fold increase in data.
 white-relative. Compared directly, the ladder's best net reads MAE 455 cp, which
 looks like a broken net rather than a broken comparison. Converted properly it
 reads 103.9.
+
+## The data-size ladder: data still helps, and the curve decelerates (28 December)
+
+Pre-registered on 24 December in `docs/prereg_data_ladder_v1.md`, run on 28
+December. Five rungs, one shuffled 1.6M-position file (seed 12345, built inside
+each kernel so the shuffle is identical across rungs), nested prefixes, the last
+20,000 rows held out as one shared validation split, and a fixed 8,000,000 total
+optimisation steps per rung. Static teacher. Held-out MAE in centipawns, the
+same 20,000 rows for every rung:
+
+    100,000 positions,  80 epochs, 8,000,000 steps   r 0.925   MAE 151.9 cp   342 min
+    200,000 positions,  40 epochs, 8,000,000 steps   r 0.947   MAE 127.3 cp   377 min
+    400,000 positions,  20 epochs, 8,000,000 steps   r 0.959   MAE 111.3 cp   358 min
+    800,000 positions,  10 epochs, 8,000,000 steps   r 0.963   MAE 105.5 cp   445 min
+  1,579,986 positions,   5 epochs, 7,899,930 steps   r 0.964   MAE 103.7 cp   377 min
+
+Successive doublings bought 24.6, 16.0, 5.8 and 1.8 centipawns. The curve is
+strictly monotone and decelerating.
+
+**The pre-registered decision.** g, the fractional MAE improvement from 400k to
+1.6M, is (111.3 - 103.7) / 111.3 = 0.0683, which is above the 0.02 threshold and
+the ladder is monotone, so the rule says data still helps. The capacity-binds
+branch does not fire: it needs the last doubling under 0.005, and it was 0.0171.
+
+**What the rule does not say, and should not be read into it.** The last
+doubling on its own, 800k to 1.6M, bought 1.7 percent, which is below the 2
+percent the rule uses for the whole 400k-to-1.6M stretch. So the honest reading
+is that data still helps and is decelerating fast, not that another doubling
+pays what the earlier ones did.
+
+**Cross-check on the same rows, outside the ladder.** The 8.4M net, trained on
+8.4M positions at about 40 million steps, scores MAE 95.4 cp on the ladder's own
+20,000 rows, against the top rung's 103.9 measured the same way. So 1.6M to 8.4M
+positions bought 8.3 cp, larger than the last doubling inside the ladder. The
+data axis is still paying at 8.4M positions.
+
+**The limits, stated before the run and unchanged.** MAE is a fit measure, not
+strength; the only measured conversion is the bucketing run, where 3.7 percent
+of MAE bought +9.6 modeled Elo with an interval of -24.5 to +43.7. And the
+teacher here is the static evaluation because those labels exist; the shipped
+net trains on corpus labels, whose overlap with this ladder's positions is 494
+of 1,599,986, so this ladder does not transfer to the corpus label set without
+the same run on it.
+
+**The cost was wrong by 20 to 40 times** and the deviation is recorded above:
+25 minutes pre-registered, 342 to 445 minutes per rung measured, five rungs
+concurrently.
