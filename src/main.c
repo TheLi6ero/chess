@@ -20,7 +20,7 @@ extern int nn_check_fail, nn_check_total, nn_check_ready0;
 #include <strings.h>
 #include <unistd.h>
 
-static int physical_cores(void);
+static int default_threads(void);
 
 static double now_sec(void) {
     struct timespec ts;
@@ -103,7 +103,7 @@ static void uci_loop(void) {
             printf("id name Baseline 0.2\n");
             printf("id author Instinct\n");
             printf("option name Hash type spin default 16 min 1 max 512\n");
-            printf("option name Threads type spin default %d min 1 max 64\n", physical_cores());
+            printf("option name Threads type spin default %d min 1 max 64\n", default_threads());
             printf("option name SearchType type combo default alpha-beta var alpha-beta var mcts\n");
             printf("option name Eval type combo default handcrafted var handcrafted var nnue\n");
             printf("option name MultiPV type spin default 1 min 1 max 8\n");
@@ -359,43 +359,23 @@ static void uci_loop(void) {
    measurement on a four-vCPU box found two threads neutral and four threads
    harmful for exactly this reason: four logical processors were two physical
    cores. Reading the topology is the only way to size the default honestly. */
-static int physical_cores(void) {
-    int pk[512], cr[512], n = 0;
-    FILE *f = fopen("/proc/cpuinfo", "r");
-    if (f) {
-        char line[512];
-        int pkg = -1, core = -1;
-        while (fgets(line, sizeof line, f)) {
-            if (!strncmp(line, "physical id", 11)) {
-                char *c = strchr(line, ':');
-                if (c) pkg = atoi(c + 1);
-            } else if (!strncmp(line, "core id", 7)) {
-                char *c = strchr(line, ':');
-                if (c) core = atoi(c + 1);
-            } else if (line[0] == '\n') {
-                if (pkg >= 0 && core >= 0 && n < 512) { pk[n] = pkg; cr[n] = core; n++; }
-                pkg = core = -1;
-            }
-        }
-        if (pkg >= 0 && core >= 0 && n < 512) { pk[n] = pkg; cr[n] = core; n++; }
-        fclose(f);
-    }
-    int uniq = 0;
-    for (int i = 0; i < n; i++) {
-        int dup = 0;
-        for (int j = 0; j < i; j++) if (pk[j] == pk[i] && cr[j] == cr[i]) { dup = 1; break; }
-        if (!dup) uniq++;
-    }
-    if (uniq < 1) {
-        long on = sysconf(_SC_NPROCESSORS_ONLN);
-        uniq = on > 0 ? (int)on : 1;
-    }
-    return uniq;
+/* The default thread count is two, whatever the machine, so one configuration
+   is measured everywhere and results from different boxes stay comparable. The
+   count is capped by the hardware threads actually present, so a one-thread
+   container runs one thread rather than asking for two it cannot have, and the
+   UCI Threads option overrides it either way.
+
+   Two engines at two threads each fill a four-hardware-thread session exactly,
+   which is what the match harness relies on. */
+static int default_threads(void) {
+    long hw = sysconf(_SC_NPROCESSORS_ONLN);
+    if (hw < 1) hw = 1;
+    return hw < 2 ? (int)hw : 2;
 }
 
 int main(int argc, char **argv) {
     search_init();
-    search_set_threads(physical_cores());
+    search_set_threads(default_threads());
 
     if (argc > 3 && !strcmp(argv[1], "smpbench")) {
         /* smpbench <movetime_ms> <threads>: the same positions, the same fixed
@@ -998,7 +978,7 @@ int main(int argc, char **argv) {
                 printf("id name Baseline-MCTS 0.1\nid author Instinct\n");
                 printf("option name SearchType type combo default mcts var alpha-beta var mcts\n");
                 printf("option name Hash type spin default 16 min 1 max 512\n");
-            printf("option name Threads type spin default %d min 1 max 64\n", physical_cores());
+            printf("option name Threads type spin default %d min 1 max 64\n", default_threads());
                 printf("uciok\n");
             } else if (!strcmp(tok, "isready")) {
                 printf("readyok\n");
