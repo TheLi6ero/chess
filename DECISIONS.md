@@ -1426,3 +1426,59 @@ to plus or minus ten. It is not worth a compile flag either way.
 all, so there is no later evaluation that would justify re-running it as it
 stands. What would justify one is a change to the ordering scheme around it,
 which is a different experiment.
+
+## Aspiration re-test at the current evaluation: +3.5, inconclusive, stays off (28 December)
+
+Pre-registered in `docs/prereg_search_retest_aspiration.md`, committed as
+ba681b1 before the run. Two builds from one source, side A with `-DASP_ENABLE`
+and side B without, both sides carrying the LMR table, two threads, 0.1 s a
+move, 2,000 games over five shards.
+
+    A 410 W / 1,200 D / 390 L, score 50.50 percent
+    modeled +3.5 Elo, 1 sigma 4.9, 95 percent interval -6.2 to +13.1
+    LLR -1.00 against H0 zero and H1 +15
+    per shard: 47.50, 50.25, 51.00, 53.63, 50.12
+
+Decision under the pre-registered rule: the interval contains zero, so this is
+inconclusive and aspiration stays off.
+
+**Why it failed this time.** The recorded reason does not survive contact. The
+record has a narrow window changing the score on 6 of 10 positions and raising
+nodes 4 to 5 percent; at depth 7 with the LMR table on, this build used 1 to 18
+percent fewer nodes. So the node-cost story is not what is happening. What is
+left is that whatever the window saves in nodes, it gives back in re-searches,
+and the total lands within plus or minus ten Elo of zero. The written mechanism,
+window dependence inherent to PVS with the LMR re-search testing beta, is not
+refuted by this run; it is simply not worth a compile flag at this size.
+
+## The four search re-tests together: three washes and one adoption (28 December)
+
+All four at 0.1 s a move, two threads a side, 2,000 games each, pre-registered
+separately, run in the order SEE, LMR, countermove, aspiration.
+
+    change        score    modeled Elo   95 percent interval    decision
+    SEE           50.38%      +2.6        -7.6 to +12.8         inconclusive, off
+    LMR table     51.80%     +12.5        +2.6 to +22.4         adopted, on
+    countermove   49.63%      -2.6       -12.2 to +6.9          inconclusive, off
+    aspiration    50.50%      +3.5        -6.2 to +13.1         inconclusive, off
+
+**What this says about the earlier rejections.** All four were rejected against
+the classical evaluation and deferred to a better one. On the corpus net three
+of them are indistinguishable from zero, and the ones whose recorded reason was
+a cost in nodes or throughput do not show that cost at all: SEE's 32 percent
+throughput penalty, countermove's 1.3 to 11 percent node penalty and
+aspiration's 4 to 5 percent node penalty all failed to reproduce on the current
+engine. The old rejections were measured correctly and they were measured
+against a different engine; what did not survive is the assumption that a small
+cost measured then is a small cost now.
+
+**What it says about the sample.** Each interval is about plus or minus ten Elo.
+Nothing here can resolve an effect smaller than that, so "inconclusive" for
+three of them means the effect is bounded, not that it is zero. The one adoption
+clears zero at +2.6 and is a small gain, not a large one.
+
+**The obligation.** LMR is in the shipped configuration from 6a26353, so every
+later search comparison runs with it on both sides. SEE, countermove and
+aspiration stay off, each with the note above saying why it is not worth a flag
+rather than that it was disproved. Re-running any of them needs a change to the
+mechanism, not another evaluation.
