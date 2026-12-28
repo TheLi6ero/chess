@@ -1396,3 +1396,33 @@ record, so the old node figure did not reproduce either.
 **The obligation.** The table is now part of the shipped configuration, so every
 later search comparison runs with it on both sides. If a future evaluation
 change moves the LMR result again, that is the same mechanism and the same test.
+
+## Countermove re-test at the current evaluation: -2.6, inconclusive, stays off (28 December)
+
+Pre-registered in `docs/prereg_search_retest_countermove.md`, committed as
+098adae before the run. Two builds from one source, side A with `-DCM_ENABLE`
+and side B without, both sides carrying the LMR table, two threads, 0.1 s a
+move, 2,000 games over five shards.
+
+    A 386 W / 1,213 D / 401 L, score 49.63 percent
+    modeled -2.6 Elo, 1 sigma 4.9, 95 percent interval -12.2 to +6.9
+    LLR -2.51 against H0 zero and H1 +15
+    per shard: 47.75, 48.38, 50.75, 52.38, 48.88
+
+Decision under the pre-registered rule: the interval contains zero, so this is
+inconclusive and countermove stays off.
+
+**Why it failed this time.** Not the recorded reason. The record said it costs
+nodes, 1.3 percent at depth 10 and 11.0 percent at depth 11, and blamed a
+position-independent key in a transposition-heavy search. Before the run the
+node cost did not reproduce: with the LMR table on both builds, countermove was
+about 1 to 2 percent FEWER nodes at depth 7, 159,484 against 160,949 and 63,048
+against 64,607. So this run does not confirm the cost story, and the point
+estimate is still negative. What is left is that the ordering noise it adds
+costs a little more than the order it buys, at a size the sample can only bound
+to plus or minus ten. It is not worth a compile flag either way.
+
+**The obligation.** Off. Unlike SEE, this one is not tied to the evaluation at
+all, so there is no later evaluation that would justify re-running it as it
+stands. What would justify one is a change to the ordering scheme around it,
+which is a different experiment.
