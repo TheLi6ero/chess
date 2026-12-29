@@ -315,6 +315,30 @@ static void sort_moves(Move *list, int *scores, int n) {
     }
 }
 
+
+#if defined(PICKBEST)
+#define PB_MAIN 1
+#define PB_Q 1
+#endif
+
+#if defined(PB_MAIN) || defined(PB_Q)
+/* Select the best remaining move on demand instead of sorting the whole list.
+   Same comparator and same order as sort_moves, so the move order is identical
+   by construction and the tree cannot change; the saving is that moves the
+   search never reaches are never ordered. */
+static void pick_next(Move *list, int *scores, int *idx, int n, int i) {
+    if (i >= n) return;
+    int best = i;
+    for (int j = i + 1; j < n; j++)
+        if (scores[j] > scores[best] || (scores[j] == scores[best] && idx[j] < idx[best])) best = j;
+    if (best != i) {
+        Move m = list[i]; list[i] = list[best]; list[best] = m;
+        int s = scores[i]; scores[i] = scores[best]; scores[best] = s;
+        int x = idx[i]; idx[i] = idx[best]; idx[best] = x;
+    }
+}
+#endif
+
 /* ---- primitive benchmarks for the node profile ----------------------------
    Each of these times one primitive over the same position set, so the share of
    a node it accounts for is calls per node times cost per call, both measured
@@ -454,10 +478,17 @@ static int quiesce(Position *p, int alpha, int beta, int ply) {
         if (list[i].promo) scores[cnt] += CVAL[list[i].promo] * 16;
         cnt++;
     }
+#ifndef PB_Q
     sort_moves(caps, scores, cnt);
+#endif
 
+    int cidx[MAX_MOVES];
+    for (int i = 0; i < cnt; i++) cidx[i] = i;
     int legal = 0;
     for (int i = 0; i < cnt; i++) {
+#ifdef PB_Q
+        pick_next(caps, scores, cidx, cnt, i);
+#endif
         Undo u;
         make_move(p, &caps[i], &u);
         if (in_check(p, p->side ^ 1)) { unmake_move(p, &caps[i], &u); continue; }
@@ -592,13 +623,20 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
     int scores[MAX_MOVES];
     int n = gen_moves(p, list);
     score_moves(p, list, scores, n, ttMove, ply);
+#ifndef PB_MAIN
     sort_moves(list, scores, n);
+#endif
 
+    int cidx[MAX_MOVES];
+    for (int i = 0; i < n; i++) cidx[i] = i;
     int best = -INF, legal = 0, origAlpha = alpha;
     Move bestMove;
     memset(&bestMove, 0, sizeof(bestMove));
 
     for (int i = 0; i < n; i++) {
+#ifdef PB_MAIN
+        pick_next(list, scores, cidx, n, i);
+#endif
 #ifdef FUTILITY
         /* futility: at a shallow node whose static score is far below alpha a
            quiet move cannot realistically lift it, so it is not searched. Tested
