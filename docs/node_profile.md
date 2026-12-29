@@ -205,3 +205,39 @@ sixteen ymm registers, and the full sixteen columns do not fit.
 
 What this does not say: nothing here measures strength. The +19.1 percent is
 speed at a fixed wall clock, and whether it is worth Elo is the match's question.
+
+## The register-blocking match (29 December)
+
+2,000 games, 0.1 s a move, two threads a side, slice 2 openings, blocked
+against unblocked, both built from the same source and the same net (md5
+`874a713d95eceb3dacd93e69637635ca`) and differing only by
+`-DNN_LAYER2_BLOCK4_OFF`.
+
+    shard 0   400 games   +99 =235  -66
+    shard 1   400 games   +97 =232  -71
+    shard 2   400 games   +86 =253  -61
+    shard 3   400 games   +96 =229  -75
+    shard 4   400 games   +95 =231  -74
+    total   2,000 games  +473 =1180 -347
+
+Score 0.5315 for the blocked build. Modeled Elo +21.9, 1 sigma 7.8, 95 percent
+interval +6.7 to +37.2. LLR at H0 zero against H1 ten is +2.81, short of the
+2.944 bound, so the SPRT did not stop and this is the full 2,000 games rather
+than a stopping point.
+
+The draw rate is 59 percent, which is what two builds that differ only in speed
+should produce at this time control: the difference shows up as a small edge in
+positions that stay balanced, not as decisive wins.
+
+**Reading it against the threshold.** The point estimate clears the +10 bar and
+the interval does not: its lower bound is +6.7. So by the rule set before the
+run, this is not accepted. The honest statement is that the change measures
+positive and is consistent with the +15 to +17 that 19.1 percent speed models
+at, but 2,000 games at a 59 percent draw rate are not enough to place the lower
+bound above +10. About 4,000 games would halve the standard error and put the
+lower bound near +11 if the point estimate holds.
+
+Nodes and depth per move were not recorded per game in this run, so the fixed
+clock speed measurement stands as the speed evidence: 1,480,931 to 1,764,326
+nps at movetime 500, +19.1 percent, with two of six positions reaching one ply
+deeper.

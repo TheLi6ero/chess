@@ -1743,3 +1743,30 @@ making the dense layer cheaper. The code read for the first of those is in
 node with no staging, 0.41 sorts per node, 58 to 63 percent of them quiescence
 capture lists, and both killers rank below every capture, so any K-limited cut
 drops them while the table move is safe.
+
+## 29 December: the dense layer blocked over four columns
+
+`nn_layer2` was already AVX2 and load-bound, one `vpmaddwd` per 16 int16 and one
+weight load plus one activation load per 16 MACs. Blocking four output columns
+per pass makes one activation load serve four columns, five loads per 64 MACs
+instead of eight, and removes the stack copy of the activations and a redundant
+register move that the single-column form carried.
+
+    layer2 per call       198.9 -> 91.0 ns    (2.19x)
+    evaluation per call   220.0 -> 102.5 ns   (2.15x)
+    search at 500 ms      1,480,931 -> 1,764,326 nps   (+19.1 percent)
+
+Bit identical on 40,000 positions scored through the engine's own integer
+evaluation, 20,000 depth-14 and 20,000 depth-5 validation rows, every value
+equal. Four columns is a register-pressure ceiling, not a tuning choice: four
+accumulators, one activation vector and four weight vectors use nine of sixteen
+ymm registers.
+
+The match: 2,000 games, 0.1 s, two threads a side, +473 =1180 -347, score
+0.5315, modeled Elo +21.9 with 1 sigma 7.8 and 95 percent +6.7 to +37.2, LLR
++2.81 against a bound of 2.944, so no SPRT stop. The point estimate clears the
++10 acceptance bar and the interval's lower bound does not, so by the rule set
+before the run this is not accepted. The change is kept because it is a pure
+speed change with a bit-identical evaluation and a positive measurement; the
+acceptance question needs about 4,000 games, which would put the lower bound
+near +11 if the point estimate holds.
