@@ -138,7 +138,40 @@ static void nn_add(int16_t *acc, int persp, int pc, int sq, int sign, int bkt) {
 /* layer two, all NN_H2 outputs. The AVX2 form keeps the activations in
    registers across every output row, since they are reused NN_H2 times. */
 static void nn_layer2(const int16_t *h1, int16_t *h2) {
-#ifdef NNUE_AVX2
+#if defined(NNUE_AVX2) && !defined(NN_LAYER2_BLOCK4_OFF)
+    /* Four output columns per pass. The activations are streamed once per
+       chunk and reused by all four columns, so the inner loop issues five loads
+       per 64 MACs instead of eight: one activation load and four weight loads,
+       against two loads for every 16 MACs in the single-column form. The
+       accumulation order per column is unchanged, so the result is bit
+       identical to the unblocked version. */
+    enum { K = NN_IN2 / 16 };
+    for (int jb = 0; jb < NN_H2; jb += 4) {
+        const int16_t *w0 = &nn_w2_16[(jb + 0) * NN_IN2];
+        const int16_t *w1 = &nn_w2_16[(jb + 1) * NN_IN2];
+        const int16_t *w2p = &nn_w2_16[(jb + 2) * NN_IN2];
+        const int16_t *w3 = &nn_w2_16[(jb + 3) * NN_IN2];
+        __m256i a0 = _mm256_setzero_si256(), a1 = _mm256_setzero_si256();
+        __m256i a2 = _mm256_setzero_si256(), a3 = _mm256_setzero_si256();
+        for (int k = 0; k < K; k++) {
+            __m256i x = _mm256_loadu_si256((const __m256i *)(h1 + 16 * k));
+            a0 = _mm256_add_epi32(a0, _mm256_madd_epi16(_mm256_loadu_si256((const __m256i *)(w0 + 16 * k)), x));
+            a1 = _mm256_add_epi32(a1, _mm256_madd_epi16(_mm256_loadu_si256((const __m256i *)(w1 + 16 * k)), x));
+            a2 = _mm256_add_epi32(a2, _mm256_madd_epi16(_mm256_loadu_si256((const __m256i *)(w2p + 16 * k)), x));
+            a3 = _mm256_add_epi32(a3, _mm256_madd_epi16(_mm256_loadu_si256((const __m256i *)(w3 + 16 * k)), x));
+        }
+        __m256i acc[4] = { a0, a1, a2, a3 };
+        for (int q = 0; q < 4; q++) {
+            __m128i lo = _mm256_castsi256_si128(acc[q]);
+            __m128i hi = _mm256_extracti128_si256(acc[q], 1);
+            __m128i t = _mm_add_epi32(lo, hi);
+            t = _mm_hadd_epi32(t, t);
+            t = _mm_hadd_epi32(t, t);
+            int32_t sum = _mm_cvtsi128_si32(t) + nn_b2[jb + q];
+            h2[jb + q] = sum > 0 ? (int16_t)(sum >> NN_SH2) : 0;
+        }
+    }
+#elif defined(NNUE_AVX2)
     enum { K = NN_IN2 / 16 };
     __m256i xv[K];
     for (int k = 0; k < K; k++) xv[k] = _mm256_loadu_si256((const __m256i *)(h1 + 16 * k));

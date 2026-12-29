@@ -175,3 +175,33 @@ with K or more captures drops them, while the table move is safe.
 A pick-best selection with the same comparator produces exactly the same move
 order as the full sort, so node counts cannot change; only a K-limited list can
 change the tree.
+
+## Register blocking in the dense layer (29 December)
+
+`nn_layer2` was already AVX2 before this change: the inner loop issued one
+`vpmaddwd` per 16 int16 activations, and at 198.9 ns a call on this machine the
+kernel was sitting at the two-loads-per-cycle issue limit, one weight load and
+one activation load per 16 MACs. The activations were also copied to a stack
+buffer at entry and re-read from it once per output column, sixteen times over.
+
+The blocked form processes four output columns per pass, so one activation load
+serves four columns: five loads per 64 MACs instead of eight. The accumulation
+order per column is unchanged, which makes the result bit identical rather than
+merely close.
+
+    layer2 per call        198.9 ns  ->   91.0 ns   (2.19x)
+    evaluation per call    220.0 ns  ->  102.5 ns   (2.15x)
+    search, movetime 500   1,480,931 nps -> 1,764,326 nps   (+19.1 percent)
+
+Bit identical check: 20,000 depth-14 validation positions and 20,000 depth-5
+validation positions, scoring through the engine's own integer evaluation, every
+value equal between the blocked build and the unblocked one. Two of the six
+timing positions also reached one ply deeper in the same 500 ms.
+
+The unblocked path is kept behind `-DNN_LAYER2_BLOCK4_OFF`. The four-column
+width is a register-pressure limit rather than a tuning choice: four int32
+accumulators, one activation vector and four weight vectors use nine of the
+sixteen ymm registers, and the full sixteen columns do not fit.
+
+What this does not say: nothing here measures strength. The +19.1 percent is
+speed at a fixed wall clock, and whether it is worth Elo is the match's question.
