@@ -91,3 +91,87 @@ percent of node time.
   the evaluation on.
 - `profc <fen> <ms>`: one real search, then every counter and the calls per node.
 - Profile counters inside the primitives, so no call site can be missed.
+
+## The 865 ns, attributed (29 December)
+
+The earlier split left 865 ns of a 1302 ns node unattributed. It is now
+attributed, and the first thing to record is that the machine changed: the same
+build and the same harness on this box read 580 ns per node over the same eight
+positions (597 through utilbench, 569 through smpbench, 580 through profc), so
+this machine is about 2.2 times faster than the one the 1302 came from. The
+percentages below transfer; the absolute nanoseconds do not.
+
+Hardware: AMD EPYC 9755, one core available, L2 1 MiB, L3 32 MiB, gcc -O3 with
+the shipped flags and the shipped net compiled in, single thread.
+
+### By component
+
+From a real search, one middlegame position, 3.1 seconds, depth 16, 4,153,383
+nodes, hash 128 MB, sampled with gprof on the same build:
+
+    eval proper (nn_layer2 + evaluate_nnue + nn_full)   35.2 %
+    NNUE accumulator (nnue_push + nnue_pop)             12.6 %
+    move ordering (sort_moves + score_moves)            14.1 %
+    move generation (gen_moves + add_pawn_move)         12.2 %
+    attack detection (square_attacked + in_check)        8.8 %
+    transposition table probe                            7.9 %
+    transposition table store                            1.1 %
+    make and unmake, excluding the accumulator           3.3 %
+    search control (quiesce + negamax frames)            4.8 %
+
+Nothing is left over. Two corrections to the old picture follow from it. The
+NNUE work in total, evaluation plus the incremental accumulator, is 47.8 percent
+of the node, and the accumulator was previously invisible because it is charged
+to make and unmake. And the evaluation is 35 percent because it is expensive per
+call, not because it is called often.
+
+### The table probe is a cache effect
+
+Hit rate 34.5 percent on average across six positions, ranging 23.5 to 41.3, at
+one probe per internal node. Cost per probe in a real search is 189 ns; cost per
+probe in the primitive benchmark is 4.3 ns. The gap is the cache: the benchmark
+probes a small hot table with sequential keys, the search probes 128 MB against
+a 32 MB L3. The old accounting used the benchmark number, which is why a
+component worth 8 percent of the node looked like noise.
+
+### Evaluation calls per node, reconciled
+
+An earlier note put the evaluation at 1.85 calls per node, from gprof's call
+column divided by the info line's node count. That was wrong. A counter inside
+the evaluation reads 0.885 calls per total node (range 0.883 to 0.946), and
+3.66 to 3.73 per internal node, with internal nodes 24 to 27 percent of all
+nodes. On the same -pg binary the internal counter reads 0.885 while gprof's
+column reports 1.85, so the column over-counts by a factor of about 2.1 here and
+cannot be used for ratios. The share follows: 0.885 x 226 ns = 200 ns of 580,
+which is 34.5 percent, matching gprof's 35.2 percent.
+
+The high per-internal-node figure is not duplication. Each internal node spawns
+about 2.7 quiescence children, and each of those evaluates once for its
+stand-pat.
+
+A within-node evaluation cache was considered and measured rather than argued:
+the same position, key for key, evaluated twice at the same ply happens on 2.1
+percent of evaluations (range 0.4 to 5.5), about 4 ns of a 580 ns node. The
+engine already evaluates below once per node, so a cache has nothing to remove.
+
+### What move ordering actually does
+
+A full insertion sort at every node, in four places, with no staging anywhere:
+the main search on the complete generated list, quiescence on a capture-only
+list, and the root on every iteration plus a re-sort of the previous iteration's
+persisted list.
+
+Counters over four positions at 400 ms: 0.41 sorts per total node, about 1.9 per
+internal node, mean list length 17.8 moves (17.3 to 22.6), and 58 to 63 percent
+of all sorts are the quiescence capture lists. Ordering is 13.5 percent of the
+node: score_moves 72 ns once per internal node, sort_moves 149 ns on the 0.41
+sorts.
+
+The scores are ordered by construction: table move 1<<24, captures 1<<21 plus
+MVV-LVA, promotions, killers 1<<20 and 1<<20-1, countermove 1<<20-2, quiets by
+history. So both killers rank below every capture, and a top-K cut at a node
+with K or more captures drops them, while the table move is safe.
+
+A pick-best selection with the same comparator produces exactly the same move
+order as the full sort, so node counts cannot change; only a K-limited list can
+change the tree.

@@ -1692,3 +1692,54 @@ corpus labels and the overlap between the ladder's positions and the corpus is
 494 of 1,599,986, so the ladder has to be repeated on corpus labels before any
 decision to buy corpus data. That is the next thing the data axis needs, and it
 is a labelling cost, not a training cost.
+
+## 29 December: the depth-14 teacher fails its readout, and the node is attributed
+
+**The depth-14 teacher run.** 844,551 positions relabelled at depth 14, nine
+epochs, 7,600,959 steps, the depth-5 corpus net's recipe with the teacher as the
+only variable. Wall clock 5.96 hours. The trainer's held-out readout is
+correlation 0.733 and MAE 598.5 cp, against an expected 95 to 105 and against
+the depth-5 control's 165.2 cp and 0.848. The engine's own readout on the
+20,000 depth-14 validation rows agrees at 598.6 cp and r 0.531.
+
+The labels were checked and are sound: correlation 0.9372 with the depth-5
+labels on the same rows, 0.9359 to 0.9388 in every 100,000-row block, means
+aligned, 0.04 percent sign disagreements. The failure is not an offset either,
+since the mean prediction is 14.0 cp against a label mean of 36.7 and removing
+it leaves the error at 598.5.
+
+What the numbers say: the shipped net, trained only on depth-5 labels, ranks
+these depth-14 rows at r 0.889, while the net trained on depth-14 labels ranks
+them at r 0.531. Training on the target made the net worse at that target than
+training on a different one. The reading, as a hypothesis, is overfitting to a
+sharper target under nine passes per position; the depth-5 control with the same
+nine passes does not overfit, so the recipe and the corpus alone are not the
+cause.
+
+The user parked the depth-14 line rather than retraining. The net is kept at md5
+`eee3c1769036d12ca1c1ceec2c648c00`, no strength match was run, and the five-epoch
+retrain is recorded as optional if the line reopens.
+
+**The node is now fully attributed.** The 865 ns that had never been broken down
+is accounted for, with the caveat that the machine is about 2.2 times faster
+than the one the 1302 ns node came from (580 ns per node now on the same build
+and harness), so the shares transfer and the absolute numbers do not. Evaluation
+35.2 percent, NNUE accumulator 12.6, move ordering 14.1, move generation 12.2,
+attack detection 8.8, table probe 7.9, table store 1.1, make and unmake 3.3,
+search control 4.8. The NNUE work in total is 47.8 percent.
+
+Two things that changes. The table probe costs 189 ns in a real search against
+4.3 ns in the primitive benchmark, a 44-fold gap that is cache misses against a
+128 MB table, so the old accounting understated it by treating the benchmark
+number as the cost. And the evaluation is 35 percent because it is expensive per
+call, not because it is called often: a counter inside the evaluation reads 0.885
+calls per node, and the same position evaluated twice at the same ply happens on
+2.1 percent of evaluations, so a within-node evaluation cache would save under
+1 percent and is not worth building.
+
+**What is next, by value per hour.** The partial sort in move ordering, then
+making the dense layer cheaper. The code read for the first of those is in
+`docs/node_profile.md`: the current ordering is a full insertion sort at every
+node with no staging, 0.41 sorts per node, 58 to 63 percent of them quiescence
+capture lists, and both killers rank below every capture, so any K-limited cut
+drops them while the table move is safe.
