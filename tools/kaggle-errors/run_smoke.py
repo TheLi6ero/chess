@@ -153,7 +153,7 @@ def main():
         ea = chess.engine.SimpleEngine.popen_uci(eng)
         eb = chess.engine.SimpleEngine.popen_uci(sf_local)
         try:
-            ea.configure({'Hash': 128, 'Eval': 'nnue', 'OwnBook': False,
+            ea.configure({'Hash': 64, 'Eval': 'nnue', 'OwnBook': False,
                           'SearchType': 'alpha-beta', 'Threads': 1})
             eb.configure({'Hash': 128, 'Threads': 1, 'Skill Level': 20})
             ours = ea if our_white else eb

@@ -22,13 +22,30 @@ same 4,865,609 nodes, and fixed depth 10 over the ten gate positions is the same
 6,516,920 nodes on both builds. It measures +1.38 percent over four alternating
 trials, and no match was run for it because an identical tree cannot change
 strength.
-It differs from the previous baseline only in how `nn_layer2` is compiled: four
+
+`engine_block4_100ms` differs from `engine_king_safety_stage1_150k` only in how
+`nn_layer2` is compiled: four
 output columns per pass instead of one, which made the kernel 2.19 times faster
 with a bit-identical evaluation over 40,000 positions. Its acceptance match
 measured 2,000 games at 0.1 s, +473 =1180 -347, score 0.5315, modelled +21.9
 Elo with a 95 percent interval of +6.7 to +37.2, and it was accepted on the
 point estimate under the user's decision rather than on the interval's lower
 bound, which is recorded in DECISIONS.md.
+
+## Transposition table default, 30 December
+
+The engine's built-in `Hash` default is now 64 MB, up from 16. No new binary is
+added, because every harness pins `Hash` explicitly: `engine_capgen_100ms` is
+still the exact file the matches ran, and this only changes what the engine does
+when nothing is set. The gate scripts already pinned 64, so every recorded gate
+node count is unchanged and stays comparable.
+
+Measured at fixed depth 11 over six positions, three sweeps with the order
+alternated: 64 MB reached the same depth in 0.9753 of the 128 MB time (0.9808,
+0.9771, 0.9679, sd 0.0067) while searching 1.2 percent more nodes, and 32 MB
+took 1.0172 of the 128 MB time (1.0278, 1.0140, 1.0096, sd 0.0095) while
+searching 6.2 percent more. No match was run; the reasoning and the review flag
+are in DECISIONS.md.
 
 ## Quick check, king safety stage one, 150,000 nodes a move
 

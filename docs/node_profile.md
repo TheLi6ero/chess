@@ -353,3 +353,30 @@ trials all positive.
 
 An identical tree cannot change strength, so there is nothing for a match to
 measure. It is free speed and it ships.
+
+## Transposition table size (30 December)
+
+The table is 128 MB against a 32 MB L3, so the size was measured rather than
+assumed. Fixed depth 11 over six positions, three sweeps with the order
+alternated inside one session, because absolute nps does not carry across
+sessions:
+
+    size    nodes at depth 11   time ratio vs 128 MB
+    128 MB  10,262,537          1.0000
+     64 MB  10,387,832 (+1.2%)  0.9753  (0.9808, 0.9771, 0.9679, sd 0.0067)
+     32 MB  10,895,254 (+6.2%)  1.0172  (1.0278, 1.0140, 1.0096, sd 0.0095)
+
+Absolute time for the six positions at depth 11: 128 MB 4,741 / 4,769 / 4,792
+ms, 64 MB 4,650 / 4,660 / 4,638 ms, 32 MB 4,873 / 4,836 / 4,838 ms.
+
+Two things this says. The smaller table is genuinely faster per node, which
+shows up as nps rising as the table shrinks, and it also loses more positions to
+collisions, which shows up as the node count rising. At 64 MB the throughput
+gain wins; at 32 MB the node cost is larger than the throughput gain and the
+search is slower to the same depth. Reporting nps alone would have pointed at
+32 MB, which is the wrong answer, so the ratio used here is time to a fixed
+depth, not nodes a second.
+
+The default is now 64 MB. The gate scripts already pinned 64, so their node
+counts, including the 6,516,920 total at depth 10 over the ten positions, are
+unchanged.

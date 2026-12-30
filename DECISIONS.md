@@ -1816,3 +1816,40 @@ measure nothing.
 and counts attacked squares in the king zone directly. So moving attack
 detection to bitboards would not touch the evaluation at all, and that work
 would be a pure speed change rather than an evaluation change.
+
+## 30 December: the transposition table default becomes 64 MB, with no match run
+
+The built-in `Hash` default moves from 16 MB to 64 MB. The engine had been
+running 16 while the gate scripts pinned 64 and the strength kernels pinned 128,
+so the default was the one value no measurement used. It now matches the gate.
+
+The measurement: fixed depth 11 over six positions, three sweeps with the order
+alternated (128-64-32, then 32-64-128, then 128-64-32), all in one session.
+Time to the same depth, as a ratio against 128 MB in the same sweep:
+
+    64 MB  0.9808  0.9771  0.9679  mean 0.9753  sd 0.0067
+    32 MB  1.0278  1.0140  1.0096  mean 1.0172  sd 0.0095
+
+Node counts at that depth are deterministic across sweeps: 128 MB 10,262,537,
+64 MB 10,387,832 (+1.2 percent), 32 MB 10,895,254 (+6.2 percent). NPS alone
+misleads here, because the smaller table buys throughput and pays it back in
+extra nodes; time to the same depth is the number that decides it. 64 MB is
+faster, 32 MB is not.
+
+**Why no match.** The expected gain is +2 to +3 Elo, and 2,000 games resolve
+about plus or minus 15 at 95 percent, so the match could not tell that from zero.
+Spending 10 hours to resolve it is not worth it for a change this size. What
+does carry the decision is the speed measurement, which is objective and
+consistent across three trials, and the size of the tree change, which is small
+at +1.2 percent nodes rather than the kind of reshuffle the killer proxy made at
+-16.5 percent with a per-position spread of 0.6453 to 1.2077.
+
+**Review flag.** This is the first change in the release line whose strength
+rests on a speed measurement over a small tree change rather than on a match or
+on an identical tree. If the next match lands below expectation, suspect the
+64 MB table first: setting `Hash` back to 128 is a one-line revert and the
+comparison above is the only evidence behind it.
+
+The strength kernels now configure our engine at 64 and leave Stockfish at 128,
+which is the value every prior match used, so the opponent is fixed and only our
+side moves.
