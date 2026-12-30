@@ -380,3 +380,59 @@ depth, not nodes a second.
 The default is now 64 MB. The gate scripts already pinned 64, so their node
 counts, including the 6,516,920 total at depth 10 over the ten positions, are
 unchanged.
+
+## Pawn structure cache (30 December)
+
+Doubled, isolated and passed are pure functions of where the pawns are, and
+pawns move far less often than pieces, so they are cached on a 64-bit key built
+from the pawns alone. The key is XORed together during the 64-square scan the
+evaluation already does, so it costs one XOR per pawn and no extra pass. The
+cached values are integers, stored as integers and converted back on load, so a
+hit returns the same bits the inline path produces. Pawn PST, the king shield,
+rook-open files and mobility are deliberately not cached: the shield depends on
+king squares and rook-open on rook squares, and keeping them out is what lets
+the key be pawns alone.
+
+Identity, three ways. Over 20,000 positions from random walks, every one of the
+25 features printed as a hex float plus the final `evaluate()` integer compares
+equal byte for byte between the cached and inline builds, and a
+`-DPAWNHASH_VERIFY` build that computes both on every evaluation ran the same
+20,000 without a mismatch. Perft 5 is 4,865,609 on both. Fixed depth 10 over the
+ten gate positions is identical in nodes, scores and PVs, 6,516,920 on both.
+Inside real searches the node counts also match exactly: depth 11 over six
+positions is 7,675,054 nodes on both builds.
+
+Speed, on the handcrafted evaluation, where these terms live:
+
+    eval_features, 1,024 positions repeated, warm table
+        inline  672.7 / 677.8 / 681.1 ns a call
+        cached  474.8 / 474.9 / 476.6 ns a call
+
+    depth 11 over six positions, six alternating trials, identical nodes
+        ratios  0.9166 0.9053 0.9017 0.9079 0.9255 0.9228
+        mean 0.9133, sd 0.0098
+
+Hit rate is 89.1 percent inside a depth-12 search (1,532,590 hits, 186,910
+misses) and 73.6 percent over 20,000 one-shot positions.
+
+**The finding that limits it.** Matches run `Eval nnue`, and the network path
+never calls `eval_features`: a depth-12 search under `Eval nnue` registers zero
+hits and zero misses, because the handcrafted evaluation is not called at all.
+So the pawn cache is a 8.7 percent speedup of the handcrafted evaluation and
+nothing at all on the path that decides match strength. The handcrafted
+evaluation is the engine's UCI default and the thing the feature weights are
+tuned against, which is where this gain lands. It is the default now;
+`-DPAWNHASH_OFF` restores the inline path.
+
+## Rule: measure on the shipping path
+
+A speed measurement is taken on the path the binary plays with, which is
+`Eval nnue` for every match, and a change that does not touch that path is
+recorded as debug speed rather than strength, whatever the size of the number.
+Four cases in two days produced this rule, all the same fault of measuring one
+path and shipping another: a Stockfish mount that needed a permission fix, a
+python-chess path that worked in the parent and failed in the workers, a
+transposition table measured at 64 and 128 MB against a binary that shipped 16,
+and this cache, which is 8.7 percent on the handcrafted evaluation and zero on
+the network. The match manifests now carry the binary's own option defaults so
+the gap is visible in the record.

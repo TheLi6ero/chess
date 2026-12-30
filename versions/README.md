@@ -47,6 +47,25 @@ took 1.0172 of the 128 MB time (1.0278, 1.0140, 1.0096, sd 0.0095) while
 searching 6.2 percent more. No match was run; the reasoning and the review flag
 are in DECISIONS.md.
 
+## Pawn-structure cache, 30 December
+
+The handcrafted evaluation caches doubled, isolated and passed on a pawn-only
+64-bit key. The tree is identical, proven three ways: 20,000 positions
+bit-identical across all 25 features and the final score, perft 5 at 4,865,609
+on both, and fixed depth 10 over the ten gate positions identical in nodes,
+scores and PVs at 6,516,920. It is 8.7 percent faster at fixed depth on the
+handcrafted evaluation (mean ratio 0.9133, sd 0.0098, six alternating trials)
+and inert on the network path: `Eval nnue` never calls the handcrafted
+evaluation, and a depth-12 search registers zero cache hits and zero misses. It
+is therefore handcrafted-path speed, not a strength change, and carries no
+review flag. No new binary is added for the same reason as the table default:
+the harnesses pin `Eval nnue`, so the binary the matches ran is unchanged.
+
+Every manifest written from here records the binary's own option defaults
+(`DEFAULTS_A`, `DEFAULTS_B`) beside its build flags. A measurement pinned to a
+value the binary does not ship is the same fault as a missing flag, and it has
+now cost four investigations in two days.
+
 ## Quick check, king safety stage one, 150,000 nodes a move
 
 1000 games, baseline vs stage one, book 2moves_v1 first 500 openings, both
