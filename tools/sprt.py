@@ -24,6 +24,7 @@ Example:
 """
 
 import argparse
+import re
 import subprocess
 import json
 import math
@@ -441,6 +442,24 @@ def main():
     # what each binary can actually do, recorded in the manifest: a pruning flag
     # that is silently absent is the same class of fault as a bypassed gate
     build_lines = []
+
+    def uci_defaults(cmd):
+        """The engine's own option defaults, so a manifest records what the binary
+        would do with nothing set. A measurement pinned to one value against a
+        binary that ships another is the same class of fault as a missing flag:
+        what was measured is not what ships."""
+        try:
+            p = subprocess.run(cmd.split(), input="uci\nquit\n",
+                               capture_output=True, text=True, timeout=120)
+        except Exception as e:
+            return "unreadable (%s)" % e
+        out = []
+        for line in p.stdout.splitlines():
+            m = re.search(r'option name (\S+) type \S+ default ?(\S*)', line)
+            if m:
+                out.append("%s=%s" % (m.group(1), m.group(2) or "(empty)"))
+        return ",".join(out) if out else "none reported"
+
     for tag, cmd in (("a", args.a), ("b", args.b)):
         try:
             side_req = list(args.require_build or []) + list(
@@ -449,6 +468,7 @@ def main():
                                 "--binary", cmd] + sum([["--require", q] for q in side_req], []),
                                capture_output=True, text=True)
             build_lines.append("BUILD_%s %s" % (tag.upper(), r.stdout.strip().replace("\n", " | ")))
+            build_lines.append("DEFAULTS_%s %s" % (tag.upper(), uci_defaults(cmd)))
             if r.returncode != 0:
                 print("REFUSING TO START: build check failed for side %s\n%s" % (tag, r.stdout))
                 return 2

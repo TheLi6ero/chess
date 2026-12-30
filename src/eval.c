@@ -12,6 +12,14 @@ static int pst[7][64];      /* midgame tables, white's view */
 static int pst_king_eg[64];
 static int npm_start = 1;   /* non-pawn material at the start position, from VAL */
 
+/* The pawn-structure cache is the default. -DPAWNHASH_OFF restores the inline
+   path for a comparison; -DPAWNHASH_VERIFY checks the cached value against the
+   inline one on every evaluation, and -DPAWNHASH_STATS reports the hit rate at
+   exit. */
+#if !defined(PAWNHASH_OFF) && !defined(PAWNHASH)
+#define PAWNHASH
+#endif
+
 #ifdef PAWNHASH
 static void pawn_hash_init(void);
 #endif

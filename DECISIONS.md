@@ -1868,6 +1868,26 @@ It does not touch match strength, and that is the point worth recording:
 matches run `Eval nnue`, the network path never calls `eval_features`, and a
 depth-12 search under `Eval nnue` registers zero hits and zero misses. The
 handcrafted evaluation is the engine's UCI default and the surface the feature
-weights are tuned against, so this is a speedup for that path only. It is left
-behind the flag, off, until the user decides whether the handcrafted path is
-worth keeping fast. Nothing about the match path changes either way.
+weights are tuned against, so this is a speedup for that path only.
+
+**It is the default** (`-DPAWNHASH_OFF` restores the inline path). It ships
+without a match and without a review flag, and the reason is narrower than for
+the changes above it: it cannot change a tree, and it is not reached at all
+under `Eval nnue`, so there is nothing for a match to measure and nothing to
+watch afterwards. It is recorded as handcrafted-path speed, not as strength.
+
+## Standing rule: a speed measurement is taken on the shipping path
+
+Any speed measurement is taken on the path the binary actually plays with,
+which is `Eval nnue` in every match. A change that does not touch that path is
+recorded as debug speed, not strength, however large the number is.
+
+The rule comes from four cases in two days, all the same fault: a value measured
+on one path and shipped on another. Stockfish was measured through a mount that
+needed a permission fix to work at all. Python-chess worked in the parent and
+failed in the workers. The transposition table was measured at 64 and 128 MB
+while the binary shipped 16. The pawn cache is 8.7 percent faster on the
+handcrafted evaluation and exactly zero on the network path that plays the
+matches. Every manifest now records the binary's own option defaults
+(`DEFAULTS_A` and `DEFAULTS_B`), so a measurement pinned to one value against a
+binary that ships another shows up as a diff instead of a surprise.

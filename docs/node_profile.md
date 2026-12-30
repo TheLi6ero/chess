@@ -421,4 +421,18 @@ hits and zero misses, because the handcrafted evaluation is not called at all.
 So the pawn cache is a 8.7 percent speedup of the handcrafted evaluation and
 nothing at all on the path that decides match strength. The handcrafted
 evaluation is the engine's UCI default and the thing the feature weights are
-tuned against, which is where this gain lands.
+tuned against, which is where this gain lands. It is the default now;
+`-DPAWNHASH_OFF` restores the inline path.
+
+## Rule: measure on the shipping path
+
+A speed measurement is taken on the path the binary plays with, which is
+`Eval nnue` for every match, and a change that does not touch that path is
+recorded as debug speed rather than strength, whatever the size of the number.
+Four cases in two days produced this rule, all the same fault of measuring one
+path and shipping another: a Stockfish mount that needed a permission fix, a
+python-chess path that worked in the parent and failed in the workers, a
+transposition table measured at 64 and 128 MB against a binary that shipped 16,
+and this cache, which is 8.7 percent on the handcrafted evaluation and zero on
+the network. The match manifests now carry the binary's own option defaults so
+the gap is visible in the record.
