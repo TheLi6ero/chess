@@ -1794,3 +1794,25 @@ the discussion came from one probe position and was the outlier.
 
 16.5 percent fewer nodes produced a +6.6 point estimate whose interval includes
 zero. A node reduction describes the tree, not the strength.
+
+## 30 December: capture-only generation in quiescence, and where the evaluation's attacks come from
+
+Quiescence now calls `gen_tactical`, which walks the board in the same order as
+`gen_moves` and emits only captures and promotions, instead of generating every
+move and filtering. The tree is identical, checked three ways: the move lists
+agree sequence for sequence over 3,000 positions (6,228 tactical moves, zero
+mismatches), perft 5 is 4,865,609 nodes on both builds, and fixed depth 10 over
+the ten gate positions is 6,516,920 on both. Speed is +1.38 percent, four
+alternating trials all positive (1.0139, 1.0098, 1.0077, 1.0239, sd 0.0062).
+
+It is the default and it ships without a match, on the same reasoning as the
+dense-layer blocking: an identical tree cannot change strength, so a match would
+measure nothing.
+
+**The evaluation does not use attack detection.** `square_attacked` in
+`board.c` is called by `in_check` and by the castling legality test in
+`movegen.c`, and by nothing else. The evaluation computes its own attacks inside
+`eval.c`, in `mobility()` with the `zone_mask()` helper: it walks the same rays
+and counts attacked squares in the king zone directly. So moving attack
+detection to bitboards would not touch the evaluation at all, and that work
+would be a pure speed change rather than an evaluation change.

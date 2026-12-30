@@ -341,3 +341,15 @@ reason it is small is the representation: the generator still scans all 64
 squares and every ray for every slider, so the saving is the list writes and the
 caller's loop over the quiet moves, not the traversal. A capture-only generator
 over bitboards is where the rest of it lives.
+
+## Capture-only generation is the default (30 December)
+
+The generator is now the default path; `-DCAPGEN_OFF` restores
+generate-then-filter for a comparison. The identity evidence is unchanged and
+still the reason no match was run: sequence-exact over 3,000 positions, perft 5
+at 4,865,609 nodes on both builds, and fixed depth 10 over the ten gate
+positions at 6,516,920 on both. The speed is +1.38 percent, four alternating
+trials all positive.
+
+An identical tree cannot change strength, so there is nothing for a match to
+measure. It is free speed and it ships.

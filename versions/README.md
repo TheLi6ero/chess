@@ -9,11 +9,19 @@ baseline that gets accepted at 50k becomes a 50k baseline.
 | engine_baseline_150k | hand-written evaluation, no king-safety term | 150,000 nodes/move | eaf3f98 (master) |
 | engine_king_safety_stage1_150k | plus king safety stage one (open/semi-open files beside the king, enemy pawns in the 3x4 zone, tapered, weight -10) | 150,000 nodes/move | f8b02e0 (branch king-safety) |
 | engine_block4_100ms | king safety stage one plus the four-column blocked dense layer, the shipped evaluation | 0.1 s a move | 7e7f1ac (branch king-safety) |
+| engine_capgen_100ms | the blocked build plus capture-only generation in quiescence, the current default | 0.1 s a move | 4f45290 (branch king-safety) |
 
 Rebuild either with `make engine_nnue` after checking out the commit; the binaries
 here are the exact files the matches used.
 
-`engine_block4_100ms` is the baseline for every match from 30 December onward.
+`engine_capgen_100ms` is the baseline for every match from 30 December 19:30 onward.
+It differs from `engine_block4_100ms` only in that quiescence generates captures and
+promotions instead of generating everything and filtering. The tree is identical:
+the move lists agree sequence for sequence over 3,000 positions, perft 5 is the
+same 4,865,609 nodes, and fixed depth 10 over the ten gate positions is the same
+6,516,920 nodes on both builds. It measures +1.38 percent over four alternating
+trials, and no match was run for it because an identical tree cannot change
+strength.
 It differs from the previous baseline only in how `nn_layer2` is compiled: four
 output columns per pass instead of one, which made the kernel 2.19 times faster
 with a bit-identical evaluation over 40,000 positions. Its acceptance match
