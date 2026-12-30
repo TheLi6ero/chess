@@ -121,6 +121,7 @@ void tt_init(int mb);
 void tt_clear(void);
 void tt_new_search(void);
 int tt_probe(uint64_t key, int *score, int *depth, int *flag, uint16_t *move);
+void tt_prefetch(uint64_t key);
 void tt_store(uint64_t key, int score, int depth, int flag, uint16_t move);
 uint16_t pack_move(const Move *m);
 Move unpack_move(uint16_t v);

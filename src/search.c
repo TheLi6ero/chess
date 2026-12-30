@@ -500,6 +500,9 @@ static int quiesce(Position *p, int alpha, int beta, int ply) {
 #endif
         Undo u;
         make_move(p, &caps[i], &u);
+#ifdef TT_PREFETCH
+        tt_prefetch(p->key);
+#endif
         if (in_check(p, p->side ^ 1)) { unmake_move(p, &caps[i], &u); continue; }
         legal++;
         int sc = -quiesce(p, -beta, -alpha, ply + 1);
@@ -666,6 +669,11 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
 #endif
         Undo u;
         make_move(p, &list[i], &u);
+#ifdef TT_PREFETCH
+        /* the child's key is known now, and the legality check plus the
+           recursion setup give the line time to arrive before its probe */
+        tt_prefetch(p->key);
+#endif
         if (in_check(p, p->side ^ 1)) { unmake_move(p, &list[i], &u); continue; }
         legal++;
 #ifdef CHK_EXT

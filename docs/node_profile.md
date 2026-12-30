@@ -270,3 +270,43 @@ sessions, so the ratio between two builds measured back to back is the evidence
 and the absolute figure is not.
 
 The eight-column path stays behind `-DNN_LAYER2_BLOCK8`, off.
+
+## Move generation: the state of the code (30 December)
+
+Read, not changed.
+
+- **Representation: mailbox.** `Position` holds `int board[64]`, the two king
+  squares and the Zobrist key. There are no bitboards anywhere in the engine,
+  so any attack-table or magic-bitboard plan is a rewrite of move generation and
+  the evaluation's feature extraction, not a local change.
+- **Generation: one full list, no staging.** `gen_moves` scans all 64 squares
+  and emits every pseudo-legal move into one list. Quiescence does not call a
+  capture generator; it calls `gen_moves` and filters the captures out
+  afterwards, which is why generation is charged to quiescence nodes as well.
+- **Legality: lazy.** Generation is pseudo-legal. Legality is tested after
+  `make_move`, by asking whether the mover's own king is in check, and the move
+  is unmade if it is.
+
+## The table prefetch: measured, no gain (30 December)
+
+`tt_prefetch` asks for the child's table line right after `make_move`, so the
+legality check and the recursion setup happen while the line is arriving. It is
+behind `-DTT_PREFETCH` and changes nothing logically, so the tree and the
+evaluation are untouched by construction.
+
+Within-session, `go movetime` over six positions, base against prefetch:
+
+    first run      mean ratio 1.0133   (+1.33 percent)
+    repeat 1       mean ratio 0.9933
+    repeat 2       mean ratio 0.9868
+    repeat 3       mean ratio 0.9956
+
+The first run was noise. Three repeats put the change between 0.4 and 1.3
+percent *slower*, so the prefetch does not help: the probe is at node entry, and
+the line for a child is usually already resident because a sibling search just
+wrote it.
+
+The methodological point is worth keeping: a single within-session comparison at
+the ±1.5 percent scale is not a measurement, it is a draw from the noise. The
++19.1 percent of the register blocking and the +1.61 percent of the eight-column
+reading were both large enough or repeated enough to be real; this one was not.
