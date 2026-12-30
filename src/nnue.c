@@ -138,7 +138,34 @@ static void nn_add(int16_t *acc, int persp, int pc, int sq, int sign, int bkt) {
 /* layer two, all NN_H2 outputs. The AVX2 form keeps the activations in
    registers across every output row, since they are reused NN_H2 times. */
 static void nn_layer2(const int16_t *h1, int16_t *h2) {
-#if defined(NNUE_AVX2) && !defined(NN_LAYER2_BLOCK4_OFF)
+#if defined(NNUE_AVX2) && defined(NN_LAYER2_BLOCK8)
+    /* Eight output columns per pass. Eight int32 accumulators plus one
+       activation vector and eight weight vectors is seventeen ymm registers
+       against sixteen available, so this is expected to spill; it is measured
+       rather than assumed. */
+    enum { K8 = NN_IN2 / 16 };
+    for (int jb = 0; jb < NN_H2; jb += 8) {
+        __m256i a[8];
+        for (int q = 0; q < 8; q++) a[q] = _mm256_setzero_si256();
+        for (int k = 0; k < K8; k++) {
+            __m256i x = _mm256_loadu_si256((const __m256i *)(h1 + 16 * k));
+            for (int q = 0; q < 8; q++) {
+                const int16_t *wq = &nn_w2_16[(jb + q) * NN_IN2];
+                a[q] = _mm256_add_epi32(a[q], _mm256_madd_epi16(
+                    _mm256_loadu_si256((const __m256i *)(wq + 16 * k)), x));
+            }
+        }
+        for (int q = 0; q < 8; q++) {
+            __m128i lo = _mm256_castsi256_si128(a[q]);
+            __m128i hi = _mm256_extracti128_si256(a[q], 1);
+            __m128i t = _mm_add_epi32(lo, hi);
+            t = _mm_hadd_epi32(t, t);
+            t = _mm_hadd_epi32(t, t);
+            int32_t sum = _mm_cvtsi128_si32(t) + nn_b2[jb + q];
+            h2[jb + q] = sum > 0 ? (int16_t)(sum >> NN_SH2) : 0;
+        }
+    }
+#elif defined(NNUE_AVX2) && !defined(NN_LAYER2_BLOCK4_OFF)
     /* Four output columns per pass. The activations are streamed once per
        chunk and reused by all four columns, so the inner loop issues five loads
        per 64 MACs instead of eight: one activation load and four weight loads,

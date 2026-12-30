@@ -1770,3 +1770,49 @@ before the run this is not accepted. The change is kept because it is a pure
 speed change with a bit-identical evaluation and a positive measurement; the
 acceptance question needs about 4,000 games, which would put the lower bound
 near +11 if the point estimate holds.
+
+## 30 December: the killer Option A proxy is inconclusive
+
+A capture whose victim is a pawn and whose attacker is not a pawn now orders
+below the killers at 1<<19, with every other capture unchanged above them and no
+SEE. Pre-registered before the run at +3 to +7 expected, +5 to accept, dropped
+below +3.
+
+2,000 games at 0.1 s: +437 =1164 -399, score 0.5095, modeled Elo +6.6 with a
+1 sigma of 7.8 and a 95 percent interval of -8.6 to +21.8. LLR +0.34 at H0 zero
+against H1 five, so no SPRT stop.
+
+The point estimate clears +5 and the interval includes zero and reaches below
+the +3 drop threshold, which the pre-registration named as the case not to
+accept. So it is inconclusive rather than adopted.
+
+The node reading that motivated it does not carry the weight it was given. On
+ten positions at fixed depth 10 the total falls 16.5 percent, but the
+per-position ratios run from 0.6453 to 1.2077 with a standard deviation of
+0.1921, five positions worse and four better; the 33 percent figure that started
+the discussion came from one probe position and was the outlier.
+
+16.5 percent fewer nodes produced a +6.6 point estimate whose interval includes
+zero. A node reduction describes the tree, not the strength.
+
+## 30 December: capture-only generation in quiescence, and where the evaluation's attacks come from
+
+Quiescence now calls `gen_tactical`, which walks the board in the same order as
+`gen_moves` and emits only captures and promotions, instead of generating every
+move and filtering. The tree is identical, checked three ways: the move lists
+agree sequence for sequence over 3,000 positions (6,228 tactical moves, zero
+mismatches), perft 5 is 4,865,609 nodes on both builds, and fixed depth 10 over
+the ten gate positions is 6,516,920 on both. Speed is +1.38 percent, four
+alternating trials all positive (1.0139, 1.0098, 1.0077, 1.0239, sd 0.0062).
+
+It is the default and it ships without a match, on the same reasoning as the
+dense-layer blocking: an identical tree cannot change strength, so a match would
+measure nothing.
+
+**The evaluation does not use attack detection.** `square_attacked` in
+`board.c` is called by `in_check` and by the castling legality test in
+`movegen.c`, and by nothing else. The evaluation computes its own attacks inside
+`eval.c`, in `mobility()` with the `zone_mask()` helper: it walks the same rays
+and counts attacked squares in the king zone directly. So moving attack
+detection to bitboards would not touch the evaluation at all, and that work
+would be a pure speed change rather than an evaluation change.

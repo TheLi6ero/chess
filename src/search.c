@@ -260,6 +260,15 @@ static void score_moves(const Position *p, Move *list, int *scores, int n, uint1
             int victim = p->board[list[i].to];
             int vv = victim ? CVAL[PT(victim)] : CVAL[PAWN];
             sc = (1 << 21) + vv * 16 - PT(p->board[list[i].from]);
+#ifdef KILLER_OPTION_A
+            /* A piece taking a pawn is usually a losing capture when the pawn is
+               defended, and it currently outranks a killer that has already
+               caused a cutoff at this ply. Sending it below the killers costs
+               nothing at run time: MVV-LVA already knows the victim and the
+               attacker. No SEE. */
+            if (victim && PT(victim) == PAWN && PT(p->board[list[i].from]) != PAWN)
+                sc = (1 << 19) - PT(p->board[list[i].from]);
+#endif
 #ifdef SEE_ORDER
 #ifndef SEE_ORDER_PLY
 #define SEE_ORDER_PLY 2
@@ -435,7 +444,14 @@ static int quiesce(Position *p, int alpha, int beta, int ply) {
         best = stand;
     }
 
+#ifndef CAPGEN_OFF
+    /* out of check, only captures and promotions are searched, so generate only
+       those. In check every evasion is needed and the full generator is used.
+       -DCAPGEN_OFF restores generate-then-filter for a comparison. */
+    n = inChk ? gen_moves(p, list) : gen_tactical(p, list);
+#else
     n = gen_moves(p, list);
+#endif
     for (int i = 0; i < n; i++) {
         int isCap = (list[i].flags & FLAG_CAP);
         if (!inChk && !isCap && !list[i].promo) continue;
@@ -491,6 +507,9 @@ static int quiesce(Position *p, int alpha, int beta, int ply) {
 #endif
         Undo u;
         make_move(p, &caps[i], &u);
+#ifdef TT_PREFETCH
+        tt_prefetch(p->key);
+#endif
         if (in_check(p, p->side ^ 1)) { unmake_move(p, &caps[i], &u); continue; }
         legal++;
         int sc = -quiesce(p, -beta, -alpha, ply + 1);
@@ -657,6 +676,11 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
 #endif
         Undo u;
         make_move(p, &list[i], &u);
+#ifdef TT_PREFETCH
+        /* the child's key is known now, and the legality check plus the
+           recursion setup give the line time to arrive before its probe */
+        tt_prefetch(p->key);
+#endif
         if (in_check(p, p->side ^ 1)) { unmake_move(p, &list[i], &u); continue; }
         legal++;
 #ifdef CHK_EXT

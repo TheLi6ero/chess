@@ -132,6 +132,90 @@ int gen_moves(const Position *p, Move *list) {
     return n;
 }
 
+/* Capture-and-promotion generator for quiescence: the same traversal in the
+   same order as gen_moves, with the quiet moves not emitted. Order is preserved
+   by construction, which is what makes it equivalent to generating everything
+   and filtering afterwards. */
+int gen_tactical(const Position *p, Move *list) {
+    g_c_gen++;
+    int n = 0;
+    int side = p->side, opp = side ^ 1;
+
+    for (int sq = 0; sq < 64; sq++) {
+        int pc = p->board[sq];
+        if (!pc || PCCOL(pc) != side) continue;
+        int t = PT(pc), f = sq & 7, r = sq >> 3;
+
+        if (t == PAWN) {
+            int dir = (side == WHITE) ? 8 : -8;
+            int startRank = (side == WHITE) ? 1 : 6;
+            int promoRank = (side == WHITE) ? 6 : 1;
+            int one = sq + dir;
+            if (on_board(f, r + (side == WHITE ? 1 : -1)) && p->board[one] == EMPTY) {
+                if (r == promoRank) add_pawn_move(list, &n, sq, one, FLAG_NONE, promoRank, r);
+            }
+            for (int df = -1; df <= 1; df += 2) {
+                int nf = f + df, nr = r + (side == WHITE ? 1 : -1);
+                if (!on_board(nf, nr)) continue;
+                int to = nr * 8 + nf;
+                int cap = p->board[to];
+                if (cap && PCCOL(cap) == opp) {
+                    add_pawn_move(list, &n, sq, to, FLAG_CAP, promoRank, r);
+                } else if (cap == EMPTY && to == p->ep && p->ep >= 0) {
+                    add(list, &n, sq, to, 0, FLAG_EP | FLAG_CAP);
+                }
+            }
+        } else if (t == KNIGHT || t == KING) {
+            const int (*offs)[2] = (t == KNIGHT) ? knightOff : kingOff;
+            for (int i = 0; i < 8; i++) {
+                int nf = f + offs[i][0], nr = r + offs[i][1];
+                if (!on_board(nf, nr)) continue;
+                int to = nr * 8 + nf;
+                int cap = p->board[to];
+                if (!cap) continue;
+                if (PCCOL(cap) == side) continue;
+                add(list, &n, sq, to, 0, FLAG_CAP);
+            }
+        } else {
+            const int (*dirs)[2] = (t == BISHOP) ? bishopDir : (t == ROOK) ? rookDir : NULL;
+            if (dirs) {
+                for (int i = 0; i < 4; i++) {
+                    int nf = f, nr = r;
+                    for (;;) {
+                        nf += dirs[i][0]; nr += dirs[i][1];
+                        if (!on_board(nf, nr)) break;
+                        int to = nr * 8 + nf;
+                        int cap = p->board[to];
+                        if (cap) {
+                            if (PCCOL(cap) != side) add(list, &n, sq, to, 0, FLAG_CAP);
+                            break;
+                        }
+                    }
+                }
+            } else { /* queen: both directions */
+                for (int pass = 0; pass < 2; pass++) {
+                    const int (*ds)[2] = pass == 0 ? bishopDir : rookDir;
+                    for (int i = 0; i < 4; i++) {
+                        int nf = f, nr = r;
+                        for (;;) {
+                            nf += ds[i][0]; nr += ds[i][1];
+                            if (!on_board(nf, nr)) break;
+                            int to = nr * 8 + nf;
+                            int cap = p->board[to];
+                            if (cap) {
+                                if (PCCOL(cap) != side) add(list, &n, sq, to, 0, FLAG_CAP);
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    return n;
+}
+
 int gen_legal(const Position *p, Move *list) {
     Move pseudo[MAX_MOVES];
     Undo u;

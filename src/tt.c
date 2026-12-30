@@ -91,6 +91,15 @@ void tt_counters(uint64_t *stores, uint64_t *replaces, uint64_t *skips) {
 #endif
 }
 
+/* Ask for the probe's cache line before the probe happens. The probe sits at
+   node entry, so the only place with enough work in between is the parent: it
+   knows the child's key as soon as the move is made, and the legality check and
+   the recursion setup give the prefetch time to land. */
+void tt_prefetch(uint64_t key) {
+    if (!table) return;
+    __builtin_prefetch(&table[key & (entries - 1)], 0, 1);
+}
+
 int tt_probe(uint64_t key, int *score, int *depth, int *flag, uint16_t *move) {
     if (!table) return 0;
     TTEntry *e = &table[key & (entries - 1)];

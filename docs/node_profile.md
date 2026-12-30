@@ -241,3 +241,115 @@ Nodes and depth per move were not recorded per game in this run, so the fixed
 clock speed measurement stands as the speed evidence: 1,480,931 to 1,764,326
 nps at movetime 500, +19.1 percent, with two of six positions reaching one ply
 deeper.
+
+## Eight columns: measured, below the bar, not adopted (30 December)
+
+Same method as the four-column reading: `go movetime 500` over six positions,
+four-column build against eight-column build, both from the same source.
+
+    pos      4-column nps   8-column nps   ratio
+    0         1,967,925      2,005,622     1.019
+    1         2,011,293      2,008,068     0.998
+    2         2,297,984      2,404,444     1.046
+    3         1,986,596      1,944,943     0.979
+    4         2,378,207      2,427,287     1.021
+    5         1,575,939      1,624,074     1.031
+    mean      2,036,324      2,069,073     +1.61 percent
+
+The kernel itself goes 87.5 to 84.2 ns a call, 3.8 percent, and the evaluation
+100.8 to 92.9 ns, 7.8 percent, but at the node level that is 1.6 percent, well
+under the 5 percent bar set before the measurement. No register spill: zero
+stores of a ymm register to the stack in either build's `nn_layer2`, so the
+limit is not the sixteen registers but the load issue rate, which four columns
+already reaches.
+
+One caution about the absolute numbers: the four-column build reads 2,036,324
+nps here against 1,764,326 in the acceptance measurement a day earlier, on the
+same build and the same positions. The machine this runs on is not stable across
+sessions, so the ratio between two builds measured back to back is the evidence
+and the absolute figure is not.
+
+The eight-column path stays behind `-DNN_LAYER2_BLOCK8`, off.
+
+## Move generation: the state of the code (30 December)
+
+Read, not changed.
+
+- **Representation: mailbox.** `Position` holds `int board[64]`, the two king
+  squares and the Zobrist key. There are no bitboards anywhere in the engine,
+  so any attack-table or magic-bitboard plan is a rewrite of move generation and
+  the evaluation's feature extraction, not a local change.
+- **Generation: one full list, no staging.** `gen_moves` scans all 64 squares
+  and emits every pseudo-legal move into one list. Quiescence does not call a
+  capture generator; it calls `gen_moves` and filters the captures out
+  afterwards, which is why generation is charged to quiescence nodes as well.
+- **Legality: lazy.** Generation is pseudo-legal. Legality is tested after
+  `make_move`, by asking whether the mover's own king is in check, and the move
+  is unmade if it is.
+
+## The table prefetch: measured, no gain (30 December)
+
+`tt_prefetch` asks for the child's table line right after `make_move`, so the
+legality check and the recursion setup happen while the line is arriving. It is
+behind `-DTT_PREFETCH` and changes nothing logically, so the tree and the
+evaluation are untouched by construction.
+
+Within-session, `go movetime` over six positions, base against prefetch:
+
+    first run      mean ratio 1.0133   (+1.33 percent)
+    repeat 1       mean ratio 0.9933
+    repeat 2       mean ratio 0.9868
+    repeat 3       mean ratio 0.9956
+
+The first run was noise. Three repeats put the change between 0.4 and 1.3
+percent *slower*, so the prefetch does not help: the probe is at node entry, and
+the line for a child is usually already resident because a sibling search just
+wrote it.
+
+The methodological point is worth keeping: a single within-session comparison at
+the ±1.5 percent scale is not a measurement, it is a draw from the noise. The
++19.1 percent of the register blocking and the +1.61 percent of the eight-column
+reading were both large enough or repeated enough to be real; this one was not.
+
+## Capture-only generation for quiescence (30 December)
+
+`gen_tactical` walks the board in exactly the order `gen_moves` does and emits
+only captures and promotions, so quiescence no longer generates about thirty
+quiet moves per node and throws them away. Behind `-DCAPGEN`, off by default.
+
+**The tree is identical**, checked three ways before any timing:
+
+- A direct comparison over 3,000 positions from the depth-14 validation set:
+  the filtered `gen_moves` list and the `gen_tactical` list agree on the count
+  and on every move's from, to, promotion and flags, in order. 6,228 tactical
+  moves compared, zero mismatches.
+- Perft 5: 4,865,609 nodes on both builds.
+- Fixed depth 10 over the ten gate positions: 6,516,920 nodes on both builds,
+  ratio 1.0000 on every position.
+
+**Speed**, four alternating trials of `go movetime 400` over six positions,
+base against capture-only, each trial a fresh pair:
+
+    trial 0   ratio 1.0139
+    trial 1   ratio 1.0098
+    trial 2   ratio 1.0077
+    trial 3   ratio 1.0239
+    mean 1.0138, spread 1.0077 to 1.0239, standard deviation 0.0062
+
+So 1.4 percent, consistently positive across all four trials, and small. The
+reason it is small is the representation: the generator still scans all 64
+squares and every ray for every slider, so the saving is the list writes and the
+caller's loop over the quiet moves, not the traversal. A capture-only generator
+over bitboards is where the rest of it lives.
+
+## Capture-only generation is the default (30 December)
+
+The generator is now the default path; `-DCAPGEN_OFF` restores
+generate-then-filter for a comparison. The identity evidence is unchanged and
+still the reason no match was run: sequence-exact over 3,000 positions, perft 5
+at 4,865,609 nodes on both builds, and fixed depth 10 over the ten gate
+positions at 6,516,920 on both. The speed is +1.38 percent, four alternating
+trials all positive.
+
+An identical tree cannot change strength, so there is nothing for a match to
+measure. It is free speed and it ships.
