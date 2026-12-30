@@ -8,9 +8,19 @@ baseline that gets accepted at 50k becomes a 50k baseline.
 | --- | --- | --- | --- |
 | engine_baseline_150k | hand-written evaluation, no king-safety term | 150,000 nodes/move | eaf3f98 (master) |
 | engine_king_safety_stage1_150k | plus king safety stage one (open/semi-open files beside the king, enemy pawns in the 3x4 zone, tapered, weight -10) | 150,000 nodes/move | f8b02e0 (branch king-safety) |
+| engine_block4_100ms | king safety stage one plus the four-column blocked dense layer, the shipped evaluation | 0.1 s a move | 7e7f1ac (branch king-safety) |
 
-Rebuild either with `make` after checking out the commit; the binaries here are
-the exact files the matches used.
+Rebuild either with `make engine_nnue` after checking out the commit; the binaries
+here are the exact files the matches used.
+
+`engine_block4_100ms` is the baseline for every match from 30 December onward.
+It differs from the previous baseline only in how `nn_layer2` is compiled: four
+output columns per pass instead of one, which made the kernel 2.19 times faster
+with a bit-identical evaluation over 40,000 positions. Its acceptance match
+measured 2,000 games at 0.1 s, +473 =1180 -347, score 0.5315, modelled +21.9
+Elo with a 95 percent interval of +6.7 to +37.2, and it was accepted on the
+point estimate under the user's decision rather than on the interval's lower
+bound, which is recorded in DECISIONS.md.
 
 ## Quick check, king safety stage one, 150,000 nodes a move
 
