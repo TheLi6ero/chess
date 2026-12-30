@@ -241,3 +241,32 @@ Nodes and depth per move were not recorded per game in this run, so the fixed
 clock speed measurement stands as the speed evidence: 1,480,931 to 1,764,326
 nps at movetime 500, +19.1 percent, with two of six positions reaching one ply
 deeper.
+
+## Eight columns: measured, below the bar, not adopted (30 December)
+
+Same method as the four-column reading: `go movetime 500` over six positions,
+four-column build against eight-column build, both from the same source.
+
+    pos      4-column nps   8-column nps   ratio
+    0         1,967,925      2,005,622     1.019
+    1         2,011,293      2,008,068     0.998
+    2         2,297,984      2,404,444     1.046
+    3         1,986,596      1,944,943     0.979
+    4         2,378,207      2,427,287     1.021
+    5         1,575,939      1,624,074     1.031
+    mean      2,036,324      2,069,073     +1.61 percent
+
+The kernel itself goes 87.5 to 84.2 ns a call, 3.8 percent, and the evaluation
+100.8 to 92.9 ns, 7.8 percent, but at the node level that is 1.6 percent, well
+under the 5 percent bar set before the measurement. No register spill: zero
+stores of a ymm register to the stack in either build's `nn_layer2`, so the
+limit is not the sixteen registers but the load issue rate, which four columns
+already reaches.
+
+One caution about the absolute numbers: the four-column build reads 2,036,324
+nps here against 1,764,326 in the acceptance measurement a day earlier, on the
+same build and the same positions. The machine this runs on is not stable across
+sessions, so the ratio between two builds measured back to back is the evidence
+and the absolute figure is not.
+
+The eight-column path stays behind `-DNN_LAYER2_BLOCK8`, off.
