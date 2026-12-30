@@ -310,3 +310,34 @@ The methodological point is worth keeping: a single within-session comparison at
 the ±1.5 percent scale is not a measurement, it is a draw from the noise. The
 +19.1 percent of the register blocking and the +1.61 percent of the eight-column
 reading were both large enough or repeated enough to be real; this one was not.
+
+## Capture-only generation for quiescence (30 December)
+
+`gen_tactical` walks the board in exactly the order `gen_moves` does and emits
+only captures and promotions, so quiescence no longer generates about thirty
+quiet moves per node and throws them away. Behind `-DCAPGEN`, off by default.
+
+**The tree is identical**, checked three ways before any timing:
+
+- A direct comparison over 3,000 positions from the depth-14 validation set:
+  the filtered `gen_moves` list and the `gen_tactical` list agree on the count
+  and on every move's from, to, promotion and flags, in order. 6,228 tactical
+  moves compared, zero mismatches.
+- Perft 5: 4,865,609 nodes on both builds.
+- Fixed depth 10 over the ten gate positions: 6,516,920 nodes on both builds,
+  ratio 1.0000 on every position.
+
+**Speed**, four alternating trials of `go movetime 400` over six positions,
+base against capture-only, each trial a fresh pair:
+
+    trial 0   ratio 1.0139
+    trial 1   ratio 1.0098
+    trial 2   ratio 1.0077
+    trial 3   ratio 1.0239
+    mean 1.0138, spread 1.0077 to 1.0239, standard deviation 0.0062
+
+So 1.4 percent, consistently positive across all four trials, and small. The
+reason it is small is the representation: the generator still scans all 64
+squares and every ray for every slider, so the saving is the list writes and the
+caller's loop over the quiet moves, not the traversal. A capture-only generator
+over bitboards is where the rest of it lives.

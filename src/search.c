@@ -444,7 +444,13 @@ static int quiesce(Position *p, int alpha, int beta, int ply) {
         best = stand;
     }
 
+#ifdef CAPGEN
+    /* out of check, only captures and promotions are searched, so generate only
+       those. In check every evasion is needed and the full generator is used. */
+    n = inChk ? gen_moves(p, list) : gen_tactical(p, list);
+#else
     n = gen_moves(p, list);
+#endif
     for (int i = 0; i < n; i++) {
         int isCap = (list[i].flags & FLAG_CAP);
         if (!inChk && !isCap && !list[i].promo) continue;
