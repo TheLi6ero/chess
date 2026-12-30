@@ -260,6 +260,15 @@ static void score_moves(const Position *p, Move *list, int *scores, int n, uint1
             int victim = p->board[list[i].to];
             int vv = victim ? CVAL[PT(victim)] : CVAL[PAWN];
             sc = (1 << 21) + vv * 16 - PT(p->board[list[i].from]);
+#ifdef KILLER_OPTION_A
+            /* A piece taking a pawn is usually a losing capture when the pawn is
+               defended, and it currently outranks a killer that has already
+               caused a cutoff at this ply. Sending it below the killers costs
+               nothing at run time: MVV-LVA already knows the victim and the
+               attacker. No SEE. */
+            if (victim && PT(victim) == PAWN && PT(p->board[list[i].from]) != PAWN)
+                sc = (1 << 19) - PT(p->board[list[i].from]);
+#endif
 #ifdef SEE_ORDER
 #ifndef SEE_ORDER_PLY
 #define SEE_ORDER_PLY 2
