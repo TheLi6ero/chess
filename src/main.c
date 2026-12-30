@@ -20,7 +20,7 @@ extern int nn_check_fail, nn_check_total, nn_check_ready0;
 #include <strings.h>
 #include <unistd.h>
 
-static int physical_cores(void);
+static int default_threads(void);
 
 static double now_sec(void) {
     struct timespec ts;
@@ -103,7 +103,7 @@ static void uci_loop(void) {
             printf("id name Baseline 0.2\n");
             printf("id author Instinct\n");
             printf("option name Hash type spin default 16 min 1 max 512\n");
-            printf("option name Threads type spin default %d min 1 max 64\n", physical_cores());
+            printf("option name Threads type spin default %d min 1 max 64\n", default_threads());
             printf("option name SearchType type combo default alpha-beta var alpha-beta var mcts\n");
             printf("option name Eval type combo default handcrafted var handcrafted var nnue\n");
             printf("option name MultiPV type spin default 1 min 1 max 8\n");
@@ -359,43 +359,21 @@ static void uci_loop(void) {
    measurement on a four-vCPU box found two threads neutral and four threads
    harmful for exactly this reason: four logical processors were two physical
    cores. Reading the topology is the only way to size the default honestly. */
-static int physical_cores(void) {
-    int pk[512], cr[512], n = 0;
-    FILE *f = fopen("/proc/cpuinfo", "r");
-    if (f) {
-        char line[512];
-        int pkg = -1, core = -1;
-        while (fgets(line, sizeof line, f)) {
-            if (!strncmp(line, "physical id", 11)) {
-                char *c = strchr(line, ':');
-                if (c) pkg = atoi(c + 1);
-            } else if (!strncmp(line, "core id", 7)) {
-                char *c = strchr(line, ':');
-                if (c) core = atoi(c + 1);
-            } else if (line[0] == '\n') {
-                if (pkg >= 0 && core >= 0 && n < 512) { pk[n] = pkg; cr[n] = core; n++; }
-                pkg = core = -1;
-            }
-        }
-        if (pkg >= 0 && core >= 0 && n < 512) { pk[n] = pkg; cr[n] = core; n++; }
-        fclose(f);
-    }
-    int uniq = 0;
-    for (int i = 0; i < n; i++) {
-        int dup = 0;
-        for (int j = 0; j < i; j++) if (pk[j] == pk[i] && cr[j] == cr[i]) { dup = 1; break; }
-        if (!dup) uniq++;
-    }
-    if (uniq < 1) {
-        long on = sysconf(_SC_NPROCESSORS_ONLN);
-        uniq = on > 0 ? (int)on : 1;
-    }
-    return uniq;
+/* The default thread count is every hardware thread the machine has, floored at
+   one and capped at the UCI maximum of 64. Playing on its own, the engine should
+   use the whole machine. A match is the exception and the division lives in the
+   harness: every match sets Threads explicitly on both sides, so a measurement
+   never inherits the machine's full count by accident. */
+static int default_threads(void) {
+    long hw = sysconf(_SC_NPROCESSORS_ONLN);
+    if (hw < 1) hw = 1;
+    if (hw > 64) hw = 64;
+    return (int)hw;
 }
 
 int main(int argc, char **argv) {
     search_init();
-    search_set_threads(physical_cores());
+    search_set_threads(default_threads());
 
     if (argc > 3 && !strcmp(argv[1], "smpbench")) {
         /* smpbench <movetime_ms> <threads>: the same positions, the same fixed
@@ -862,6 +840,34 @@ int main(int argc, char **argv) {
                n_cap, n_ep, n_promo, n_under, n_castle);
         return bad ? 1 : 0;
     }
+    if (argc > 2 && !strcmp(argv[1], "utilbench")) {
+        /* CPU seconds per thread against wall seconds, so "the cores are both
+           working" is measured rather than inferred from a node ratio */
+        Position p;
+        const char *fen = "r2q1rk1/ppp2ppp/2npbn2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQR1K1 w - - 0 8";
+        if (!pos_set_fen(&p, fen)) { printf("bad fen\n"); return 2; }
+        int ms = atoi(argv[2]);
+        int th = argc > 3 ? atoi(argv[3]) : 2;
+        int mb = argc > 4 ? atoi(argv[4]) : 128;
+        g_use_nnue = 1;
+        search_set_quiet(1);
+        search_set_threads(th);
+        tt_init(mb);
+        tt_clear();
+        for (int i = 0; i < 64; i++) g_thread_cpu[i] = 0;
+        search_go(&p, 0, ms / 1000.0, 0);
+        double wall = search_last_elapsed();
+        double sum = 0;
+        for (int i = 0; i < th; i++) sum += g_thread_cpu[i];
+        for (int i = 0; i < th; i++)
+            printf("UTIL thread %d cpu %.3f s  wall %.3f s  util %.1f pct\n",
+                   i, g_thread_cpu[i], wall, wall > 0 ? 100.0 * g_thread_cpu[i] / wall : 0.0);
+        printf("UTIL threads %d ms %d hash %d  total cpu %.3f s  wall %.3f s  mean util %.1f pct  nodes %llu  nps %.0f\n",
+               th, ms, mb, sum, wall, wall > 0 ? 100.0 * sum / (wall * th) : 0.0,
+               (unsigned long long)search_last_total_nodes(),
+               wall > 0 ? search_last_total_nodes() / wall : 0.0);
+        return 0;
+    }
     if (argc > 1 && !strcmp(argv[1], "components")) {
         /* the cost of one call of each node primitive, over the same eight
            positions the scaling bench uses, so calls per node from a real search
@@ -970,7 +976,7 @@ int main(int argc, char **argv) {
                 printf("id name Baseline-MCTS 0.1\nid author Instinct\n");
                 printf("option name SearchType type combo default mcts var alpha-beta var mcts\n");
                 printf("option name Hash type spin default 16 min 1 max 512\n");
-            printf("option name Threads type spin default %d min 1 max 64\n", physical_cores());
+            printf("option name Threads type spin default %d min 1 max 64\n", default_threads());
                 printf("uciok\n");
             } else if (!strcmp(tok, "isready")) {
                 printf("readyok\n");

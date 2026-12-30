@@ -1330,3 +1330,443 @@ tenth of a ply, and a tenth of a ply does not show up in a catalogue whose error
 need seven more plies to become visible. It stays in because it costs nothing and
 is not harmful, but it is recorded here as a measured null result rather than as
 an improvement, and nothing downstream should treat the engine as fixed.
+
+## The SEE re-test at the current evaluation: +2.6, inconclusive, stays off (28 December)
+
+Pre-registered in `docs/prereg_search_retest_see.md`, committed as f966f1e
+before the run. Two builds from one source, side A with `-DSEE_ORDER` and side
+B without, both sides two threads, 0.1 s a move, 2,000 games over five shards on
+the slice-2 openings.
+
+    A 454 W / 1,107 D / 439 L, score 50.38 percent
+    modeled +2.6 Elo, 1 sigma 5.2, 95 percent interval -7.6 to +12.8
+    LLR -1.21 against H0 zero and H1 +15
+    per shard: 49.00, 50.50, 51.38, 48.38, 52.62
+
+Decision under the pre-registered rule: the interval contains zero, so this is
+inconclusive and SEE stays off. Not adopted, not refuted.
+
+**What this changes about the earlier rejection.** The 26 December rejection
+was on cost, and it predicted a loss: 32 percent less throughput against 14.1
+percent fewer nodes, which at a fixed clock searched 66,234 nodes instead of
+95,630. On Elo that cost is invisible. The node saving and the throughput cost
+cancel at 0.1 s, to within the interval. So the earlier reading, that SEE is a
+bad trade, is not what the games say: it is a wash, and a wash with an interval
+of plus or minus ten is not worth a compile flag.
+
+**The obligation.** SEE stays off. It is not a candidate for a later
+evaluation, because the mechanism is material exchange and no evaluation makes a
+material exchange test more accurate. What would revisit it is a search that
+reaches materially deeper, where the ordering pays more than the cost, and that
+is not on the table at 0.1 s.
+
+## The LMR table re-test at the current evaluation: +12.5, adopted (28 December)
+
+Pre-registered in `docs/prereg_search_retest_lmr.md`, committed as fcf507c
+before the run. Two builds from one source, side A with `-DLMR_TABLE` and side B
+without, both sides two threads, 0.1 s a move, 2,000 games over five shards on
+the slice-2 openings.
+
+    A 457 W / 1,158 D / 385 L, score 51.80 percent
+    modeled +12.5 Elo, 1 sigma 5.0, 95 percent interval +2.6 to +22.4
+    LLR +1.25 against H0 zero and H1 +15
+    per shard: 52.12, 51.38, 52.38, 53.63, 49.50
+
+Decision under the pre-registered rule: the 95 percent lower bound is above
+zero, so the table is adopted and is on by default from this commit. Build with
+`-DLMR_TABLE_OFF` to get the coarse rule back.
+
+**This reverses the earlier reading, and the reason it was worth re-testing is
+the mechanism, not the sample.** Against the classical evaluation the table
+scored minus 0.9 Elo with 1.94 percent fewer nodes and 0.050 ply more depth,
+which the signature rule reads as a speed change that lost Elo. The
+pre-registration said before the run that a late-move reduction is a bet the
+evaluation cannot tell the reduced move from the best one, and a more accurate
+evaluation makes that bet safer. That is what happened: the same change, on the
+corpus net, is +12.5 with the interval clear of zero.
+
+**Validity check that makes the node reading trustworthy.** The table is built
+at startup, so a build with `-DLMR_TABLE -DLMR_TABLE_INVARIANT` fills the same
+table with the coarse rule and comes out bit-identical to the baseline at a
+fixed depth 7 on all three positions tried. The table is wired in correctly and
+the difference in play comes from its numbers. The real table saved 1.3 to 14.3
+percent of nodes on those three positions, more than the 1.94 percent in the
+record, so the old node figure did not reproduce either.
+
+**The obligation.** The table is now part of the shipped configuration, so every
+later search comparison runs with it on both sides. If a future evaluation
+change moves the LMR result again, that is the same mechanism and the same test.
+
+## Countermove re-test at the current evaluation: -2.6, inconclusive, stays off (28 December)
+
+Pre-registered in `docs/prereg_search_retest_countermove.md`, committed as
+098adae before the run. Two builds from one source, side A with `-DCM_ENABLE`
+and side B without, both sides carrying the LMR table, two threads, 0.1 s a
+move, 2,000 games over five shards.
+
+    A 386 W / 1,213 D / 401 L, score 49.63 percent
+    modeled -2.6 Elo, 1 sigma 4.9, 95 percent interval -12.2 to +6.9
+    LLR -2.51 against H0 zero and H1 +15
+    per shard: 47.75, 48.38, 50.75, 52.38, 48.88
+
+Decision under the pre-registered rule: the interval contains zero, so this is
+inconclusive and countermove stays off.
+
+**Why it failed this time.** Not the recorded reason. The record said it costs
+nodes, 1.3 percent at depth 10 and 11.0 percent at depth 11, and blamed a
+position-independent key in a transposition-heavy search. Before the run the
+node cost did not reproduce: with the LMR table on both builds, countermove was
+about 1 to 2 percent FEWER nodes at depth 7, 159,484 against 160,949 and 63,048
+against 64,607. So this run does not confirm the cost story, and the point
+estimate is still negative. What is left is that the ordering noise it adds
+costs a little more than the order it buys, at a size the sample can only bound
+to plus or minus ten. It is not worth a compile flag either way.
+
+**The obligation.** Off. Unlike SEE, this one is not tied to the evaluation at
+all, so there is no later evaluation that would justify re-running it as it
+stands. What would justify one is a change to the ordering scheme around it,
+which is a different experiment.
+
+## Aspiration re-test at the current evaluation: +3.5, inconclusive, stays off (28 December)
+
+Pre-registered in `docs/prereg_search_retest_aspiration.md`, committed as
+ba681b1 before the run. Two builds from one source, side A with `-DASP_ENABLE`
+and side B without, both sides carrying the LMR table, two threads, 0.1 s a
+move, 2,000 games over five shards.
+
+    A 410 W / 1,200 D / 390 L, score 50.50 percent
+    modeled +3.5 Elo, 1 sigma 4.9, 95 percent interval -6.2 to +13.1
+    LLR -1.00 against H0 zero and H1 +15
+    per shard: 47.50, 50.25, 51.00, 53.63, 50.12
+
+Decision under the pre-registered rule: the interval contains zero, so this is
+inconclusive and aspiration stays off.
+
+**Why it failed this time.** The recorded reason does not survive contact. The
+record has a narrow window changing the score on 6 of 10 positions and raising
+nodes 4 to 5 percent; at depth 7 with the LMR table on, this build used 1 to 18
+percent fewer nodes. So the node-cost story is not what is happening. What is
+left is that whatever the window saves in nodes, it gives back in re-searches,
+and the total lands within plus or minus ten Elo of zero. The written mechanism,
+window dependence inherent to PVS with the LMR re-search testing beta, is not
+refuted by this run; it is simply not worth a compile flag at this size.
+
+## The four search re-tests together: three washes and one adoption (28 December)
+
+All four at 0.1 s a move, two threads a side, 2,000 games each, pre-registered
+separately, run in the order SEE, LMR, countermove, aspiration.
+
+    change        score    modeled Elo   95 percent interval    decision
+    SEE           50.38%      +2.6        -7.6 to +12.8         inconclusive, off
+    LMR table     51.80%     +12.5        +2.6 to +22.4         adopted, on
+    countermove   49.63%      -2.6       -12.2 to +6.9          inconclusive, off
+    aspiration    50.50%      +3.5        -6.2 to +13.1         inconclusive, off
+
+**What this says about the earlier rejections.** All four were rejected against
+the classical evaluation and deferred to a better one. On the corpus net three
+of them are indistinguishable from zero, and the ones whose recorded reason was
+a cost in nodes or throughput do not show that cost at all: SEE's 32 percent
+throughput penalty, countermove's 1.3 to 11 percent node penalty and
+aspiration's 4 to 5 percent node penalty all failed to reproduce on the current
+engine. The old rejections were measured correctly and they were measured
+against a different engine; what did not survive is the assumption that a small
+cost measured then is a small cost now.
+
+**What it says about the sample.** Each interval is about plus or minus ten Elo.
+Nothing here can resolve an effect smaller than that, so "inconclusive" for
+three of them means the effect is bounded, not that it is zero. The one adoption
+clears zero at +2.6 and is a small gain, not a large one.
+
+**The obligation.** LMR is in the shipped configuration from 6a26353, so every
+later search comparison runs with it on both sides. SEE, countermove and
+aspiration stay off, each with the note above saying why it is not worth a flag
+rather than that it was disproved. Re-running any of them needs a change to the
+mechanism, not another evaluation.
+
+## Bookkeeping, 28 December: the bank stays the bank
+
+Stated by the user and recorded as stated. The bank stays +182.8 as the one clean
+single measurement of the current configuration against classical v4. The work of
+28 December is recorded as an approximate delta with additivity assumed, not as a
+new bank: LMR +12.5 adopted and the three washes (SEE +2.6, countermove -2.6,
+aspiration +3.5). A clean bank update would need a current-against-classical
+match, which is not being run and is not urgent.
+
+The root-split thread match, +36.3, was measured on 27 December at 22:55 and is
+not part of the 28 December delta.
+
+## The data ladder's cost figure is wrong by a factor of twenty to forty (28 December)
+
+`docs/prereg_data_ladder_v1.md` says each rung is 8,000,000 steps at about
+29,000 steps per second, five minutes a rung, 25 minutes for the ladder. That
+figure is a carried-forward number and it does not survive being measured, which
+is the third time this exact failure has appeared in this record.
+
+Measured on this sandbox, the trainer at `net-corpus/local/trainer` on
+`tr.txt`, one process, nothing else running: 140,000 steps in 97.7 seconds of
+CPU, which is 1,433 steps a second, so 8,000,000 steps is 1.6 hours a rung. The
+record's earlier measurement of 667 positions a second gives 3.3 hours a rung.
+So the ladder is 8 to 16 hours of CPU for five rungs, not 25 minutes, and the
+pre-registered cost line is off by a factor of 20 to 40.
+
+The plan that follows from it: measure the trainer's rate on the machine that
+will run the ladder before starting it, run the five rungs concurrently rather
+than in sequence, and report the measured rate rather than the pre-registered
+one.
+
+## Data ladder: a timing deviation, accepted, with its root cause (28 December)
+
+The user accepted the timing deviation and asked for it recorded as a deviation
+in time and not in the question or the metric. The five rungs, the nested
+subsets, the fixed 8,000,000-step budget, the readout and the decision rule are
+unchanged from `docs/prereg_data_ladder_v1.md`. Only the wall clock moves: 25
+minutes pre-registered, 8 to 9.5 hours measured.
+
+**Root cause, stated as the class of error rather than the factor.** The
+pre-registered figure was 29,000 steps a second. That number came from the
+corpus-net run note, which records 24,391 steps a second measured on this
+sandbox. Neither reproduces: the same trainer, same data, same flags, measured
+today, does about 1,200 to 1,400 steps a second here and the corpus note's own
+Kaggle measurement was 578 a second. So a number was taken from one context,
+where it may have been timed over a short warm window, and carried into another
+as a planning premise. It is the same failure as the 6-minute net, the 3.3-hour
+training estimate and the 6.4-million-position corpus: a figure becomes a
+premise by being quoted, and quoting is not verification.
+
+## The user's prediction for the ladder, recorded before the data (28 December)
+
+His words, recorded as his and not as a finding: MAE falls as data grows; the
+sweet spot is around 400k to 800k positions at 8,000,000 steps; the plateau
+starts after 800k; and the whole curve sits above the 101.9 cp measured at the
+older nets' larger step budgets, because 8,000,000 steps will not reach the same
+convergence. If that holds, the ladder says nothing about the 21-million-step
+regime.
+
+**Where the record agrees and where it corrects the premise.** The 101.9 cp
+figure belongs to the 4.2M net trained five epochs over 4.73 million rows,
+about 23.7 million steps, and the 8.4M net at about 40 million. The net that
+actually ships now, the corpus net, was trained at 7,600,959 steps, and the two
+distillation nets at 7,899,930. So 8,000,000 steps is not below the budget the
+current engine is trained at; it is that budget. The ladder therefore measures
+the regime of the shipped net and does not transfer to the 19-to-40-million-step
+regime the older nets used. Both halves of his prediction can be true at once:
+the curve sits above 101.9 because of the step budget, and it is still the
+budget the current net uses.
+
+**The limitation that follows, stated before the run.** The ladder's teacher is
+the static evaluation, because those labels exist. The shipped net is trained on
+corpus labels, a different target. So the ladder answers whether data volume is
+binding for this architecture at this step budget, and it does not answer it for
+the label set the current net uses. Buying data on the strength of a falling
+ladder would still need the same check on the corpus labels.
+
+## The 1.8 cp comparison is withdrawn, and the clean number is 8.3 cp (28 December)
+
+The claim that the ladder's top rung and the older 4.2M net were "the first two
+points on the same held-out rows and the same teacher" was wrong, and the user
+caught it.
+
+    net                                     positions   steps      MAE on its own split
+    4.2M net                                4.2M        ~23.7M     101.9 cp on 200,013 rows
+    ladder top rung                         1.58M       8.0M       103.7 cp on 20,000 rows
+
+Two different validation sets, one drawn from the 4.2M dataset's own split and
+one the last 20,000 rows of this morning's seed-12345 shuffle. So the two numbers
+were never comparable and the "1.8 cp for five times the budget" reading is
+withdrawn rather than defended.
+
+**The clean measurement.** `tools/evalnet.c` scores any net the trainer cannot
+load, using the engine's own evaluation against a FEN-and-label file, and it
+reproduces the trainer's held-out MAE to within 0.2 cp on the ladder's own rows
+(103.9 against 103.7), which is what makes it usable as the same instrument. Run
+on the ladder's exact 20,000 validation rows:
+
+    ladder top rung, 1.58M positions at 8.0M steps     MAE 103.9 cp
+    8.4M net, 8.4M positions at about 40M steps        MAE  95.4 cp
+
+So the larger run is 8.3 cp better on the same rows, not 1.8 worse. The earlier
+figure was an artefact of two splits, and the paradox the user spotted - more
+budget appearing to buy less - dissolves once the rows are held fixed.
+
+**What the corrected numbers say about the curve.** Inside the ladder, 400k to
+1.6M bought 7.6 cp at a fixed budget. Across nets on the same rows, 1.6M to 8.4M
+positions bought 8.3 cp, at five times the budget. So the data axis is still
+paying at 8.4M positions, and it is not a hard plateau: the two gains are the
+same size for a five-fold increase in data.
+
+**The convention that made this hard, recorded so it is not rediscovered.**
+`evaluate()` returns a side-to-move relative score and the label files are
+white-relative. Compared directly, the ladder's best net reads MAE 455 cp, which
+looks like a broken net rather than a broken comparison. Converted properly it
+reads 103.9.
+
+## The data-size ladder: data still helps, and the curve decelerates (28 December)
+
+Pre-registered on 24 December in `docs/prereg_data_ladder_v1.md`, run on 28
+December. Five rungs, one shuffled 1.6M-position file (seed 12345, built inside
+each kernel so the shuffle is identical across rungs), nested prefixes, the last
+20,000 rows held out as one shared validation split, and a fixed 8,000,000 total
+optimisation steps per rung. Static teacher. Held-out MAE in centipawns, the
+same 20,000 rows for every rung:
+
+    100,000 positions,  80 epochs, 8,000,000 steps   r 0.925   MAE 151.9 cp   342 min
+    200,000 positions,  40 epochs, 8,000,000 steps   r 0.947   MAE 127.3 cp   377 min
+    400,000 positions,  20 epochs, 8,000,000 steps   r 0.959   MAE 111.3 cp   358 min
+    800,000 positions,  10 epochs, 8,000,000 steps   r 0.963   MAE 105.5 cp   445 min
+  1,579,986 positions,   5 epochs, 7,899,930 steps   r 0.964   MAE 103.7 cp   377 min
+
+Successive doublings bought 24.6, 16.0, 5.8 and 1.8 centipawns. The curve is
+strictly monotone and decelerating.
+
+**The pre-registered decision.** g, the fractional MAE improvement from 400k to
+1.6M, is (111.3 - 103.7) / 111.3 = 0.0683, which is above the 0.02 threshold and
+the ladder is monotone, so the rule says data still helps. The capacity-binds
+branch does not fire: it needs the last doubling under 0.005, and it was 0.0171.
+
+**What the rule does not say, and should not be read into it.** The last
+doubling on its own, 800k to 1.6M, bought 1.7 percent, which is below the 2
+percent the rule uses for the whole 400k-to-1.6M stretch. So the honest reading
+is that data still helps and is decelerating fast, not that another doubling
+pays what the earlier ones did.
+
+**Cross-check on the same rows, outside the ladder.** The 8.4M net, trained on
+8.4M positions at about 40 million steps, scores MAE 95.4 cp on the ladder's own
+20,000 rows, against the top rung's 103.9 measured the same way. So 1.6M to 8.4M
+positions bought 8.3 cp, larger than the last doubling inside the ladder. The
+data axis is still paying at 8.4M positions.
+
+**The limits, stated before the run and unchanged.** MAE is a fit measure, not
+strength; the only measured conversion is the bucketing run, where 3.7 percent
+of MAE bought +9.6 modeled Elo with an interval of -24.5 to +43.7. And the
+teacher here is the static evaluation because those labels exist; the shipped
+net trains on corpus labels, whose overlap with this ladder's positions is 494
+of 1,599,986, so this ladder does not transfer to the corpus label set without
+the same run on it.
+
+**The cost was wrong by 20 to 40 times** and the deviation is recorded above:
+25 minutes pre-registered, 342 to 445 minutes per rung measured, five rungs
+concurrently.
+
+## The MAE-to-Elo conversion: 8.3 cp of MAE is worth +38 Elo (28 December)
+
+Pre-registered as e413288 in `docs/prereg_match_mae_conversion.md` before the
+run, with the user's thresholds written in first. Two nets, same architecture,
+same static teacher, same quantisation, same engine source and flags, differing
+only in how much static-labelled data they saw and the steps that came with it:
+
+    side A  8.4M net, 8.4M positions, about 40M steps   MAE 95.4 cp
+    side B  ladder top rung, 1.58M positions, 7.9M steps MAE 103.9 cp
+    both measured on the ladder's own 20,000 held-out rows
+
+2,000 games, 0.1 s a move, two threads a side, the slice-2 openings, five shards
+of 400, both binaries verified by md5 before the first game.
+
+    A 495 W / 1,228 D / 277 L, score 55.45 percent
+    modelled +38.0 Elo, 1 sigma 4.8, 95 percent interval +28.6 to +47.4
+    LLR +7.64 against H0 zero and H1 +15
+    per shard: 54.37, 53.87, 57.25, 55.75, 56.00
+
+**The decision under the pre-registered rule.** The 95 percent lower bound is
++28.6, at or above the +15 threshold, so the MAE-to-Elo conversion is
+established and a corpus ladder is justified.
+
+**The conversion rate.** 8.3 cp on a 103.9 cp base is 8.0 percent of MAE, and
++38 Elo is 4.75 Elo per percent of MAE. The only earlier conversion point, the
+bucketing run, gave 2.6 Elo per percent from a single measurement with a 95
+percent interval of -24.5 to +43.7. So the new rate is nearly twice the old
+point estimate, and the old point estimate is inside the new interval's
+neighbourhood rather than contradicted by it.
+
+**What this does not establish.** The pair differs in data volume and in the
+steps that came with it, because both were trained five epochs over their own
+sets. So the conversion measured is "8.3 cp of MAE, however it was obtained, is
+worth about 38 Elo", which is what the data axis needs, and it is not a claim
+that data alone at a fixed budget would buy the same. The ladder's own
+400k-to-1.6M gain was 7.6 cp at a fixed budget, a slightly smaller MAE gain than
+this pair's, and its Elo value is not measured directly; the honest statement is
+that the conversion at this size of MAE difference is around 38 Elo, not that
+every 8 cp is 38 Elo.
+
+**The obligation.** A corpus ladder is now justified: the shipped net trains on
+corpus labels and the overlap between the ladder's positions and the corpus is
+494 of 1,599,986, so the ladder has to be repeated on corpus labels before any
+decision to buy corpus data. That is the next thing the data axis needs, and it
+is a labelling cost, not a training cost.
+
+## 29 December: the depth-14 teacher fails its readout, and the node is attributed
+
+**The depth-14 teacher run.** 844,551 positions relabelled at depth 14, nine
+epochs, 7,600,959 steps, the depth-5 corpus net's recipe with the teacher as the
+only variable. Wall clock 5.96 hours. The trainer's held-out readout is
+correlation 0.733 and MAE 598.5 cp, against an expected 95 to 105 and against
+the depth-5 control's 165.2 cp and 0.848. The engine's own readout on the
+20,000 depth-14 validation rows agrees at 598.6 cp and r 0.531.
+
+The labels were checked and are sound: correlation 0.9372 with the depth-5
+labels on the same rows, 0.9359 to 0.9388 in every 100,000-row block, means
+aligned, 0.04 percent sign disagreements. The failure is not an offset either,
+since the mean prediction is 14.0 cp against a label mean of 36.7 and removing
+it leaves the error at 598.5.
+
+What the numbers say: the shipped net, trained only on depth-5 labels, ranks
+these depth-14 rows at r 0.889, while the net trained on depth-14 labels ranks
+them at r 0.531. Training on the target made the net worse at that target than
+training on a different one. The reading, as a hypothesis, is overfitting to a
+sharper target under nine passes per position; the depth-5 control with the same
+nine passes does not overfit, so the recipe and the corpus alone are not the
+cause.
+
+The user parked the depth-14 line rather than retraining. The net is kept at md5
+`eee3c1769036d12ca1c1ceec2c648c00`, no strength match was run, and the five-epoch
+retrain is recorded as optional if the line reopens.
+
+**The node is now fully attributed.** The 865 ns that had never been broken down
+is accounted for, with the caveat that the machine is about 2.2 times faster
+than the one the 1302 ns node came from (580 ns per node now on the same build
+and harness), so the shares transfer and the absolute numbers do not. Evaluation
+35.2 percent, NNUE accumulator 12.6, move ordering 14.1, move generation 12.2,
+attack detection 8.8, table probe 7.9, table store 1.1, make and unmake 3.3,
+search control 4.8. The NNUE work in total is 47.8 percent.
+
+Two things that changes. The table probe costs 189 ns in a real search against
+4.3 ns in the primitive benchmark, a 44-fold gap that is cache misses against a
+128 MB table, so the old accounting understated it by treating the benchmark
+number as the cost. And the evaluation is 35 percent because it is expensive per
+call, not because it is called often: a counter inside the evaluation reads 0.885
+calls per node, and the same position evaluated twice at the same ply happens on
+2.1 percent of evaluations, so a within-node evaluation cache would save under
+1 percent and is not worth building.
+
+**What is next, by value per hour.** The partial sort in move ordering, then
+making the dense layer cheaper. The code read for the first of those is in
+`docs/node_profile.md`: the current ordering is a full insertion sort at every
+node with no staging, 0.41 sorts per node, 58 to 63 percent of them quiescence
+capture lists, and both killers rank below every capture, so any K-limited cut
+drops them while the table move is safe.
+
+## 29 December: the dense layer blocked over four columns
+
+`nn_layer2` was already AVX2 and load-bound, one `vpmaddwd` per 16 int16 and one
+weight load plus one activation load per 16 MACs. Blocking four output columns
+per pass makes one activation load serve four columns, five loads per 64 MACs
+instead of eight, and removes the stack copy of the activations and a redundant
+register move that the single-column form carried.
+
+    layer2 per call       198.9 -> 91.0 ns    (2.19x)
+    evaluation per call   220.0 -> 102.5 ns   (2.15x)
+    search at 500 ms      1,480,931 -> 1,764,326 nps   (+19.1 percent)
+
+Bit identical on 40,000 positions scored through the engine's own integer
+evaluation, 20,000 depth-14 and 20,000 depth-5 validation rows, every value
+equal. Four columns is a register-pressure ceiling, not a tuning choice: four
+accumulators, one activation vector and four weight vectors use nine of sixteen
+ymm registers.
+
+The match: 2,000 games, 0.1 s, two threads a side, +473 =1180 -347, score
+0.5315, modeled Elo +21.9 with 1 sigma 7.8 and 95 percent +6.7 to +37.2, LLR
++2.81 against a bound of 2.944, so no SPRT stop. The point estimate clears the
++10 acceptance bar and the interval's lower bound does not, so by the rule set
+before the run this is not accepted. The change is kept because it is a pure
+speed change with a bit-identical evaluation and a positive measurement; the
+acceptance question needs about 4,000 games, which would put the lower bound
+near +11 if the point estimate holds.

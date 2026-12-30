@@ -18,14 +18,22 @@
 #define FUT_SLOPE 120
 #endif
 
-/* Late move reductions as a depth by move-index table. Off by default: without
-   LMR_TABLE the coarse rule inside negamax_inner is used unchanged, so the
-   default build is untouched. The table is r(d, m) = 0.75 + ln(d) * ln(m) / 2.25,
+/* Late move reductions as a depth by move-index table. ON by default since
+   28 December: 2,000 games at 0.1 s a move on the current evaluation, two
+   threads a side, scored 51.80 percent, modeled +12.5 Elo with a 95 percent
+   interval of +2.6 to +22.4, against the coarse rule it replaces. It was
+   minus 0.9 Elo against the classical evaluation, so the sign moved with the
+   evaluation, which is the one mechanism the deferral predicted. Build with
+   -DLMR_TABLE_OFF to get the coarse rule back for a comparison.
+   The table itself: The table is r(d, m) = 0.75 + ln(d) * ln(m) / 2.25,
    truncated to whole plies, and zero below depth 3 or the fourth legal move,
    which are the guards the coarse rule already carried.
    LMR_TABLE_INVARIANT fills the same table with the coarse rule instead, so the
    search has to come out bit-identical to the baseline: that separates the table
    plumbing from the numbers it carries. */
+#if !defined(LMR_TABLE_OFF) && !defined(LMR_TABLE)
+#define LMR_TABLE 1
+#endif
 #ifdef LMR_TABLE
 #include <math.h>
 #define LMR_MAXD 64
@@ -141,6 +149,13 @@ static _Atomic int g_main_score = 0;    /* and its score, for the helpers' windo
 #endif
 #define STOPPED (S.stopped || atomic_load_explicit(&g_stop, memory_order_relaxed))
 static int g_threads = 1;
+double g_thread_cpu[MAX_THREADS];   /* CPU seconds used by each thread in the last search */
+
+double thread_cpu_now(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t);
+    return t.tv_sec + t.tv_nsec / 1e9;
+}
 static uint64_t g_last_total_nodes = 0;   /* summed over every thread */
 static double g_last_elapsed = 0.0;
 static int g_quiet = 0;
@@ -300,6 +315,30 @@ static void sort_moves(Move *list, int *scores, int n) {
     }
 }
 
+
+#if defined(PICKBEST)
+#define PB_MAIN 1
+#define PB_Q 1
+#endif
+
+#if defined(PB_MAIN) || defined(PB_Q)
+/* Select the best remaining move on demand instead of sorting the whole list.
+   Same comparator and same order as sort_moves, so the move order is identical
+   by construction and the tree cannot change; the saving is that moves the
+   search never reaches are never ordered. */
+static void pick_next(Move *list, int *scores, int *idx, int n, int i) {
+    if (i >= n) return;
+    int best = i;
+    for (int j = i + 1; j < n; j++)
+        if (scores[j] > scores[best] || (scores[j] == scores[best] && idx[j] < idx[best])) best = j;
+    if (best != i) {
+        Move m = list[i]; list[i] = list[best]; list[best] = m;
+        int s = scores[i]; scores[i] = scores[best]; scores[best] = s;
+        int x = idx[i]; idx[i] = idx[best]; idx[best] = x;
+    }
+}
+#endif
+
 /* ---- primitive benchmarks for the node profile ----------------------------
    Each of these times one primitive over the same position set, so the share of
    a node it accounts for is calls per node times cost per call, both measured
@@ -439,10 +478,17 @@ static int quiesce(Position *p, int alpha, int beta, int ply) {
         if (list[i].promo) scores[cnt] += CVAL[list[i].promo] * 16;
         cnt++;
     }
+#ifndef PB_Q
     sort_moves(caps, scores, cnt);
+#endif
 
+    int cidx[MAX_MOVES];
+    for (int i = 0; i < cnt; i++) cidx[i] = i;
     int legal = 0;
     for (int i = 0; i < cnt; i++) {
+#ifdef PB_Q
+        pick_next(caps, scores, cidx, cnt, i);
+#endif
         Undo u;
         make_move(p, &caps[i], &u);
         if (in_check(p, p->side ^ 1)) { unmake_move(p, &caps[i], &u); continue; }
@@ -577,13 +623,20 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
     int scores[MAX_MOVES];
     int n = gen_moves(p, list);
     score_moves(p, list, scores, n, ttMove, ply);
+#ifndef PB_MAIN
     sort_moves(list, scores, n);
+#endif
 
+    int cidx[MAX_MOVES];
+    for (int i = 0; i < n; i++) cidx[i] = i;
     int best = -INF, legal = 0, origAlpha = alpha;
     Move bestMove;
     memset(&bestMove, 0, sizeof(bestMove));
 
     for (int i = 0; i < n; i++) {
+#ifdef PB_MAIN
+        pick_next(list, scores, cidx, n, i);
+#endif
 #ifdef FUTILITY
         /* futility: at a shallow node whose static score is far below alpha a
            quiet move cannot realistically lift it, so it is not searched. Tested
@@ -1005,6 +1058,7 @@ static void publish(int depth, int score, Move m) {
 
 static void *worker_main(void *arg) {
     Worker *w = (Worker *)arg;
+    double c0 = thread_cpu_now();
     ctx_bind(w->id);
     memset(&S, 0, sizeof(S));
     S.node_limit = w->nodes;
@@ -1062,6 +1116,7 @@ static void *worker_main(void *arg) {
             if (want > d) d = want - 1;   /* the loop's ++ takes it to want */
         }
     }
+    g_thread_cpu[w->id] = thread_cpu_now() - c0;
     return NULL;
 }
 
@@ -1081,6 +1136,7 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
     S.seldepth = 0;
     S.depth = 0;
     S.start = now_sec();
+    double c0_main = thread_cpu_now();
     S.keyCount = 0;
 #ifdef INSTRUMENT
     S.c_tt_probe = S.c_tt_hit = S.c_tt_cut = S.c_tt_order = 0;
@@ -1114,7 +1170,7 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
        the score went from 0.01 to 0.05, so neither was the whole fault and the
        rest is not diagnosed. Until it is, the Lazy SMP path stays the active
        one. Recorded in docs/root_split_negative.md. */
-    int split_mode = 0 && (g_threads > 1 && nmulti == 1);
+    int split_mode = (g_threads > 1 && nmulti == 1) && getenv("NO_SPLIT") == NULL;
 
     /* start the helper threads; the main thread keeps searching below */
     pthread_t tids[MAX_THREADS];
@@ -1164,41 +1220,57 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
             int a0 = (havePrev && prevScore > -MATE + 500 && prevScore < MATE - 500)
                      ? prevScore - 50 : -INF + 1;
             if (a0 < -INF + 1) a0 = -INF + 1;
-            atomic_store_explicit(&g_alpha, a0, memory_order_relaxed);
-            pthread_mutex_lock(&g_best_mu);
-            atomic_store_explicit(&g_best_score, -INF, memory_order_relaxed);
-            memset(&g_best_move, 0, sizeof(g_best_move));
-            pthread_mutex_unlock(&g_best_mu);
-            atomic_store_explicit(&g_iter_depth, d, memory_order_relaxed);
-            pthread_barrier_wait(&g_bar);
-            {
-                int sc = 0;
-                Move bm;
-                memset(&bm, 0, sizeof(bm));
-                g_tb[0].have = 0;
-                int a = atomic_load_explicit(&g_alpha, memory_order_relaxed);
-                if (!STOPPED && root_subset_search(p, d, a, INF - 1, &sc, &bm, 0, g_bar_n)) {
-                    g_tb[0].score = sc;
-                    g_tb[0].move = bm;
-                    g_tb[0].have = 1;
+            int bsc = -INF;
+            Move bmv;
+            memset(&bmv, 0, sizeof(bmv));
+            int any = 0, cut = 0;
+            /* The shared alpha starts narrow, like the single-threaded aspiration
+               window. A narrow window fails low for one of two reasons: the true
+               score is under it, or no move beat it. The single-threaded path
+               widens and searches the depth again. This one used to end the whole
+               search instead, so any depth whose score fell more than 50 cp below
+               the previous depth returned the shallower move with most of its
+               node budget unspent - a depth-2 move after 352 nodes on a 200,000
+               node budget, which is how a mate in one gets missed. One widening
+               retry at the full window, then the depth is finished either way. */
+            for (int attempt = 0; attempt < 2; attempt++) {
+                atomic_store_explicit(&g_alpha, a0, memory_order_relaxed);
+                pthread_mutex_lock(&g_best_mu);
+                atomic_store_explicit(&g_best_score, -INF, memory_order_relaxed);
+                memset(&g_best_move, 0, sizeof(g_best_move));
+                pthread_mutex_unlock(&g_best_mu);
+                atomic_store_explicit(&g_iter_depth, d, memory_order_relaxed);
+                pthread_barrier_wait(&g_bar);
+                {
+                    int sc = 0;
+                    Move bm;
+                    memset(&bm, 0, sizeof(bm));
+                    g_tb[0].have = 0;
+                    int a = atomic_load_explicit(&g_alpha, memory_order_relaxed);
+                    if (!STOPPED && root_subset_search(p, d, a, INF - 1, &sc, &bm, 0, g_bar_n)) {
+                        g_tb[0].score = sc;
+                        g_tb[0].move = bm;
+                        g_tb[0].have = 1;
+                    }
                 }
-            }
-            pthread_barrier_wait(&g_bar);
-            /* A cut iteration is abandoned, exactly as the single-threaded path
-               abandons it. Adopting the best move of a half-searched iteration
-               is what made the first split build lose 48 games of 50: the
-               shared alpha can be raised by a move whose search was interrupted,
-               so that move is not the best move at that depth. */
-            if (STOPPED || (S.time_limit > 0 && now_sec() - S.start > S.time_limit)) break;
-            {
-                int bsc;
-                Move bmv;
-                int any = 0;
+                pthread_barrier_wait(&g_bar);
+                /* A cut iteration is abandoned, exactly as the single-threaded
+                   path abandons it. Adopting the best move of a half-searched
+                   iteration is what made the first split build lose 48 games of
+                   50: the shared alpha can be raised by a move whose search was
+                   interrupted, so that move is not the best move at that depth. */
+                if (STOPPED || (S.time_limit > 0 && now_sec() - S.start > S.time_limit)) { cut = 1; break; }
                 pthread_mutex_lock(&g_best_mu);
                 bsc = atomic_load_explicit(&g_best_score, memory_order_relaxed);
                 bmv = g_best_move;
                 if (bsc > -INF && (bmv.from || bmv.to)) any = 1;
                 pthread_mutex_unlock(&g_best_mu);
+                if (any) break;
+                if (a0 <= -INF + 1) break;   /* already full window: nothing beat it */
+                a0 = -INF + 1;               /* fail low: widen, do not stop */
+            }
+            if (cut) break;
+            {
                 if (!any) break;
                 best = bmv;
                 score = bsc;
@@ -1341,6 +1413,7 @@ void search_go(Position *p, uint64_t nodes, double movetime, int maxdepth) {
     g_last_total_nodes = 0;
     for (int i = 0; i < g_threads; i++) g_last_total_nodes += states[i].nodes;
     g_last_elapsed = now_sec() - S.start;
+    g_thread_cpu[0] = thread_cpu_now() - c0_main;
     g_last_depth = S.depth;
 
     if (g_quiet) return;

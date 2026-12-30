@@ -91,3 +91,153 @@ percent of node time.
   the evaluation on.
 - `profc <fen> <ms>`: one real search, then every counter and the calls per node.
 - Profile counters inside the primitives, so no call site can be missed.
+
+## The 865 ns, attributed (29 December)
+
+The earlier split left 865 ns of a 1302 ns node unattributed. It is now
+attributed, and the first thing to record is that the machine changed: the same
+build and the same harness on this box read 580 ns per node over the same eight
+positions (597 through utilbench, 569 through smpbench, 580 through profc), so
+this machine is about 2.2 times faster than the one the 1302 came from. The
+percentages below transfer; the absolute nanoseconds do not.
+
+Hardware: AMD EPYC 9755, one core available, L2 1 MiB, L3 32 MiB, gcc -O3 with
+the shipped flags and the shipped net compiled in, single thread.
+
+### By component
+
+From a real search, one middlegame position, 3.1 seconds, depth 16, 4,153,383
+nodes, hash 128 MB, sampled with gprof on the same build:
+
+    eval proper (nn_layer2 + evaluate_nnue + nn_full)   35.2 %
+    NNUE accumulator (nnue_push + nnue_pop)             12.6 %
+    move ordering (sort_moves + score_moves)            14.1 %
+    move generation (gen_moves + add_pawn_move)         12.2 %
+    attack detection (square_attacked + in_check)        8.8 %
+    transposition table probe                            7.9 %
+    transposition table store                            1.1 %
+    make and unmake, excluding the accumulator           3.3 %
+    search control (quiesce + negamax frames)            4.8 %
+
+Nothing is left over. Two corrections to the old picture follow from it. The
+NNUE work in total, evaluation plus the incremental accumulator, is 47.8 percent
+of the node, and the accumulator was previously invisible because it is charged
+to make and unmake. And the evaluation is 35 percent because it is expensive per
+call, not because it is called often.
+
+### The table probe is a cache effect
+
+Hit rate 34.5 percent on average across six positions, ranging 23.5 to 41.3, at
+one probe per internal node. Cost per probe in a real search is 189 ns; cost per
+probe in the primitive benchmark is 4.3 ns. The gap is the cache: the benchmark
+probes a small hot table with sequential keys, the search probes 128 MB against
+a 32 MB L3. The old accounting used the benchmark number, which is why a
+component worth 8 percent of the node looked like noise.
+
+### Evaluation calls per node, reconciled
+
+An earlier note put the evaluation at 1.85 calls per node, from gprof's call
+column divided by the info line's node count. That was wrong. A counter inside
+the evaluation reads 0.885 calls per total node (range 0.883 to 0.946), and
+3.66 to 3.73 per internal node, with internal nodes 24 to 27 percent of all
+nodes. On the same -pg binary the internal counter reads 0.885 while gprof's
+column reports 1.85, so the column over-counts by a factor of about 2.1 here and
+cannot be used for ratios. The share follows: 0.885 x 226 ns = 200 ns of 580,
+which is 34.5 percent, matching gprof's 35.2 percent.
+
+The high per-internal-node figure is not duplication. Each internal node spawns
+about 2.7 quiescence children, and each of those evaluates once for its
+stand-pat.
+
+A within-node evaluation cache was considered and measured rather than argued:
+the same position, key for key, evaluated twice at the same ply happens on 2.1
+percent of evaluations (range 0.4 to 5.5), about 4 ns of a 580 ns node. The
+engine already evaluates below once per node, so a cache has nothing to remove.
+
+### What move ordering actually does
+
+A full insertion sort at every node, in four places, with no staging anywhere:
+the main search on the complete generated list, quiescence on a capture-only
+list, and the root on every iteration plus a re-sort of the previous iteration's
+persisted list.
+
+Counters over four positions at 400 ms: 0.41 sorts per total node, about 1.9 per
+internal node, mean list length 17.8 moves (17.3 to 22.6), and 58 to 63 percent
+of all sorts are the quiescence capture lists. Ordering is 13.5 percent of the
+node: score_moves 72 ns once per internal node, sort_moves 149 ns on the 0.41
+sorts.
+
+The scores are ordered by construction: table move 1<<24, captures 1<<21 plus
+MVV-LVA, promotions, killers 1<<20 and 1<<20-1, countermove 1<<20-2, quiets by
+history. So both killers rank below every capture, and a top-K cut at a node
+with K or more captures drops them, while the table move is safe.
+
+A pick-best selection with the same comparator produces exactly the same move
+order as the full sort, so node counts cannot change; only a K-limited list can
+change the tree.
+
+## Register blocking in the dense layer (29 December)
+
+`nn_layer2` was already AVX2 before this change: the inner loop issued one
+`vpmaddwd` per 16 int16 activations, and at 198.9 ns a call on this machine the
+kernel was sitting at the two-loads-per-cycle issue limit, one weight load and
+one activation load per 16 MACs. The activations were also copied to a stack
+buffer at entry and re-read from it once per output column, sixteen times over.
+
+The blocked form processes four output columns per pass, so one activation load
+serves four columns: five loads per 64 MACs instead of eight. The accumulation
+order per column is unchanged, which makes the result bit identical rather than
+merely close.
+
+    layer2 per call        198.9 ns  ->   91.0 ns   (2.19x)
+    evaluation per call    220.0 ns  ->  102.5 ns   (2.15x)
+    search, movetime 500   1,480,931 nps -> 1,764,326 nps   (+19.1 percent)
+
+Bit identical check: 20,000 depth-14 validation positions and 20,000 depth-5
+validation positions, scoring through the engine's own integer evaluation, every
+value equal between the blocked build and the unblocked one. Two of the six
+timing positions also reached one ply deeper in the same 500 ms.
+
+The unblocked path is kept behind `-DNN_LAYER2_BLOCK4_OFF`. The four-column
+width is a register-pressure limit rather than a tuning choice: four int32
+accumulators, one activation vector and four weight vectors use nine of the
+sixteen ymm registers, and the full sixteen columns do not fit.
+
+What this does not say: nothing here measures strength. The +19.1 percent is
+speed at a fixed wall clock, and whether it is worth Elo is the match's question.
+
+## The register-blocking match (29 December)
+
+2,000 games, 0.1 s a move, two threads a side, slice 2 openings, blocked
+against unblocked, both built from the same source and the same net (md5
+`874a713d95eceb3dacd93e69637635ca`) and differing only by
+`-DNN_LAYER2_BLOCK4_OFF`.
+
+    shard 0   400 games   +99 =235  -66
+    shard 1   400 games   +97 =232  -71
+    shard 2   400 games   +86 =253  -61
+    shard 3   400 games   +96 =229  -75
+    shard 4   400 games   +95 =231  -74
+    total   2,000 games  +473 =1180 -347
+
+Score 0.5315 for the blocked build. Modeled Elo +21.9, 1 sigma 7.8, 95 percent
+interval +6.7 to +37.2. LLR at H0 zero against H1 ten is +2.81, short of the
+2.944 bound, so the SPRT did not stop and this is the full 2,000 games rather
+than a stopping point.
+
+The draw rate is 59 percent, which is what two builds that differ only in speed
+should produce at this time control: the difference shows up as a small edge in
+positions that stay balanced, not as decisive wins.
+
+**Reading it against the threshold.** The point estimate clears the +10 bar and
+the interval does not: its lower bound is +6.7. So by the rule set before the
+run, this is not accepted. The honest statement is that the change measures
+positive and is consistent with the +15 to +17 that 19.1 percent speed models
+at, but 2,000 games at a 59 percent draw rate are not enough to place the lower
+bound above +10. About 4,000 games would halve the standard error and put the
+lower bound near +11 if the point estimate holds.
+
+Nodes and depth per move were not recorded per game in this run, so the fixed
+clock speed measurement stands as the speed evidence: 1,480,931 to 1,764,326
+nps at movetime 500, +19.1 percent, with two of six positions reaching one ply
+deeper.
