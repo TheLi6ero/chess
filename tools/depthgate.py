@@ -34,7 +34,7 @@ import time
 import chess
 import chess.engine
 
-DEFAULT_OPTIONS = {"Hash": 128, "Eval": "handcrafted", "SearchType": "alpha-beta"}
+DEFAULT_OPTIONS = {"Hash": 64, "Eval": "handcrafted", "SearchType": "alpha-beta"}
 
 
 def load_book(path, limit, seed):
