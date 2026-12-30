@@ -12,6 +12,10 @@ static int pst[7][64];      /* midgame tables, white's view */
 static int pst_king_eg[64];
 static int npm_start = 1;   /* non-pawn material at the start position, from VAL */
 
+#ifdef PAWNHASH
+static void pawn_hash_init(void);
+#endif
+
 static int sq_file(int sq) { return sq & 7; }
 static int sq_rank(int sq) { return sq >> 3; }
 static int cd(int sq) { return abs(2 * sq_file(sq) - 7) + abs(2 * sq_rank(sq) - 7); }
@@ -47,6 +51,9 @@ void eval_init(void) {
        the phase pinned at 256 until a whole piece was gone, so the endgame king
        table never engaged in normal play. */
     npm_start = 2 * (2 * VAL[KNIGHT] + 2 * VAL[BISHOP] + 2 * VAL[ROOK] + VAL[QUEEN]);
+#ifdef PAWNHASH
+    pawn_hash_init();
+#endif
 }
 
 static const int PASSED[8] = {0, 8, 14, 24, 40, 60, 85, 0};
@@ -212,6 +219,80 @@ const char *eval_feature_name(int i) {
     return (i >= 0 && i < NFEAT) ? n[i] : "?";
 }
 
+/* Pawn-structure cache. Doubled, isolated and passed are pure functions of where
+   the pawns are, and pawns move far less often than pieces do, so they are
+   cached on a key built from the pawns alone. The three terms are integer sums,
+   stored as integers and converted back exactly, so a hit returns the same bits
+   the inline computation produces rather than a value that merely rounds the
+   same way. -DPAWNHASH_OFF keeps the inline path for comparison, and
+   -DPAWNHASH_VERIFY computes both on every evaluation and aborts on a mismatch. */
+#ifdef PAWNHASH
+typedef struct {
+    uint64_t key;
+    int32_t doubled, isolated, passed;
+} PawnEntry;
+#define PAWN_BITS  14
+#define PAWN_SLOTS (1u << PAWN_BITS)
+#define PAWN_MASK  (PAWN_SLOTS - 1u)
+static __thread PawnEntry *pawn_tbl;
+#ifdef PAWNHASH_STATS
+unsigned long long g_pawn_hits = 0, g_pawn_misses = 0;
+#endif
+static uint64_t pawn_rand[2][64];
+static int pawn_rand_ready = 0;
+
+#ifdef PAWNHASH_STATS
+static void pawn_stats_at_exit(void) {
+    unsigned long long h = g_pawn_hits, m = g_pawn_misses;
+    fprintf(stderr, "PAWNHASH hits %llu misses %llu hit rate %.1f%%\n", h, m,
+            (h + m) ? 100.0 * h / (double)(h + m) : 0.0);
+}
+#endif
+
+static void pawn_hash_init(void) {
+    if (pawn_rand_ready) return;
+#ifdef PAWNHASH_STATS
+    atexit(pawn_stats_at_exit);
+#endif
+    uint64_t s = 0x9E3779B97F4A7C15ULL;
+    for (int c = 0; c < 2; c++)
+        for (int sq = 0; sq < 64; sq++) {
+            s ^= s << 13; s ^= s >> 7; s ^= s << 17;
+            pawn_rand[c][sq] = s;
+        }
+    pawn_rand_ready = 1;
+}
+
+/* The three pawn-structure terms, from pawn placement alone, as integers. */
+static void pawn_terms(const Position *p, int pawnCnt[2][8],
+                       int maxRank[2][8], int minRank[2][8],
+                       int *doubled, int *isolated, int *passed_sum) {
+    int dv = 0, iv = 0, pv = 0;
+    for (int c = 0; c < 2; c++) {
+        int sgn = (c == WHITE) ? 1 : -1;
+        for (int fl = 0; fl < 8; fl++) {
+            if (pawnCnt[c][fl] > 1) dv += sgn * (pawnCnt[c][fl] - 1);
+            if (pawnCnt[c][fl] && !(fl > 0 && pawnCnt[c][fl - 1]) && !(fl < 7 && pawnCnt[c][fl + 1]))
+                iv += sgn;
+        }
+        for (int sq = 0; sq < 64; sq++) {
+            int pc = p->board[sq];
+            if (PT(pc) != PAWN || PCCOL(pc) != c) continue;
+            int fl = sq_file(sq), r = sq_rank(sq);
+            int ok = 1;
+            for (int df = -1; df <= 1; df++) {
+                int nf = fl + df;
+                if (nf < 0 || nf > 7) continue;
+                if (c == WHITE) { if (maxRank[BLACK][nf] > r) ok = 0; }
+                else            { if (minRank[WHITE][nf] < r) ok = 0; }
+            }
+            if (ok) pv += sgn * PASSED[(c == WHITE) ? r : 7 - r];
+        }
+    }
+    *doubled = dv; *isolated = iv; *passed_sum = pv;
+}
+#endif
+
 /* Fills f[] with white-minus-black feature differences. */
 void eval_features(const Position *p, double *f) {
     for (int i = 0; i < NFEAT; i++) f[i] = 0.0;
@@ -233,6 +314,9 @@ void eval_features(const Position *p, double *f) {
     int ksShield[2] = {0, 0};
     int amAtt[2] = {0, 0};   /* amAtt[c]: weighted attack units by c into the enemy king zone */
     int rookSq[2][10], rookN[2] = {0, 0};
+#ifdef PAWNHASH
+    uint64_t pkey = 0;
+#endif
 
     for (int sq = 0; sq < 64; sq++) {
         int pc = p->board[sq];
@@ -257,6 +341,9 @@ void eval_features(const Position *p, double *f) {
         if (t == PAWN) {
             int fl = sq_file(sq), r = sq_rank(sq);
             pawnCnt[c][fl]++;
+#ifdef PAWNHASH
+            pkey ^= pawn_rand[c][sq];
+#endif
             if (KINGSAFE_W != 0) {
                 int kf = sq_file(p->king[c]), kr = sq_rank(p->king[c]);
                 int ahead = (c == WHITE) ? (r - kr) : (kr - r);
@@ -311,6 +398,42 @@ void eval_features(const Position *p, double *f) {
     if (bishops[WHITE] >= 2) f[F_BISHOPPAIR] += 1;
     if (bishops[BLACK] >= 2) f[F_BISHOPPAIR] -= 1;
 
+#ifdef PAWNHASH
+    {
+        int dv, iv, pv;
+        PawnEntry *e = 0;
+        if (pkey) {
+            if (!pawn_tbl) pawn_tbl = (PawnEntry *)calloc(PAWN_SLOTS, sizeof(PawnEntry));
+            if (pawn_tbl) e = &pawn_tbl[pkey & PAWN_MASK];
+        }
+        if (e && e->key == pkey) {
+#ifdef PAWNHASH_STATS
+            g_pawn_hits++;
+#endif
+            dv = e->doubled; iv = e->isolated; pv = e->passed;
+        } else {
+#ifdef PAWNHASH_STATS
+            g_pawn_misses++;
+#endif
+            pawn_terms(p, pawnCnt, maxRank, minRank, &dv, &iv, &pv);
+            if (e) { e->key = pkey; e->doubled = dv; e->isolated = iv; e->passed = pv; }
+        }
+#ifdef PAWNHASH_VERIFY
+        {
+            int dv2, iv2, pv2;
+            pawn_terms(p, pawnCnt, maxRank, minRank, &dv2, &iv2, &pv2);
+            if (dv != dv2 || iv != iv2 || pv != pv2) {
+                fprintf(stderr, "PAWNHASH MISMATCH doubled %d/%d isolated %d/%d passed %d/%d\n",
+                        dv, dv2, iv, iv2, pv, pv2);
+                abort();
+            }
+        }
+#endif
+        f[F_DOUBLED] = (double)dv;
+        f[F_ISOLATED] = (double)iv;
+        f[F_PASSED] = (double)pv;
+    }
+#else
     for (int c = 0; c < 2; c++) {
         double sgn = (c == WHITE) ? 1.0 : -1.0;
         for (int fl = 0; fl < 8; fl++) {
@@ -332,6 +455,7 @@ void eval_features(const Position *p, double *f) {
             if (passed) f[F_PASSED] += sgn * PASSED[(c == WHITE) ? r : 7 - r];
         }
     }
+#endif
 
     for (int c = 0; c < 2; c++) {
         double sgn = (c == WHITE) ? 1.0 : -1.0;

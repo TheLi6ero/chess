@@ -1853,3 +1853,21 @@ comparison above is the only evidence behind it.
 The strength kernels now configure our engine at 64 and leave Stockfish at 128,
 which is the value every prior match used, so the opponent is fixed and only our
 side moves.
+
+## 30 December: the pawn cache speeds the handcrafted evaluation, which is not the match path
+
+A pawn-structure cache is implemented behind `-DPAWNHASH` and proven
+tree-identical: 20,000 positions bit-identical across all 25 features and the
+final score, perft 5 identical at 4,865,609, fixed depth 10 over the ten gate
+positions identical at 6,516,920 in nodes, scores and PVs, and depth 11 over six
+positions identical at 7,675,054 nodes. It is 8.7 percent faster on the
+handcrafted evaluation (six alternating trials, mean ratio 0.9133, sd 0.0098)
+with an 89.1 percent hit rate inside a search.
+
+It does not touch match strength, and that is the point worth recording:
+matches run `Eval nnue`, the network path never calls `eval_features`, and a
+depth-12 search under `Eval nnue` registers zero hits and zero misses. The
+handcrafted evaluation is the engine's UCI default and the surface the feature
+weights are tuned against, so this is a speedup for that path only. It is left
+behind the flag, off, until the user decides whether the handcrafted path is
+worth keeping fast. Nothing about the match path changes either way.
