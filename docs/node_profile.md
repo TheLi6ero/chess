@@ -436,3 +436,64 @@ transposition table measured at 64 and 128 MB against a binary that shipped 16,
 and this cache, which is 8.7 percent on the handcrafted evaluation and zero on
 the network. The match manifests now carry the binary's own option defaults so
 the gap is visible in the record.
+
+## Slider attack detection over an occupancy bitboard (31 December)
+
+It is the default path now; `-DOCC_BB_OFF` restores the mailbox ray walks.
+`Position` carries an occupancy bitboard and
+piece bitboards, maintained alongside the mailbox in `make_move` and
+`unmake_move`; the mailbox stays the source of truth. `square_attacked` keeps
+its pawn, knight and king checks as they were and answers the sliders with
+precomputed attack tables indexed by the occupancy under a per-square mask: PEXT
+when the CPU reports BMI2, and the same tables indexed by a portable
+bit-compress when it does not, so the answer never depends on the CPU.
+
+`-DOCC_VERIFY` rebuilds both bitboards from `mailbox` after every make and every
+unmake and aborts on the first disagreement. That is the point of the phase
+rather than an extra: a wrong occupancy does not crash, it changes the tree.
+
+Identity, checked four ways:
+- `square_attacked` compared against the mailbox version over 20,000 positions,
+  all 64 squares, both colours: 2.56 million comparisons, identical.
+- perft 5 at 4,865,609 on the plain, the `-DOCC_BB` and the `-DOCC_VERIFY`
+  builds, with no occupancy mismatch reported across 4.9 million make and unmake
+  pairs, and none during real depth-12 searches.
+- fixed depth 10 over the ten gate positions: nodes, scores and PVs identical,
+  6,516,920 on both.
+- the evaluation over 20,000 positions: all 25 features and the final score
+  bit-identical.
+
+Speed, on the network path, which is the shipping path:
+
+    square_attacked, 3,948 positions, all 64 squares, 10.1 million calls
+        mailbox   38.08 / 38.02 / 38.22 ns a call
+        occupancy 11.99 / 11.94 / 12.06 ns a call
+        leapers only (sliders deleted)  6.02 / 5.96 / 6.06 ns a call
+
+    fixed depth 11 over six positions, six alternating trials, nodes identical
+    at 10,387,832:  0.9283 0.9356 0.9416 0.9344 0.9362 0.9405
+                    mean 0.9361, sd 0.0048
+
+    fixed depth 12 over six positions, three alternating pairs, nodes identical
+    at 22,139,299:  0.9423 0.9308 0.9390
+
+The portable path is tested rather than assumed: `-DOCC_NO_BMI2` forces it on a
+machine that has BMI2, and it gives the same 2.56 million comparisons, the same
+perft 5 and the same gate results, at 29.2 ns a call against the mailbox 38.1 and
+PEXT 12.3. So the fallback is still faster than the mailbox version on a CPU
+without BMI2, just much less so.
+
+So 6.4 percent at fixed depth with the tree unmoved, against the 3 percent
+acceptance line. The leaper checks are 6 ns of the remaining 12, which is why
+the earlier leaper-only tables were rejected: they were 16 percent of the
+function and the sliders were 84 percent.
+
+**Correction to the pre-implementation estimate.** The ceiling estimate that
+preceded this work read 28.6 ns for the full function and 5.3 ns for the
+leapers. Those figures came from a bench compiled against a stale copy of
+`chess.h` left in the scratch directory, which shadowed the real header and gave
+that program a different `Position` layout from the engine's. The corrected
+figures are 38.1 and 6.0. The ratios were close enough that the conclusion held,
+but the absolute numbers were about a quarter low, and the identity checks were
+never affected because they compare one build against another built the same
+way.

@@ -1891,3 +1891,42 @@ handcrafted evaluation and exactly zero on the network path that plays the
 matches. Every manifest now records the binary's own option defaults
 (`DEFAULTS_A` and `DEFAULTS_B`), so a measurement pinned to one value against a
 binary that ships another shows up as a diff instead of a surprise.
+
+## 31 December: slider attack detection over an occupancy bitboard, behind a flag
+
+`-DOCC_BB` adds an occupancy bitboard and piece bitboards to `Position`,
+maintained in `make_move` and `unmake_move` with the mailbox as the source of
+truth, and answers the slider part of `square_attacked` from precomputed attack
+tables indexed by PEXT where the CPU has BMI2 and by a portable bit-compress
+where it does not. `-DOCC_VERIFY` recomputes both bitboards from the mailbox
+after every make and unmake and aborts on a mismatch, because a wrong occupancy
+changes the tree silently rather than crashing.
+
+Proven identical four ways: 2.56 million `square_attacked` comparisons over
+20,000 positions agree with the mailbox version, perft 5 is 4,865,609 on the
+plain, flag and verify builds with no mismatch across 4.9 million make and
+unmake pairs, fixed depth 10 over the ten gate positions is identical in nodes,
+scores and PVs at 6,516,920, and the evaluation over 20,000 positions is
+bit-identical.
+
+It measures 6.4 percent at fixed depth 11 on the network path (mean ratio
+0.9361, sd 0.0048, six alternating trials, nodes identical at 10,387,832) and
+0.9349 at depth 12 (nodes identical at 22,139,299), against a 3 percent
+acceptance line. `square_attacked` itself falls from 38.1 to 12.0 ns a call.
+
+**It is the default** (`-DOCC_BB_OFF` restores the mailbox ray walks) and it
+ships without a match: an identical tree cannot change strength, so there is
+nothing for a match to measure. It carries no review flag for the same reason.
+BMI2 is used when the CPU reports it and the portable table index is kept and
+reachable through `-DOCC_NO_BMI2`, tested rather than assumed.
+
+The leaper-only tables were rejected before this on the same measurement that
+motivated this change: they are 16 percent of the function and the sliders were
+84 percent.
+
+The ceiling figures that came before the implementation were wrong and the
+correction is recorded with the result: they read 28.6 ns for the full function
+and 5.3 ns for the leapers, taken from a bench compiled against a stale
+`chess.h` in the scratch directory that shadowed the real header. The true values
+are 38.1 and 6.0. The ratios held, so the decision to skip the leapers and go for
+the sliders stood, but the absolute numbers were about a quarter low.
