@@ -497,3 +497,57 @@ figures are 38.1 and 6.0. The ratios were close enough that the conclusion held,
 but the absolute numbers were about a quarter low, and the identity checks were
 never affected because they compare one build against another built the same
 way.
+
+## Re-profile after register blocking, the 64 MB table, the pawn cache and sliders (31 December)
+
+The map had not been redrawn since attack detection was 26 percent of a node
+together with move generation, so it was measured again on the network path, in
+one session, with the current default build.
+
+Cost of one call of each primitive, eight positions, 200,000 iterations, two
+runs (the second within a tenth of a nanosecond except where shown):
+
+    gen_moves        131.3 / 131.4 ns      was 137.3 / 139.9
+    make + unmake     87.6 /  88.0 ns      was  84.5 /  86.4
+    order + sort      75.4 /  75.3 ns      was  85.9 /  88.0
+    tt probe           4.9 /   5.0 ns
+    tt store           7.5 /   7.7 ns
+    see                391 /   404 ns      (not reached in these searches: 0.000 a node)
+    in_check          11.4 /  11.4 ns      was  24.2 /  25.2
+    nnue evaluation  137.0 ns              handcrafted 233.1 ns
+
+Calls per node and the share of the node they account for, middlegame position
+`r2q1rk1/ppp2ppp/2npbn2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQR1K1 w - - 0 8` at
+0.4 s, 561.4 ns a node:
+
+    make + unmake   1.519 a node x  87.6 = 133.1 ns   23.7 %
+    nnue evaluation 0.894 a node x 137.0 = 122.5 ns   21.8 %
+    gen_moves       0.471 a node x 131.3 =  61.8 ns   11.0 %
+    in_check        2.905 a node x  11.4 =  33.1 ns    5.9 %
+    order + sort    0.170 a node x  75.4 =  12.8 ns    2.3 %
+    tt store        0.170 a node x   7.5 =   1.3 ns    0.2 %
+    tt probe        about one a node x 4.9 =  4.9 ns    0.9 %
+    attributed                                    369.5 ns   65.8 %
+    not attributed to a primitive                 191.9 ns   34.2 %
+
+Across four positions the node costs 547.7, 561.4, 690.5 and 492.0 ns against
+588.5, 609.4, 747.0 and 516.6 for the mailbox build, so 4.8 to 7.9 percent, and
+the call counts per node are the same to three decimals on both builds.
+
+What moved: attack detection is 33.1 ns a node where it was 70.2 (2.900 x 24.2),
+move generation is 7 ns a call cheaper because the castling legality test goes
+through the same tables, and ordering is 12 ns a call cheaper. Nothing else in
+the map changed.
+
+What the numbers say the next target is, rather than the old ordering:
+
+- The largest single item is the 34.2 percent that is not a primitive. It is the
+  search's own control flow, and it has never been broken down, so the next
+  useful step is a finer profile of it rather than another micro-optimization.
+- Of the primitives, make and unmake is the largest at 23.7 percent, and it
+  carries the NNUE accumulator push and pop.
+- The network evaluation is 21.8 percent.
+- Move generation is 11.0 percent, and it is the last place the mailbox board
+  costs real time; a bitboard generator is the change that would move it.
+- Attack detection, the bucket that started this week, is down to 5.9 percent and
+  is no longer a target.

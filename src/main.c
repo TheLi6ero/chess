@@ -102,7 +102,10 @@ static void uci_loop(void) {
         if (!strcmp(tok, "uci")) {
             printf("id name Baseline 0.2\n");
             printf("id author Instinct\n");
-            printf("option name Hash type spin default 16 min 1 max 512\n");
+#ifdef BUILD_STAMP
+            printf("info string build_stamp %s\n", BUILD_STAMP);
+#endif
+            printf("option name Hash type spin default 64 min 1 max 512\n");
             printf("option name Threads type spin default %d min 1 max 64\n", default_threads());
             printf("option name SearchType type combo default alpha-beta var alpha-beta var mcts\n");
             printf("option name Eval type combo default handcrafted var handcrafted var nnue\n");
@@ -975,7 +978,7 @@ int main(int argc, char **argv) {
             if (!strcmp(tok, "uci")) {
                 printf("id name Baseline-MCTS 0.1\nid author Instinct\n");
                 printf("option name SearchType type combo default mcts var alpha-beta var mcts\n");
-                printf("option name Hash type spin default 16 min 1 max 512\n");
+                printf("option name Hash type spin default 64 min 1 max 512\n");
             printf("option name Threads type spin default %d min 1 max 64\n", default_threads());
                 printf("uciok\n");
             } else if (!strcmp(tok, "isready")) {

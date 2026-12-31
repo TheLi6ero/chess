@@ -89,6 +89,19 @@ Speed on the network path: 6.4 percent at fixed depth 11 (mean ratio 0.9361, sd
 12.0 ns a call. No match was run because an identical tree cannot change
 strength. `-DOCC_BB_OFF` restores the previous path.
 
+## Measurement inputs, 31 December
+
+Every manifest now records the inputs a measurement was verified against, not
+only its flags and defaults: `IDENT_A` and `IDENT_B` carry the source stamp the
+binary reports in its `uci` reply, `BINARY_A sha256` and `BINARY_B sha256` carry
+the hash of the file that actually ran, and `tools/sprt.py` refuses to start when
+a binary's stamp does not match the source tree. `tools/build_guard.py --check`
+asks the compiler which headers each source includes and refuses any that resolve
+outside `src/`, and it flags copies of a project header sitting in a directory
+that also holds a `.c` file. That last arrangement is what made one round of
+numbers wrong: a bench in the scratch directory included the stale `chess.h` next
+to it instead of the real one.
+
 ## Quick check, king safety stage one, 150,000 nodes a move
 
 1000 games, baseline vs stage one, book 2moves_v1 first 500 openings, both
