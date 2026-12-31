@@ -476,6 +476,12 @@ Speed, on the network path, which is the shipping path:
     fixed depth 12 over six positions, three alternating pairs, nodes identical
     at 22,139,299:  0.9423 0.9308 0.9390
 
+The portable path is tested rather than assumed: `-DOCC_NO_BMI2` forces it on a
+machine that has BMI2, and it gives the same 2.56 million comparisons, the same
+perft 5 and the same gate results, at 29.2 ns a call against the mailbox 38.1 and
+PEXT 12.3. So the fallback is still faster than the mailbox version on a CPU
+without BMI2, just much less so.
+
 So 6.4 percent at fixed depth with the tree unmoved, against the 3 percent
 acceptance line. The leaper checks are 6 ns of the remaining 12, which is why
 the earlier leaper-only tables were rejected: they were 16 percent of the

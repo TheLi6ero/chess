@@ -28,6 +28,9 @@ static int bb_ready = 0;
 static int bb_bmi2 = 0;
 
 static int bb_cpu_bmi2(void) {
+#ifdef OCC_NO_BMI2
+    return 0;   /* force the portable path, so it can be tested on a CPU that has BMI2 */
+#endif
 #if defined(__x86_64__) || defined(__i386__)
     __builtin_cpu_init();
     return __builtin_cpu_supports("bmi2") ? 1 : 0;
