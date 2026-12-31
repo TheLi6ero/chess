@@ -103,7 +103,7 @@ static void uci_loop(void) {
             printf("id name Baseline 0.2\n");
             printf("id author Instinct\n");
 #ifdef BUILD_STAMP
-            printf("info string build_stamp %s\n", BUILD_STAMP);
+            printf("info string srcstamp %s\n", BUILD_STAMP);
 #endif
             printf("option name Hash type spin default 64 min 1 max 512\n");
             printf("option name Threads type spin default %d min 1 max 64\n", default_threads());

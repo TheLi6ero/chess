@@ -109,7 +109,7 @@ def binary_stamp(binary):
     except Exception:
         return None
     for line in p.stdout.splitlines():
-        if line.startswith("info string build_stamp "):
+        if line.startswith("info string srcstamp "):
             return line.split()[3].strip()
     return None
 
