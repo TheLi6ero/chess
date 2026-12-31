@@ -915,13 +915,20 @@ int main(int argc, char **argv) {
         search_go(&p, 0, ms / 1000.0, 0);
         unsigned long long nodes = search_last_total_nodes();
         double el = search_last_elapsed();
-        printf("PROFC nodes %llu gen %llu make %llu order %llu sort %llu evals %llu store %llu see %llu check %llu\n",
-               nodes, g_c_gen, g_c_make, g_c_score, g_c_sort, nn_eval_calls, g_c_store, g_c_see, g_c_check);
-        printf("PROFC per node gen %.3f make %.3f order %.3f evals %.3f store %.3f see %.3f check %.3f  ns_per_node %.1f\n",
+        uint64_t v[64];
+        search_counters(v);
+        printf("PROFC nodes %llu gen %llu make %llu order %llu sort %llu evals %llu store %llu see %llu check %llu timecheck %llu repetition %llu moveiter %llu nulltry %llu\n",
+               nodes, g_c_gen, g_c_make, g_c_score, g_c_sort, nn_eval_calls, g_c_store, g_c_see, g_c_check,
+               v[26], v[27], v[28], v[23]);
+        printf("PROFC per node gen %.3f make %.3f order %.3f evals %.3f store %.3f see %.3f check %.3f timecheck %.4f repetition %.3f moveiter %.3f nulltry %.3f  ns_per_node %.1f\n",
                nodes ? (double)g_c_gen / nodes : 0.0, nodes ? (double)g_c_make / nodes : 0.0,
                nodes ? (double)g_c_score / nodes : 0.0, nodes ? (double)nn_eval_calls / nodes : 0.0,
                nodes ? (double)g_c_store / nodes : 0.0, nodes ? (double)g_c_see / nodes : 0.0,
                nodes ? (double)g_c_check / nodes : 0.0,
+               nodes ? (double)v[26] / nodes : 0.0,
+               nodes ? (double)v[27] / nodes : 0.0,
+               nodes ? (double)v[28] / nodes : 0.0,
+               nodes ? (double)v[23] / nodes : 0.0,
                nodes && el > 0 ? el * 1e9 / nodes : 0.0);
         return 0;
     }

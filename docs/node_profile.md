@@ -551,3 +551,63 @@ What the numbers say the next target is, rather than the old ordering:
   costs real time; a bitboard generator is the change that would move it.
 - Attack detection, the bucket that started this week, is down to 5.9 percent and
   is no longer a target.
+
+## Where the unaccounted third actually goes (31 December)
+
+The components-times-calls arithmetic left 34.2 percent of the node unattributed.
+That was a bookkeeping artefact, not a hidden cost. Two measurements settle it.
+
+A sampled profile (`-pg`, four-second search, 2.97 s of samples, about 5.5
+million nodes) gives, as a share of samples:
+
+    nn_layer2            19.87 %     the network forward pass
+    nnue_push            18.86 %     the accumulator update inside make_move
+    sort_moves           12.46 %     ordering (see the caveat below)
+    gen_tactical         11.11 %
+    gen_moves             8.42 %
+    evaluate_nnue         3.70 %
+    score_moves           3.37 %
+    nn_full               3.37 %     the full rebuild, 5.3 percent of evaluations
+    square_attacked       3.03 %
+    make_move             2.69 %
+    unmake_move           2.69 %
+    quiesce               2.69 %
+    tt_probe              2.36 %
+    bb_slider_bmi2        2.02 %
+    add_pawn_move         1.01 %
+    in_check              0.67 %
+    negamax_inner         0.67 %
+
+Grouped: network evaluation 27 percent, the accumulator 19, move generation 20.5,
+ordering 15.8, attack detection 5.7, make and unmake proper 5.4, search control
+5.7. Attack detection agrees with the 5.9 percent the components method gave,
+which is what makes the rest of the profile credible.
+
+Caveat on the symbol attribution: `-O3` inlines the static functions, so a
+symbol can carry work that is not its own. `sort_moves` is the clear case. In
+this build it is only called at the root, because the two other call sites are
+compiled out by `PB_MAIN` and `PB_Q`, both of which are defined to 1; the profile
+nonetheless credits it with 2.56 million calls. Read that 12.46 percent as
+"ordering", not as "the root sort".
+
+Counters per node, from an instrumented build over four positions:
+
+    time check      0.0014      one per 724 nodes, already throttled by the
+                                `nodes & 1023` test, so the classic per-node
+                                clock read is not present
+    repetition      0.611 to 0.667
+    move iterations 1.34 to 1.38
+    null-move tries 0.013 to 0.014
+    in_check        3.15 to 5.01
+
+The accumulator is inside make and unmake, not beside it: `nnue_push` is the last
+call in `make_move` and `nnue_pop` the first in `unmake_move`, and the components
+bench sets `g_use_nnue = 1` so the pair it times carries them. Stubbing both
+calls measures the split directly: make and unmake costs 88.8 ns a pair with the
+accumulator and 14.7 ns without it, so 74.1 ns of the 88.8, 83 percent, is the
+accumulator. At 1.5 pairs a node that is about 111 ns of a 561.4 ns node.
+
+`nnue_push` does that work per perspective: a 512-byte copy of the 256-entry
+hidden layer into the next ply, then three to six vector passes of the same size
+for the moved piece, the captured piece and any promotion or castling rook, times
+two perspectives. Nothing there is wasteful; there is just a lot of it.

@@ -122,6 +122,7 @@ typedef struct {
     uint64_t c_qnodes, c_mnodes;
     uint64_t c_delta_skip, c_delta_skip_see_neg, c_see_skip, c_see_calls;
     uint64_t c_null_try, c_null_cut, c_research;
+    uint64_t c_timecheck, c_repetition, c_moveiter;
 #endif
 #ifdef FUT_PROBE
     /* probe only: cutoffs taken, and how many were wrong (the skipped subtree's
@@ -187,7 +188,7 @@ int search_last_depth(void) { return g_last_depth; }
 void search_init(void) {
     ctx_bind(0);
     memset(&S, 0, sizeof(S));
-    S.hash_mb = 16;
+    S.hash_mb = 64;
     tt_init(S.hash_mb);
     eval_init();
 #ifdef LMR_TABLE
@@ -209,6 +210,7 @@ void search_counters(uint64_t *v) {
     v[17]=S.c_qnodes; v[18]=S.c_mnodes;
     v[19]=S.c_delta_skip; v[20]=S.c_delta_skip_see_neg; v[21]=S.c_see_skip; v[22]=S.c_see_calls;
     v[23]=S.c_null_try; v[24]=S.c_null_cut; v[25]=S.c_research;
+    v[26]=S.c_timecheck; v[27]=S.c_repetition; v[28]=S.c_moveiter;
 #else
     for (int i = 0; i < 23; i++) v[i] = 0;
 #endif
@@ -227,6 +229,9 @@ void search_probe_report(void) {
 void search_stop(void) { atomic_store_explicit(&g_stop, 1, memory_order_relaxed); }
 
 static int check_limits(void) {
+#ifdef INSTRUMENT
+    CINC(S.c_timecheck);
+#endif
     if (S.node_limit && S.nodes >= S.node_limit) return 1;
     if (S.time_limit > 0 && now_sec() - S.start >= S.time_limit) return 1;
     return 0;
@@ -243,6 +248,9 @@ static int has_nonpawn(const Position *p, int side) {
 }
 
 static int is_repetition(const Position *p) {
+#ifdef INSTRUMENT
+    CINC(S.c_repetition);
+#endif
     int start = S.keyCount - 2;
     int limit = p->halfmove;
     for (int i = start; i >= 0 && (start - i) <= limit; i -= 2)
@@ -653,6 +661,9 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
     memset(&bestMove, 0, sizeof(bestMove));
 
     for (int i = 0; i < n; i++) {
+#ifdef INSTRUMENT
+        CINC(S.c_moveiter);
+#endif
 #ifdef PB_MAIN
         pick_next(list, scores, cidx, n, i);
 #endif
