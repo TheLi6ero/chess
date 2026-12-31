@@ -657,3 +657,41 @@ percent, and replacing it with two delta passes costs about 0.9 ns of that back.
 
 The same guard is the correct one if king buckets are ever turned on: rebuild only
 when the bucket actually changes, which is what the counter above measures.
+
+## Skipping the king-move accumulator rebuild (-DKING_DELTA, 31 December)
+
+`nnue_push` used to invalidate the moving side's accumulator on every king move,
+and `nn_ensure` then rebuilt it from scratch. With `NN_BUCKETS` at 1 the bucket is
+always zero and the feature row index never depends on the king square, so a king
+move is remove-one, add-one like any other move. `-DKING_DELTA` takes the delta
+path when the bucket is unchanged, and keeps the rebuild for the day king buckets
+are turned on: the guard compares `nn_bucket(persp, m->to)` against the bucket the
+accumulator was built with.
+
+Mechanism, counted over two depth-12 searches with `NNUE_STATS`:
+
+    middlegame   pushes 2,194,237   king moves 121,302   rebuilds 106,881 -> 0
+    castling     pushes 10,718,481  king moves 798,678   rebuilds 536,872 -> 0
+
+Identity, four ways:
+- `NNUE_CHECK`, which recomputes the accumulator from scratch and compares it
+  against the incremental one at every evaluation: 7,419,397 evaluations over
+  three depth-13 searches, zero mismatches, zero not-ready.
+- the network evaluation over 20,000 positions: identical scores.
+- perft 5: 4,865,609 on both builds.
+- fixed depth 10 over the ten gate positions: nodes, scores and PVs identical,
+  6,516,920 on both.
+
+Speed on the network path, alternating trials in one session, node counts
+identical on every run:
+
+    depth 11, six trials   0.9835 0.9887 0.9706 0.9846 0.9898 0.9744
+                           mean 0.9819, sd 0.0078
+    depth 12, three pairs  0.9875 0.9844 0.9812, mean 0.9844
+
+So 1.8 percent at depth 11 and 1.6 at depth 12, against the 3.1 percent the
+profile predicted. The prediction took `nn_full` at about 240 ns a call from the
+sampled profile and rebuilds at 0.073 a node; the measured gain of about 10 ns a
+node implies the rebuild is closer to 140 ns, or that fewer rebuilds land on the
+measured positions than on the profiled one. The direction and the mechanism are
+both confirmed; the size was overstated.

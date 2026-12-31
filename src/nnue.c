@@ -299,21 +299,37 @@ void nnue_push(const Move *m, const Undo *u) {
     }
     for (int persp = 0; persp < 2; persp++) {
         int16_t *dst = nn_acc[persp][nn_sp + 1];
-        /* the moving side's king changes that perspective's bucket, so its
-           accumulator is stale rather than patchable: mark it for rebuild */
-        if ((PT(pc) == KING && side == persp) || !nn_valid[persp][nn_sp]) {
 #ifdef NNUE_STATS
-            if (PT(pc) == KING && side == persp) {
-                g_nn_king_push++;
-                int nb = nn_bucket(persp, m->to);
-                int ob = nn_bkt[persp][nn_sp];
-                if (nb != ob) g_nn_king_bucket_change++;
-            }
+        if (PT(pc) == KING && side == persp) {
+            g_nn_king_push++;
+            if (nn_bucket(persp, m->to) != nn_bkt[persp][nn_sp]) g_nn_king_bucket_change++;
+        }
 #endif
+        /* A stale parent makes the child stale. Beyond that, a king move only
+           makes the accumulator stale when it changes the bucket the feature
+           rows are indexed by: with NN_BUCKETS at 1 the bucket never changes,
+           so a king move is remove-one, add-one like any other move and the
+           rebuild is wasted work. -DKING_DELTA turns it on; without the flag
+           the rebuild stays. */
+        if (!nn_valid[persp][nn_sp]) {
             nn_valid[persp][nn_sp + 1] = 0;
             nn_bkt[persp][nn_sp + 1] = 0;
             continue;
         }
+#ifdef KING_DELTA
+        if (PT(pc) == KING && side == persp &&
+            nn_bucket(persp, m->to) != nn_bkt[persp][nn_sp]) {
+            nn_valid[persp][nn_sp + 1] = 0;
+            nn_bkt[persp][nn_sp + 1] = 0;
+            continue;
+        }
+#else
+        if (PT(pc) == KING && side == persp) {
+            nn_valid[persp][nn_sp + 1] = 0;
+            nn_bkt[persp][nn_sp + 1] = 0;
+            continue;
+        }
+#endif
         int b = nn_bkt[persp][nn_sp];
         memcpy(dst, nn_acc[persp][nn_sp], sizeof(int16_t) * NN_H1);
         nn_add(dst, persp, pc, m->from, -1, b);
