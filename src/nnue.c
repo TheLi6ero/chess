@@ -46,6 +46,15 @@ static void nn_synth_init(void) {
     for (int i = 0; i < NN_H2; i++) { r = r * 1664525u + 1013904223u; nn_w3_syn[i] = (signed char)((int)((r >> 16) & 63) - 32); }
 }
 #elif defined(NNUE_V2)
+#ifdef NNUE_STATS
+unsigned long long g_nn_push_total = 0, g_nn_king_push = 0, g_nn_king_bucket_change = 0, g_nn_rebuild = 0;
+static int nn_stats_reg = 0;
+static void nnue_stats_at_exit(void) {
+    fprintf(stderr, "NNUE_STATS push %llu king %llu king_bucket_change %llu rebuild %llu\n",
+            g_nn_push_total, g_nn_king_push, g_nn_king_bucket_change, g_nn_rebuild);
+}
+#endif
+
 #include "nnue_weights_v2.h"
 #define NN_IN2 (NN_TWO_PERSP ? (2 * NN_H1) : NN_H1)
 #else
@@ -242,6 +251,9 @@ static void nn_ensure(const Position *p) {
     for (int persp = 0; persp < 2; persp++) {
         if (nn_valid[persp][nn_sp]) continue;
         int b = nn_bucket(persp, nn_ksq(p, persp));
+#ifdef NNUE_STATS
+        g_nn_rebuild++;
+#endif
         nn_full(persp, p, nn_acc[persp][nn_sp], b);
         nn_bkt[persp][nn_sp] = b;
         nn_valid[persp][nn_sp] = 1;
@@ -264,6 +276,10 @@ void nnue_sync(const Position *p) {
 
 void nnue_push(const Move *m, const Undo *u) {
     if (!nn_ready) return;
+#ifdef NNUE_STATS
+    if (!nn_stats_reg) { atexit(nnue_stats_at_exit); nn_stats_reg = 1; }
+    g_nn_push_total++;
+#endif
     if (nn_sp >= MAX_PLY) { nn_ready = 0; return; }
     int pc = u->moved;
     int side = PCCOL(pc);
@@ -286,6 +302,14 @@ void nnue_push(const Move *m, const Undo *u) {
         /* the moving side's king changes that perspective's bucket, so its
            accumulator is stale rather than patchable: mark it for rebuild */
         if ((PT(pc) == KING && side == persp) || !nn_valid[persp][nn_sp]) {
+#ifdef NNUE_STATS
+            if (PT(pc) == KING && side == persp) {
+                g_nn_king_push++;
+                int nb = nn_bucket(persp, m->to);
+                int ob = nn_bkt[persp][nn_sp];
+                if (nb != ob) g_nn_king_bucket_change++;
+            }
+#endif
             nn_valid[persp][nn_sp + 1] = 0;
             nn_bkt[persp][nn_sp + 1] = 0;
             continue;

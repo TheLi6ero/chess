@@ -611,3 +611,49 @@ accumulator. At 1.5 pairs a node that is about 111 ns of a 561.4 ns node.
 hidden layer into the next ply, then three to six vector passes of the same size
 for the moved piece, the captured piece and any promotion or castling rook, times
 two perspectives. Nothing there is wasteful; there is just a lot of it.
+
+## The NNUE accumulator, measured three ways (31 December)
+
+Before changing it, three questions, each answered by measurement rather than by
+reading the design notes.
+
+**Copy against delta.** `nnue_push` copies the 256-entry hidden layer into the
+next ply (512 bytes) and then applies the delta. Building a variant that skips
+one half at a time separates them, timing a make/unmake pair over the eight bench
+positions, 100,000 iterations:
+
+    full accumulator        87.5 ns a pair
+    copy skipped            41.0
+    delta skipped           46.4
+    push skipped entirely   14.8
+
+So the accumulator is 72.7 ns of the 87.5. The copy is about 31.6 ns of it
+(46.4 - 14.8) and the delta about 26.2 (41.0 - 14.8), with 14.9 ns of bookkeeping
+around them. The two halves are close, and an in-place update trades the copy for
+an equal-sized inverse delta on pop: it saves roughly 31.6 - 26.2 = 5.4 ns a pair,
+about 0.6 percent of a node. Not worth the change on its own.
+
+**Vectorisation.** It is already vectorised. `nnue_push` in the shipped network
+build contains 80 `vpaddw`/`vpsubw`, 80 `vpmovsxbw` and no scalar `addw` or
+`subw` at all, with `nn_add` inlined so there is no call inside the loop. There is
+nothing to gain here.
+
+**The king-move rebuild.** The code does rebuild. `nnue_push` marks the moving
+side's next accumulator invalid whenever the moving piece is a king, and
+`nn_ensure` then calls `nn_full` at the next evaluation. Counted over two
+depth-12 searches:
+
+    middlegame position   pushes 2,194,237  king moves 121,302 (5.53 %)  rebuilds 106,881
+    castling position     pushes 10,718,481 king moves 798,678 (7.45 %)  rebuilds 536,872
+    bucket changes        0 in both
+
+Zero, because `NN_BUCKETS` is 1: the bucket is masked to zero, so the feature row
+index does not depend on the king square and the encoding is the plain 768-feature
+piece-only net. A king move is remove-one, add-one, exactly like a quiet piece
+move, and the rebuild is unnecessary work. From the sampled profile, `nn_full` is
+3.37 percent of runtime at 417,232 calls, about 240 ns each; rebuilds run at about
+0.073 a node, so the rebuild is roughly 17.5 ns of a 561.4 ns node, about 3.1
+percent, and replacing it with two delta passes costs about 0.9 ns of that back.
+
+The same guard is the correct one if king buckets are ever turned on: rebuild only
+when the bucket actually changes, which is what the counter above measures.
