@@ -34,6 +34,14 @@ typedef struct {
     int fullmove;
     int king[2];
     uint64_t key;
+#ifdef OCC_BB
+    /* Occupancy and piece bitboards, kept in step with board[] by make_move and
+       unmake_move. The mailbox stays the source of truth: -DOCC_VERIFY rebuilds
+       these from board[] after every make and unmake and aborts on the first
+       disagreement, because a wrong occupancy is a silent tree change. */
+    uint64_t occ;
+    uint64_t bb[2][7];
+#endif
 } Position;
 
 typedef struct {

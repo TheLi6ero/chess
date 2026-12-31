@@ -11,6 +11,180 @@ static const int rookDir[4][2]   = {{1,0},{-1,0},{0,1},{0,-1}};
 
 static int on_board(int f, int r) { return f >= 0 && f < 8 && r >= 0 && r < 8; }
 
+/* ---- Bitboard occupancy and slider attack tables (-DOCC_BB) -------------
+   occ and bb[][] are maintained alongside board[] in make_move and
+   unmake_move. Slider attacks come from precomputed tables indexed by the
+   occupancy under a per-square mask: PEXT when the CPU reports BMI2, and the
+   same tables indexed by a portable bit-compress when it does not, so the
+   result never depends on the CPU. */
+#ifdef OCC_BB
+#include <immintrin.h>
+
+static uint64_t BB_BMASK[64], BB_RMASK[64];
+static const uint64_t *BB_BATT[64];
+static const uint64_t *BB_RATT[64];
+static uint64_t *bb_bpool, *bb_rpool;   /* sized exactly at init */
+static int bb_ready = 0;
+static int bb_bmi2 = 0;
+
+static int bb_cpu_bmi2(void) {
+#if defined(__x86_64__) || defined(__i386__)
+    __builtin_cpu_init();
+    return __builtin_cpu_supports("bmi2") ? 1 : 0;
+#else
+    return 0;
+#endif
+}
+
+/* Pack the bits of v selected by m down to the low end (portable PEXT). */
+static uint64_t bb_compress(uint64_t v, uint64_t m) {
+    uint64_t r = 0;
+    int b = 0;
+    while (m) {
+        uint64_t x = m & (~m + 1);
+        m ^= x;
+        if (v & x) r |= 1ULL << b;
+        b++;
+    }
+    return r;
+}
+
+/* Spread the low bits of idx over the bits of m (portable PDEP). */
+static uint64_t bb_deposit(uint64_t idx, uint64_t m) {
+    uint64_t r = 0;
+    int b = 0;
+    while (m) {
+        uint64_t x = m & (~m + 1);
+        m ^= x;
+        if (idx & (1ULL << b)) r |= x;
+        b++;
+    }
+    return r;
+}
+
+static uint64_t bb_ray_mask(int sq, const int dirs[4][2]) {
+    uint64_t a = 0;
+    int f = sq & 7, r = sq >> 3;
+    for (int i = 0; i < 4; i++) {
+        int nf = f, nr = r;
+        for (;;) {
+            nf += dirs[i][0];
+            nr += dirs[i][1];
+            if (!on_board(nf, nr)) break;
+            if (!on_board(nf + dirs[i][0], nr + dirs[i][1])) break; /* edge bit unneeded */
+            a |= 1ULL << (nr * 8 + nf);
+        }
+    }
+    return a;
+}
+
+static uint64_t bb_ray_attacks(int sq, uint64_t occ, const int dirs[4][2]) {
+    uint64_t a = 0;
+    int f = sq & 7, r = sq >> 3;
+    for (int i = 0; i < 4; i++) {
+        int nf = f, nr = r;
+        for (;;) {
+            nf += dirs[i][0];
+            nr += dirs[i][1];
+            if (!on_board(nf, nr)) break;
+            uint64_t b = 1ULL << (nr * 8 + nf);
+            a |= b;
+            if (occ & b) break;
+        }
+    }
+    return a;
+}
+
+static void bb_init(void) {
+    if (bb_ready) return;
+    bb_bmi2 = bb_cpu_bmi2();
+    /* The tables are sized from the masks rather than from the usual 5248 and
+       10240: those assume the classic masks that drop every edge square, and
+       this mask drops only the last square of each ray, which is the condition
+       the attack set actually depends on. */
+    size_t bn_total = 0, rn_total = 0;
+    for (int sq = 0; sq < 64; sq++) {
+        bn_total += (size_t)1 << __builtin_popcountll(bb_ray_mask(sq, bishopDir));
+        rn_total += (size_t)1 << __builtin_popcountll(bb_ray_mask(sq, rookDir));
+    }
+    bb_bpool = (uint64_t *)calloc(bn_total, sizeof(uint64_t));
+    bb_rpool = (uint64_t *)calloc(rn_total, sizeof(uint64_t));
+    if (!bb_bpool || !bb_rpool) { fprintf(stderr, "bb_init: out of memory\n"); abort(); }
+    uint64_t *bp = bb_bpool, *rp = bb_rpool;
+    for (int sq = 0; sq < 64; sq++) {
+        uint64_t bm = bb_ray_mask(sq, bishopDir), rm = bb_ray_mask(sq, rookDir);
+        BB_BMASK[sq] = bm;
+        BB_RMASK[sq] = rm;
+        int bn = __builtin_popcountll(bm), rn = __builtin_popcountll(rm);
+        BB_BATT[sq] = bp;
+        BB_RATT[sq] = rp;
+        for (uint64_t idx = 0; idx < (1ULL << bn); idx++)
+            bp[idx] = bb_ray_attacks(sq, bb_deposit(idx, bm), bishopDir);
+        bp += (1ULL << bn);
+        for (uint64_t idx = 0; idx < (1ULL << rn); idx++)
+            rp[idx] = bb_ray_attacks(sq, bb_deposit(idx, rm), rookDir);
+        rp += (1ULL << rn);
+    }
+    bb_ready = 1;
+}
+
+__attribute__((target("bmi2")))
+static int bb_slider_bmi2(const Position *p, int sq, int by) {
+    uint64_t occ = p->occ;
+    uint64_t bq = p->bb[by][BISHOP] | p->bb[by][QUEEN];
+    if (bq && (bq & BB_BATT[sq][_pext_u64(occ, BB_BMASK[sq])])) return 1;
+    uint64_t rq = p->bb[by][ROOK] | p->bb[by][QUEEN];
+    if (rq && (rq & BB_RATT[sq][_pext_u64(occ, BB_RMASK[sq])])) return 1;
+    return 0;
+}
+
+static int bb_slider_scan(const Position *p, int sq, int by) {
+    uint64_t occ = p->occ;
+    uint64_t bq = p->bb[by][BISHOP] | p->bb[by][QUEEN];
+    if (bq && (bq & BB_BATT[sq][bb_compress(occ, BB_BMASK[sq])])) return 1;
+    uint64_t rq = p->bb[by][ROOK] | p->bb[by][QUEEN];
+    if (rq && (rq & BB_RATT[sq][bb_compress(occ, BB_RMASK[sq])])) return 1;
+    return 0;
+}
+
+static inline uint64_t bb_bit(int sq) { return 1ULL << sq; }
+
+/* Rebuild occ and bb[][] from the mailbox. The mailbox is the source of truth. */
+static void occ_sync(Position *p) {
+    p->occ = 0;
+    for (int c = 0; c < 2; c++)
+        for (int t = 0; t < 7; t++) p->bb[c][t] = 0;
+    for (int sq = 0; sq < 64; sq++) {
+        int pc = p->board[sq];
+        if (!pc) continue;
+        p->occ |= bb_bit(sq);
+        p->bb[PCCOL(pc)][PT(pc)] |= bb_bit(sq);
+    }
+}
+
+#ifdef OCC_VERIFY
+static void occ_check(const Position *p, const char *where) {
+    Position q = *p;
+    occ_sync(&q);
+    int bad = (q.occ != p->occ);
+    for (int c = 0; c < 2 && !bad; c++)
+        for (int t = 0; t < 7 && !bad; t++)
+            if (q.bb[c][t] != p->bb[c][t]) bad = 1;
+    if (bad) {
+        fprintf(stderr, "OCC MISMATCH after %s: occ %016llx expected %016llx\n", where,
+                (unsigned long long)p->occ, (unsigned long long)q.occ);
+        for (int c = 0; c < 2; c++)
+            for (int t = 0; t < 7; t++)
+                if (q.bb[c][t] != p->bb[c][t])
+                    fprintf(stderr, "  bb[%d][%d] %016llx expected %016llx\n", c, t,
+                            (unsigned long long)p->bb[c][t], (unsigned long long)q.bb[c][t]);
+        abort();
+    }
+}
+#endif
+#endif /* OCC_BB */
+
+
 static int castle_mask[64];
 static void init_castle_mask(void) {
     for (int i = 0; i < 64; i++) castle_mask[i] = 15;
@@ -91,6 +265,9 @@ int pos_set_fen(Position *p, const char *fen) {
     if (hm) p->halfmove = atoi(hm);
     if (fm) p->fullmove = atoi(fm);
     p->key = pos_key(p);
+#ifdef OCC_BB
+    occ_sync(p);
+#endif
     return p->king[WHITE] >= 0 && p->king[BLACK] >= 0;
 }
 
@@ -129,6 +306,11 @@ int square_attacked(const Position *p, int sq, int by) {
         int nf = f + kingOff[i][0], nr = r + kingOff[i][1];
         if (on_board(nf, nr) && p->board[nr * 8 + nf] == PC(KING, by)) return 1;
     }
+#ifdef OCC_BB
+    (void)f; (void)r;
+    if (!bb_ready) bb_init();
+    return bb_bmi2 ? bb_slider_bmi2(p, sq, by) : bb_slider_scan(p, sq, by);
+#else
     for (int i = 0; i < 4; i++) {
         int nf = f, nr = r;
         for (;;) {
@@ -152,6 +334,7 @@ int square_attacked(const Position *p, int sq, int by) {
         }
     }
     return 0;
+#endif
 }
 
 int in_check(const Position *p, int color) {
@@ -186,11 +369,20 @@ void make_move(Position *p, const Move *m, Undo *u) {
     if (cap) {
         p->board[capSq] = EMPTY;
         k ^= zob_piece[cap][capSq];
+#ifdef OCC_BB
+        p->occ ^= bb_bit(capSq);
+        p->bb[PCCOL(cap)][PT(cap)] ^= bb_bit(capSq);
+#endif
     }
 
     int newpc = m->promo ? PC(m->promo, side) : pc;
     p->board[m->to] = newpc;
     p->board[m->from] = EMPTY;
+#ifdef OCC_BB
+    p->occ ^= bb_bit(m->from) ^ bb_bit(m->to);
+    p->bb[side][t] ^= bb_bit(m->from);
+    p->bb[side][PT(newpc)] ^= bb_bit(m->to);
+#endif
     k ^= zob_piece[pc][m->from];
     k ^= zob_piece[newpc][m->to];
 
@@ -205,6 +397,10 @@ void make_move(Position *p, const Move *m, Undo *u) {
         int rook = p->board[rookFrom];
         p->board[rookTo] = rook;
         p->board[rookFrom] = EMPTY;
+#ifdef OCC_BB
+        p->occ ^= bb_bit(rookFrom) ^ bb_bit(rookTo);
+        p->bb[side][ROOK] ^= bb_bit(rookFrom) ^ bb_bit(rookTo);
+#endif
         k ^= zob_piece[rook][rookFrom];
         k ^= zob_piece[rook][rookTo];
     }
@@ -221,6 +417,9 @@ void make_move(Position *p, const Move *m, Undo *u) {
     if (p->ep >= 0) k ^= zob_ep[p->ep & 7];
     k ^= zob_side;
     p->key = k;
+#ifdef OCC_VERIFY
+    occ_check(p, "make_move");
+#endif
     nnue_push(m, u);
 }
 
@@ -238,22 +437,46 @@ void unmake_move(Position *p, const Move *m, const Undo *u) {
 
     int pc = p->board[m->to];
     if (m->promo) pc = PC(PAWN, side);
+#ifdef OCC_BB
+    {
+        int was = p->board[m->to];
+        p->occ ^= bb_bit(m->from) ^ bb_bit(m->to);
+        p->bb[side][PT(was)] ^= bb_bit(m->to);
+        p->bb[side][PT(pc)] ^= bb_bit(m->from);
+    }
+#endif
     p->board[m->from] = pc;
     p->board[m->to] = EMPTY;
 
     if (m->flags & FLAG_CASTLE) {
+        int rookFrom = -1, rookTo = -1;
         switch (m->to) {
-            case 6:  p->board[7]  = p->board[5];  p->board[5]  = EMPTY; break;
-            case 2:  p->board[0]  = p->board[3];  p->board[3]  = EMPTY; break;
-            case 62: p->board[63] = p->board[61]; p->board[61] = EMPTY; break;
-            case 58: p->board[56] = p->board[59]; p->board[59] = EMPTY; break;
+            case 6:  rookFrom = 7;  rookTo = 5;  break;
+            case 2:  rookFrom = 0;  rookTo = 3;  break;
+            case 62: rookFrom = 63; rookTo = 61; break;
+            case 58: rookFrom = 56; rookTo = 59; break;
+        }
+        if (rookFrom >= 0) {
+            p->board[rookFrom] = p->board[rookTo];
+            p->board[rookTo] = EMPTY;
+#ifdef OCC_BB
+            p->occ ^= bb_bit(rookFrom) ^ bb_bit(rookTo);
+            p->bb[side][ROOK] ^= bb_bit(rookFrom) ^ bb_bit(rookTo);
+#endif
         }
     }
     if (u->captured) {
         int capSq = m->to;
         if (m->flags & FLAG_EP) capSq = (side == WHITE) ? m->to - 8 : m->to + 8;
         p->board[capSq] = u->captured;
+#ifdef OCC_BB
+        p->occ ^= bb_bit(capSq);
+        p->bb[PCCOL(u->captured)][PT(u->captured)] ^= bb_bit(capSq);
+#endif
     }
+#ifdef OCC_VERIFY
+    occ_check(p, "unmake_move");
+#endif
 }
 
 void make_null(Position *p, Undo *u) {
