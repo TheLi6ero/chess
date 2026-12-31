@@ -66,6 +66,29 @@ Every manifest written from here records the binary's own option defaults
 value the binary does not ship is the same fault as a missing flag, and it has
 now cost four investigations in two days.
 
+## Slider attack detection over occupancy bitboards, 31 December
+
+`square_attacked` answers the slider part from precomputed attack tables indexed
+by the occupancy under a per-square mask: PEXT where the CPU has BMI2, the same
+tables through a portable bit-compress where it does not. The occupancy and piece
+bitboards are maintained beside the mailbox in `make_move` and `unmake_move`, and
+`-DOCC_VERIFY` rebuilds them from the mailbox after every make and unmake and
+aborts on a mismatch.
+
+Tree-identical, proven four ways: 2,560,000 `square_attacked` comparisons over
+20,000 positions agree with the mailbox version, perft 5 is 4,865,609 on the
+plain, the default and the verify builds with no occupancy mismatch across 4.9
+million make and unmake pairs, fixed depth 10 over the ten gate positions is
+identical in nodes, scores and PVs at 6,516,920, and the evaluation over 20,000
+positions is bit-identical. The portable path is proven the same way by forcing
+it with `-DOCC_NO_BMI2`.
+
+Speed on the network path: 6.4 percent at fixed depth 11 (mean ratio 0.9361, sd
+0.0048, six alternating trials, nodes identical at 10,387,832), 0.9349 at depth
+12 with nodes identical at 22,139,299, and `square_attacked` itself from 38.1 to
+12.0 ns a call. No match was run because an identical tree cannot change
+strength. `-DOCC_BB_OFF` restores the previous path.
+
 ## Quick check, king safety stage one, 150,000 nodes a move
 
 1000 games, baseline vs stage one, book 2moves_v1 first 500 openings, both

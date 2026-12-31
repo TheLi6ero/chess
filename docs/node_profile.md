@@ -439,7 +439,8 @@ the gap is visible in the record.
 
 ## Slider attack detection over an occupancy bitboard (31 December)
 
-Behind `-DOCC_BB`, off by default. `Position` carries an occupancy bitboard and
+It is the default path now; `-DOCC_BB_OFF` restores the mailbox ray walks.
+`Position` carries an occupancy bitboard and
 piece bitboards, maintained alongside the mailbox in `make_move` and
 `unmake_move`; the mailbox stays the source of truth. `square_attacked` keeps
 its pawn, knight and king checks as they were and answers the sliders with

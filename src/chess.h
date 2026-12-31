@@ -3,6 +3,15 @@
 
 #include <stdint.h>
 
+/* Slider attack detection over occupancy bitboards is the default path.
+   -DOCC_BB_OFF restores the mailbox ray walks. -DOCC_VERIFY rebuilds the
+   bitboards from the mailbox after every make and unmake and aborts on a
+   mismatch; -DOCC_NO_BMI2 forces the portable table index on a CPU that has
+   BMI2, so the fallback can be tested rather than assumed. */
+#if !defined(OCC_BB_OFF) && !defined(OCC_BB)
+#define OCC_BB
+#endif
+
 #define WHITE 0
 #define BLACK 1
 

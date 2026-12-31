@@ -1914,7 +1914,19 @@ It measures 6.4 percent at fixed depth 11 on the network path (mean ratio
 0.9349 at depth 12 (nodes identical at 22,139,299), against a 3 percent
 acceptance line. `square_attacked` itself falls from 38.1 to 12.0 ns a call.
 
-It is not adopted yet and nothing is merged: it stays behind the flag until the
-user decides. The leaper-only tables were rejected before this on the same
-measurement that motivated this change: they are 16 percent of the function and
-the sliders were 84 percent.
+**It is the default** (`-DOCC_BB_OFF` restores the mailbox ray walks) and it
+ships without a match: an identical tree cannot change strength, so there is
+nothing for a match to measure. It carries no review flag for the same reason.
+BMI2 is used when the CPU reports it and the portable table index is kept and
+reachable through `-DOCC_NO_BMI2`, tested rather than assumed.
+
+The leaper-only tables were rejected before this on the same measurement that
+motivated this change: they are 16 percent of the function and the sliders were
+84 percent.
+
+The ceiling figures that came before the implementation were wrong and the
+correction is recorded with the result: they read 28.6 ns for the full function
+and 5.3 ns for the leapers, taken from a bench compiled against a stale
+`chess.h` in the scratch directory that shadowed the real header. The true values
+are 38.1 and 6.0. The ratios held, so the decision to skip the leapers and go for
+the sliders stood, but the absolute numbers were about a quarter low.
