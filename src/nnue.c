@@ -309,14 +309,14 @@ void nnue_push(const Move *m, const Undo *u) {
            makes the accumulator stale when it changes the bucket the feature
            rows are indexed by: with NN_BUCKETS at 1 the bucket never changes,
            so a king move is remove-one, add-one like any other move and the
-           rebuild is wasted work. -DKING_DELTA turns it on; without the flag
-           the rebuild stays. */
+           rebuild is wasted work. This is the default path; -DNO_KING_REBUILD
+           restores the rebuild. */
         if (!nn_valid[persp][nn_sp]) {
             nn_valid[persp][nn_sp + 1] = 0;
             nn_bkt[persp][nn_sp + 1] = 0;
             continue;
         }
-#ifdef KING_DELTA
+#ifndef NO_KING_REBUILD
         if (PT(pc) == KING && side == persp &&
             nn_bucket(persp, m->to) != nn_bkt[persp][nn_sp]) {
             nn_valid[persp][nn_sp + 1] = 0;

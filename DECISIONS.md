@@ -1959,3 +1959,32 @@ What exists now:
 The rule this completes, after the shipping-path rule: a measurement records
 what it was built from, what it ran, and what it was configured with. State that
 is assumed rather than verified is how all five faults got through.
+
+## 1 January: the king-move accumulator rebuild is skipped by default
+
+`nnue_push` invalidated the moving side's accumulator on every king move and
+`nn_ensure` rebuilt it at the next evaluation. With `NN_BUCKETS` at 1 the feature
+row index never depends on the king square, so a king move is remove-one,
+add-one, and the rebuild was wasted work. It is skipped unless the bucket actually
+changes, which keeps the guard correct if king buckets are ever turned on.
+`-DNO_KING_REBUILD` restores the old behaviour.
+
+Tree-identical, proven four ways: `NNUE_CHECK` recomputed the accumulator from
+scratch and compared it against the incremental one at every evaluation, 7,419,397
+evaluations over three depth-13 searches with zero mismatches and zero not-ready;
+the network evaluation over 20,000 positions is identical; perft 5 is 4,865,609 on
+both builds; fixed depth 10 over the ten gate positions is identical in nodes,
+scores and PVs at 6,516,920. Rebuilds fall from 106,881 and 536,872 to zero on the
+two measured positions, with push counts and king-move counts unchanged.
+
+Speed on the network path, node counts identical: 1.8 percent at depth 11 (mean
+ratio 0.9819, sd 0.0078, six alternating trials) and 1.6 percent at depth 12
+(0.9844 over three pairs). The profile had predicted 3.1 percent, taking `nn_full`
+at about 240 ns a call; the measured gain of about 10 ns a node implies the
+rebuild is nearer 140 ns. It ships without a match, because an identical tree
+cannot change strength.
+
+**The rule this produced.** A profile has to be taken on the same workload as the
+measurement, not on one position, or the counter has to be split so that per-call
+cost and call count are visible separately. The 3.1 percent came from one
+position's rebuild rate applied to six different positions.

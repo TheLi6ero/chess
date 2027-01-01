@@ -102,6 +102,21 @@ that also holds a `.c` file. That last arrangement is what made one round of
 numbers wrong: a bench in the scratch directory included the stale `chess.h` next
 to it instead of the real one.
 
+## King-move accumulator rebuild skipped, 1 January
+
+`nnue_push` no longer invalidates the moving side's accumulator on a king move
+unless the bucket changes, which at `NN_BUCKETS` 1 is never, so a king move is
+remove-one add-one like any other and the rebuild was wasted. `-DNO_KING_REBUILD`
+restores it.
+
+Tree-identical four ways: NNUE_CHECK compared the incremental accumulator against
+a from-scratch rebuild at 7,419,397 evaluations with zero mismatches, the network
+evaluation over 20,000 positions is identical, perft 5 is 4,865,609 on both, and
+fixed depth 10 over the ten gate positions is identical at 6,516,920. Rebuilds
+fall from 106,881 and 536,872 to zero. Speed on the network path with identical
+nodes: 1.8 percent at depth 11 (mean 0.9819, sd 0.0078) and 1.6 at depth 12. No
+match was run, because an identical tree cannot change strength.
+
 ## Quick check, king safety stage one, 150,000 nodes a move
 
 1000 games, baseline vs stage one, book 2moves_v1 first 500 openings, both

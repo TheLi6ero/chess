@@ -658,15 +658,15 @@ percent, and replacing it with two delta passes costs about 0.9 ns of that back.
 The same guard is the correct one if king buckets are ever turned on: rebuild only
 when the bucket actually changes, which is what the counter above measures.
 
-## Skipping the king-move accumulator rebuild (-DKING_DELTA, 31 December)
+## Skipping the king-move accumulator rebuild (31 December, default since 1 January)
 
 `nnue_push` used to invalidate the moving side's accumulator on every king move,
 and `nn_ensure` then rebuilt it from scratch. With `NN_BUCKETS` at 1 the bucket is
 always zero and the feature row index never depends on the king square, so a king
-move is remove-one, add-one like any other move. `-DKING_DELTA` takes the delta
-path when the bucket is unchanged, and keeps the rebuild for the day king buckets
-are turned on: the guard compares `nn_bucket(persp, m->to)` against the bucket the
-accumulator was built with.
+move is remove-one, add-one like any other move. The delta path is the
+default now; `-DNO_KING_REBUILD` restores the rebuild. The guard compares
+`nn_bucket(persp, m->to)` against the bucket the accumulator was built with, so it
+keeps doing the right thing the day king buckets are turned on.
 
 Mechanism, counted over two depth-12 searches with `NNUE_STATS`:
 
