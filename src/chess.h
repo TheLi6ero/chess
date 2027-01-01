@@ -78,6 +78,7 @@ int gen_moves(const Position *p, Move *list);
 int gen_tactical(const Position *p, Move *list);
 /* profile counters: one increment per call, search and bench alike */
 extern unsigned long long g_c_gen, g_c_make, g_c_score, g_c_sort, g_c_store, g_c_see, g_c_check;
+extern unsigned long long g_c_gen_full, g_c_gen_tac, g_c_gen_moves;
 int see(Position *p, int to);         /* attack tables, every capture legality-tested */
 int see_approx(Position *p, int to);  /* attack tables, no legality test at all */
 int see_replay(Position *p, int to);  /* replay through the move generator, exact */

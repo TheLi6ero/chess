@@ -695,3 +695,53 @@ sampled profile and rebuilds at 0.073 a node; the measured gain of about 10 ns a
 node implies the rebuild is closer to 140 ns, or that fewer rebuilds land on the
 measured positions than on the profiled one. The direction and the mechanism are
 both confirmed; the size was overstated.
+
+## Breaking down move generation (1 January)
+
+The sampled profile puts move generation at about 20.5 percent of a node, the
+largest remaining bucket. Broken into its parts, with the instrument named for
+each number, because they do not all agree.
+
+**Counts, fixed depth 12, three positions** (instrumented build, so the tree is
+identical and the counts are exact):
+
+    middlegame   gen_moves 0.206 a node, gen_tactical 0.270, moves emitted 8.40,
+                 illegal moves 0.321 main + 0.171 quiescence = 0.492,
+                 moves tried 1.427, make_move calls 2.335
+    castling     gen_moves 0.221, gen_tactical 0.217, emitted 10.55,
+                 illegal 0.927 + 0.518 = 1.445, tried 2.033, makes 4.316
+    queenless    gen_moves 0.170, gen_tactical 0.190, emitted 7.58,
+                 illegal 0.184 + 0.061 = 0.245, tried 1.471, makes 2.497
+
+**Cost of one call, two instruments.** Repeating one position 200,000 times, so
+everything is hot: `gen_moves` 131.3 / 130.5 / 129.9 ns and `gen_tactical`
+108.9 / 109.2 / 110.2. Over 3,948 different positions, so the working set is real:
+`gen_moves` 348.5 / 347.5 / 346.6 and `gen_tactical` 314.8 / 319.0 / 314.9. The
+sampled profile taken inside a real search implies about 230 and 220 ns a call.
+The hot figure is a cache artefact and should not be used for a share; the sampled
+profile is the one measured on the workload, which is the rule above.
+
+**The split, using the sampled profile for the share and the hot bench for
+within-call proportions:**
+
+    generation, scan and per-piece control   18 to 19 % of a node
+    encoding, the 16-byte move writes         1.5 to 2.5 %  (15.5 ns of a 131 ns
+                                              gen_moves call, 6.0 of a 109 ns
+                                              gen_tactical call, hot)
+    legality, moves made then rejected        8.7 %         (0.492 rejects a node
+                                              at about 99 ns each: make, unmake and
+                                              the in_check test, with the NNUE
+                                              accumulator inside the make)
+    legality, the in_check test itself        2.9 %         (1.427 tried moves a
+                                              node at 11.4 ns)
+
+So generation is roughly 20 percent and legality is roughly 11.6 percent of the
+node on top of it, and about 21 percent of all make_move calls are spent on moves
+that are immediately rejected as illegal. That last number is the one worth
+acting on: a fifth of the make and unmake work, including the accumulator work
+inside it, is thrown away.
+
+Two targets follow, and they are different work. The scan is the bitboard
+question. Legality is cheaper than that: most rejected moves are not king moves
+and most pieces are not pinned, so a pin and check pre-test before the make would
+skip most of the 0.492.

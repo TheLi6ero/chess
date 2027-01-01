@@ -123,6 +123,7 @@ typedef struct {
     uint64_t c_delta_skip, c_delta_skip_see_neg, c_see_skip, c_see_calls;
     uint64_t c_null_try, c_null_cut, c_research;
     uint64_t c_timecheck, c_repetition, c_moveiter;
+    uint64_t c_illegal_main, c_illegal_q;
 #endif
 #ifdef FUT_PROBE
     /* probe only: cutoffs taken, and how many were wrong (the skipped subtree's
@@ -211,6 +212,7 @@ void search_counters(uint64_t *v) {
     v[19]=S.c_delta_skip; v[20]=S.c_delta_skip_see_neg; v[21]=S.c_see_skip; v[22]=S.c_see_calls;
     v[23]=S.c_null_try; v[24]=S.c_null_cut; v[25]=S.c_research;
     v[26]=S.c_timecheck; v[27]=S.c_repetition; v[28]=S.c_moveiter;
+    v[29]=S.c_illegal_main; v[30]=S.c_illegal_q;
 #else
     for (int i = 0; i < 23; i++) v[i] = 0;
 #endif
@@ -518,7 +520,13 @@ static int quiesce(Position *p, int alpha, int beta, int ply) {
 #ifdef TT_PREFETCH
         tt_prefetch(p->key);
 #endif
-        if (in_check(p, p->side ^ 1)) { unmake_move(p, &caps[i], &u); continue; }
+        if (in_check(p, p->side ^ 1)) {
+#ifdef INSTRUMENT
+            CINC(S.c_illegal_q);
+#endif
+            unmake_move(p, &caps[i], &u);
+            continue;
+        }
         legal++;
         int sc = -quiesce(p, -beta, -alpha, ply + 1);
         unmake_move(p, &caps[i], &u);
@@ -692,7 +700,13 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
            recursion setup give the line time to arrive before its probe */
         tt_prefetch(p->key);
 #endif
-        if (in_check(p, p->side ^ 1)) { unmake_move(p, &list[i], &u); continue; }
+        if (in_check(p, p->side ^ 1)) {
+#ifdef INSTRUMENT
+            CINC(S.c_illegal_main);
+#endif
+            unmake_move(p, &list[i], &u);
+            continue;
+        }
         legal++;
 #ifdef CHK_EXT
         /* A move that gives check is the one the opponent must answer, and the

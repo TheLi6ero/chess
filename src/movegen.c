@@ -26,9 +26,14 @@ static void add_pawn_move(Move *list, int *n, int from, int to, int flags, int p
 }
 
 unsigned long long g_c_gen = 0, g_c_make = 0, g_c_score = 0, g_c_sort = 0;
+/* gen_moves and gen_tactical share g_c_gen; these split it, and count how many
+   moves the generators actually emit, so a per-call cost and a per-node count
+   stay separate. */
+unsigned long long g_c_gen_full = 0, g_c_gen_tac = 0, g_c_gen_moves = 0;
 
 int gen_moves(const Position *p, Move *list) {
     g_c_gen++;
+    g_c_gen_full++;
     int n = 0;
     int side = p->side, opp = side ^ 1;
 
@@ -129,6 +134,7 @@ int gen_moves(const Position *p, Move *list) {
             !square_attacked(p, 60, WHITE) && !square_attacked(p, 59, WHITE) && !square_attacked(p, 58, WHITE))
             add(list, &n, 60, 58, 0, FLAG_CASTLE);
     }
+    g_c_gen_moves += (unsigned long long)n;
     return n;
 }
 
@@ -138,6 +144,7 @@ int gen_moves(const Position *p, Move *list) {
    and filtering afterwards. */
 int gen_tactical(const Position *p, Move *list) {
     g_c_gen++;
+    g_c_gen_tac++;
     int n = 0;
     int side = p->side, opp = side ^ 1;
 
@@ -213,6 +220,7 @@ int gen_tactical(const Position *p, Move *list) {
         }
     }
 
+    g_c_gen_moves += (unsigned long long)n;
     return n;
 }
 
