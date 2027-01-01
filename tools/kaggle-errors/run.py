@@ -38,6 +38,21 @@ def find_one(pattern, files=True):
     return sorted(hits)[0] if hits else None
 
 
+def src_stamp(srcdir):
+    """The same stamp tools/build_guard.py computes: sha256 over the relative
+    path and content of every .c and .h under src/, so the binary can say which
+    source it came from and the run can refuse a dataset that carries another.
+    Takes the src directory itself, so it does not depend on how the dataset
+    happens to be mounted."""
+    names = sorted(f for f in os.listdir(srcdir) if f.endswith(('.c', '.h')))
+    h = hashlib.sha256()
+    for f in names:
+        h.update(('src/' + f).encode())
+        h.update(b'\0')
+        h.update(hashlib.sha256(open(os.path.join(srcdir, f), 'rb').read()).digest())
+    return h.hexdigest(), len(names)
+
+
 def phase_of(board):
     """Opening, middlegame or endgame from material and move count."""
     if board.ply() < 24:
@@ -101,20 +116,43 @@ def main():
     import chess.pgn
     from concurrent.futures import ThreadPoolExecutor
 
-    src = find_one('**/src_new/chess.h')
+    # Several datasets carry a src_new of their own, and the first one found is
+    # not necessarily the source this run is supposed to measure: the stamp check
+    # below caught exactly that. SRC_HINT names the dataset to take the source
+    # from, and the stamp is the backstop if the hint ever goes stale.
+    hint = os.environ.get('SRC_HINT', '')
+    src = find_one('**/%s/**/chess.h' % hint) if hint else None
+    src = (src or find_one('**/src_new/chess.h') or find_one('**/new/src/chess.h')
+           or find_one('**/src/chess.h'))
     d = os.path.dirname(src)
     eng = os.path.join(TMP, 'engine_nnue')
     os.makedirs(TMP, exist_ok=True)
     files = [os.path.join(d, f) for f in ('book.c', 'board.c', 'movegen.c', 'hash.c', 'tt.c',
                                           'eval.c', 'see.c', 'search.c', 'mcts.c', 'nnue.c', 'main.c')]
+    st, nsrc = src_stamp(d)
+    log('SOURCE dir %s, %d files, stamp %s' % (d, nsrc, st))
     cmd = ['gcc', '-O3', '-std=gnu11', '-pthread', '-DTAPER_WEIGHTS', '-DTAPER_PAWNSTRUCT',
-           '-DTAPER_END_ORIG', '-DFUTILITY', '-mavx2', '-mfma', '-DNNUE_V2', '-DNNUE_AVX2',
+           '-DTAPER_END_ORIG', '-DFUTILITY', '-DBUILD_STAMP="%s"' % st,
+           '-mavx2', '-mfma', '-DNNUE_V2', '-DNNUE_AVX2',
            '-o', eng] + files + ['-lm']
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode != 0:
         sys.exit('build failed: %s' % (r.stderr or '')[-600:])
 
     eng_md5 = hashlib.md5(open(eng, 'rb').read()).hexdigest()
+    # which source this binary was built from, from the binary itself
+    srcstamp = ''
+    try:
+        q = subprocess.run([eng], input='uci\nquit\n', capture_output=True, text=True, timeout=60)
+        for line in q.stdout.splitlines():
+            if line.startswith('info string srcstamp'):
+                srcstamp = line.split()[-1]
+    except Exception:
+        pass
+    expect = os.environ.get('EXPECT_STAMP', '')
+    log('SRCSTAMP %s%s' % (srcstamp, '' if not expect else (' expected %s %s' % (expect, 'OK' if srcstamp == expect else 'MISMATCH'))))
+    if expect and srcstamp != expect:
+        sys.exit('source stamp mismatch: the dataset does not carry the source this run is supposed to measure')
     net = find_one('**/net_d5.txt')
     net_md5 = hashlib.md5(open(net, 'rb').read()).hexdigest() if net else ''
     log('engine md5 %s, net md5 %s' % (eng_md5, net_md5))
@@ -172,7 +210,12 @@ def main():
                 all_moves.append(mv.move.uci())
                 is_ours = (mover is ours)
                 if is_ours:
-                    moves.append({'fen_before': board.fen(), 'uci': mv.move.uci(),
+                    # idx is the move's position in the game's move list; ply is the
+                    # board's absolute ply, which is not the same thing when the
+                    # opening FEN starts at move 4, and using it as an index was
+                    # an IndexError the first run hit.
+                    moves.append({'idx': len(all_moves) - 1,
+                                  'fen_before': board.fen(), 'uci': mv.move.uci(),
                                   'san': board.san(mv.move), 'ply': board.ply(),
                                   'move_number': board.fullmove_number,
                                   'phase': phase_of(board)})
@@ -184,6 +227,39 @@ def main():
             else:
                 result = '1/2-1/2'
                 ours_won = None
+            # Material at every ply and the first quiet point after each of our
+            # moves. A quiet point is a position where the move just played was
+            # not a capture or a promotion and the side to move is not in check,
+            # so the balance there is not about to change by force. The delta is
+            # what the error cost in pawns, measured from the error position to
+            # that quiet point; a game that ends before one exists is marked.
+            VAL = {1: 1, 2: 3, 3: 3, 4: 5, 5: 9}
+            def balance(bd):
+                w = sum(VAL.get(pc.piece_type, 0) for pc in bd.piece_map().values() if pc.color)
+                bl = sum(VAL.get(pc.piece_type, 0) for pc in bd.piece_map().values() if not pc.color)
+                return (w - bl) if our_white else (bl - w)
+            rb = chess.Board(fen)
+            mats, caps, chks = [], [], []
+            for u in all_moves:
+                mats.append(balance(rb))
+                mv = chess.Move.from_uci(u)
+                caps.append(bool(rb.is_capture(mv)) or mv.promotion is not None)
+                rb.push(mv)
+                chks.append(rb.is_check())
+            mats.append(balance(rb))
+            for m in moves:
+                pl = m['idx']
+                m['mat_at_error'] = mats[pl]
+                q = pl + 1
+                while q < len(all_moves) and (caps[q - 1] or chks[q - 1]):
+                    q += 1
+                m['quiet_ply'] = q if q < len(all_moves) else None
+                m['mat_next_quiet'] = mats[q] if q < len(all_moves) else mats[-1]
+                m['mat_delta'] = m['mat_at_error'] - m['mat_next_quiet']
+                m['quiet_found'] = q < len(all_moves)
+                m['game_result'] = result
+                m['ours_won'] = ours_won
+                m['game_plies'] = board.ply()
             return {'id': gid, 'opening': fen, 'our_white': our_white, 'moves': moves,
                     'all_moves': all_moves,
                     'result': result, 'ours_won': ours_won, 'plies': board.ply()}
@@ -255,7 +331,11 @@ def main():
                     move_number=m['move_number'], screen_depth=SCREEN_DEPTH,
                     phase=m['phase'], fen=fen, uci=uci, san=m['san'], best_uci=best,
                     before=sgn * before, after=sgn * after,
-                    drop=sgn * (before - after), best_drop=(sgn * (before - after) if best == uci else None))
+                    drop=sgn * (before - after), best_drop=(sgn * (before - after) if best == uci else None),
+                    mat_at_error=m.get('mat_at_error'), mat_next_quiet=m.get('mat_next_quiet'),
+                    mat_delta=m.get('mat_delta'), quiet_found=m.get('quiet_found'),
+                    quiet_ply=m.get('quiet_ply'), game_result=m.get('game_result'),
+                    ours_won=m.get('ours_won'), game_plies=m.get('game_plies'))
 
     with ThreadPoolExecutor(max_workers=WORKERS) as tp:
         screened = list(tp.map(judge, positions))
@@ -325,6 +405,18 @@ def main():
                                       for g in games if g['our_white']) / max(1, sum(1 for g in games if g['our_white'])),
                    score_as_black=sum((1.0 if g['ours_won'] else 0.5 if g['ours_won'] is None else 0.0)
                                       for g in games if not g['our_white']) / max(1, sum(1 for g in games if not g['our_white'])))
+    # the split he asked for: errors that cost material and still did not lose
+    # the game, against errors that cost material and the game with it
+    def bucket(s):
+        if s.get('mat_delta') is None or s['mat_delta'] <= 0:
+            return 'no_material_cost'
+        return 'material_cost_survived' if s.get('ours_won') is not False else 'material_cost_lost_game'
+    b = {}
+    for s in errors:
+        k = bucket(s)
+        b[k] = b.get(k, 0) + 1
+    summary['material_split'] = b
+    summary['errors_with_quiet_point'] = sum(1 for s in errors if s.get('quiet_found'))
     json.dump(summary, open(os.path.join(WORK, 'summary_lane%d_round%d.json' % (LANE, ROUND)), 'w'), indent=1)
     log('SUMMARY %s' % json.dumps(summary))
     log('ROUND %d LANE %d DONE' % (ROUND, LANE))
