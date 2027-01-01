@@ -26,9 +26,22 @@ static void add_pawn_move(Move *list, int *n, int from, int to, int flags, int p
 }
 
 unsigned long long g_c_gen = 0, g_c_make = 0, g_c_score = 0, g_c_sort = 0;
+/* gen_moves and gen_tactical share g_c_gen; these split it, and count how many
+   moves the generators actually emit, so a per-call cost and a per-node count
+   stay separate. */
+unsigned long long g_c_gen_full = 0, g_c_gen_tac = 0, g_c_gen_moves = 0;
+/* These three count inside the generators, so they are compiled out of a release
+   build: a per-call increment in the hottest function is a cost the release line
+   should not carry. `make instrument` and profc read them. */
+#ifdef INSTRUMENT
+#define GINC(x) ((x)++)
+#else
+#define GINC(x) ((void)0)
+#endif
 
 int gen_moves(const Position *p, Move *list) {
     g_c_gen++;
+    GINC(g_c_gen_full);
     int n = 0;
     int side = p->side, opp = side ^ 1;
 
@@ -129,6 +142,7 @@ int gen_moves(const Position *p, Move *list) {
             !square_attacked(p, 60, WHITE) && !square_attacked(p, 59, WHITE) && !square_attacked(p, 58, WHITE))
             add(list, &n, 60, 58, 0, FLAG_CASTLE);
     }
+    g_c_gen_moves += (unsigned long long)n;
     return n;
 }
 
@@ -138,6 +152,7 @@ int gen_moves(const Position *p, Move *list) {
    and filtering afterwards. */
 int gen_tactical(const Position *p, Move *list) {
     g_c_gen++;
+    GINC(g_c_gen_tac);
     int n = 0;
     int side = p->side, opp = side ^ 1;
 
@@ -213,6 +228,7 @@ int gen_tactical(const Position *p, Move *list) {
         }
     }
 
+    g_c_gen_moves += (unsigned long long)n;
     return n;
 }
 
@@ -246,3 +262,29 @@ uint64_t perft(Position *p, int depth) {
     }
     return nodes;
 }
+
+#ifdef LEGAL_PRETEST
+/* The same walk with the legality pre-test in place of the make-and-test. A
+   pre-test that is wrong in either direction changes the count, so equal counts
+   at depth 5 are a differential over every position the walk reaches. */
+uint64_t perft_pre(Position *p, int depth) {
+    if (depth == 0) return 1;
+    Move list[MAX_MOVES];
+    Undo u;
+    int side = p->side;
+    int inChk = in_check(p, side);
+    Pretest pt;
+    if (!inChk) pretest_init(p, &pt);
+    int n = gen_moves(p, list);
+    uint64_t nodes = 0;
+    for (int i = 0; i < n; i++) {
+        int pre = pretest_move(p, &list[i], inChk, &pt);
+        if (pre == PRETEST_ILLEGAL) continue;
+        make_move(p, &list[i], &u);
+        int bad = (pre == PRETEST_UNDECIDED) && in_check(p, side);
+        if (!bad) nodes += (depth == 1) ? 1 : perft_pre(p, depth - 1);
+        unmake_move(p, &list[i], &u);
+    }
+    return nodes;
+}
+#endif

@@ -1988,3 +1988,56 @@ cannot change strength.
 measurement, not on one position, or the counter has to be split so that per-call
 cost and call count are visible separately. The 3.1 percent came from one
 position's rebuild rate applied to six different positions.
+
+
+## Legality pre-test (king-safety branch, not released)
+
+The make-then-test loop pays a make, an in_check and an unmake for every
+pseudo-legal move it rejects. The pre-test decides a move without making it, in
+two levels: the side to move's pins (a king-ray scan; a pinned piece may only
+move along the line through the king and the pinner), and the post-make in_check
+exemption (a move the pre-test proves legal cannot expose the king, so the test
+is skipped). King moves are decided by an attacked-destination test on the
+occupancy without the king. In check, en passant and castling are left to
+make-and-test.
+
+Identity, three ways. The perft suite passes every position. The ten gate
+positions at depth 10 give 6,516,920 nodes with identical scores and PVs. A
+3,000-position differential (full FENs, depth 3) walks 101,697,186 nodes both
+ways with 97,160 moves judged and 0 disagreements; a build with
+-DLEGAL_PRETEST_VERIFY, which runs make-and-test beside the pre-test and aborts
+on the first disagreement, is clean at gate depth 12.
+
+The named edge cases, each checked against `divide` (make-and-test) move for
+move: en passant with a pinned-looking pawn (both the rank pin and the diagonal
+case where only the captured pawn blocks); double check, where only king moves
+survive; castling through an attacked square; a pinned rook capturing the rook
+pinning it; and a king stepping into a knight, bishop or rook attack.
+
+**The number, and why it is not the number the arithmetic predicted.** Speed on
+the network path, node counts identical, six positions, depth 11, alternating:
+pins alone 1.0093 (0.9 percent slower), full 0.9898 in one run and 0.9840 in a
+longer one, so about 1 to 1.6 percent faster. The arithmetic had predicted 8 to
+11 percent from 0.32 illegal make/unmake pairs a node at 190 ns each.
+
+The pre-test's own counters say why: outside check it rejects 0.004 to 0.012
+moves a node, not 0.32. The reference's illegal rejections are 0.16 to 1.45 a
+node, but the side to move is in check at only 2.3 to 8.3 percent of nodes, and
+those nodes carry many moves each, most of them illegal. Level 2 deliberately
+leaves in-check nodes alone, so the 8.7 percent legality-reject share sits
+almost entirely where this change does not reach. What is left is the in_check
+call itself, 0.8 to 0.95 a node at about 11 ns, against a pin scan of about the
+same cost.
+
+**The rule this produced.** A cost attributed by a profile to a mechanism has to
+be checked against that mechanism's own count before an estimate is built on it.
+"Legality rejects 8.7 percent" was true and still did not describe the nodes the
+fix could touch.
+
+**Release addendum (2 Jan).** The move-generation counters and the pre-test's own
+counters increment inside the per-move path, so they are compiled out of a release
+build (`-DINSTRUMENT` turns them back on, and `make instrument` builds them). The
+shipping comparison is therefore against `main` itself, not against the
+instrumented branch tip: depth 11, six positions, alternating, node counts
+identical, ratio 0.9786 (sd 0.0027 over three pairs), so 2.1 percent faster than
+`main`. The flag is `-DLEGAL_PRETEST_OFF`, which restores make-and-test.

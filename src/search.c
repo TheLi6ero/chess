@@ -123,6 +123,7 @@ typedef struct {
     uint64_t c_delta_skip, c_delta_skip_see_neg, c_see_skip, c_see_calls;
     uint64_t c_null_try, c_null_cut, c_research;
     uint64_t c_timecheck, c_repetition, c_moveiter;
+    uint64_t c_illegal_main, c_illegal_q;
 #endif
 #ifdef FUT_PROBE
     /* probe only: cutoffs taken, and how many were wrong (the skipped subtree's
@@ -211,8 +212,12 @@ void search_counters(uint64_t *v) {
     v[19]=S.c_delta_skip; v[20]=S.c_delta_skip_see_neg; v[21]=S.c_see_skip; v[22]=S.c_see_calls;
     v[23]=S.c_null_try; v[24]=S.c_null_cut; v[25]=S.c_research;
     v[26]=S.c_timecheck; v[27]=S.c_repetition; v[28]=S.c_moveiter;
+    v[29]=S.c_illegal_main; v[30]=S.c_illegal_q;
 #else
-    for (int i = 0; i < 23; i++) v[i] = 0;
+    for (int i = 0; i < 40; i++) v[i] = 0;
+#endif
+#ifdef LEGAL_PRETEST
+    v[31]=g_c_pre_legal; v[32]=g_c_pre_illegal; v[33]=g_c_pre_undec; v[34]=g_c_inchk_node;
 #endif
 }
 void search_probe_report(void) {
@@ -428,6 +433,72 @@ void bench_prims(const Position *p, int iters, double *gen, double *mu, double *
     g_use_nnue = saved_nnue;
 }
 
+#ifdef LEGAL_PRETEST
+#ifdef INSTRUMENT
+#define PRE_CQ (&S.c_illegal_q)
+#define PRE_CM (&S.c_illegal_main)
+#else
+static uint64_t pre_cill_dummy;
+#define PRE_CQ (&pre_cill_dummy)
+#define PRE_CM (&pre_cill_dummy)
+#endif
+/* Make one generated move unless the pre-test already knows it is illegal.
+   Returns 1 when the move is on the board and legal, 0 when it was rejected and
+   nothing is left to undo. `cill` is the counter the make-then-test path bumps,
+   so the totals stay comparable with a -DLEGAL_PRETEST_OFF build. */
+static int pre_accept(Position *p, const Move *m, int inChk, const Pretest *pt,
+                      Undo *u, uint64_t *cill) {
+    (void)cill;
+    int pre = pretest_move(p, m, inChk, pt);
+    if (pre == PRETEST_ILLEGAL) {
+        PINC(g_c_pre_illegal);
+        CINC(*cill);
+#ifdef LEGAL_PRETEST_VERIFY
+        {
+            Undo v;
+            make_move(p, m, &v);
+            int bad = in_check(p, p->side ^ 1);
+            unmake_move(p, m, &v);
+            if (!bad) {
+                fprintf(stderr, "PRETEST MISMATCH: rejected a legal move %d-%d\n", m->from, m->to);
+                abort();
+            }
+        }
+#endif
+        return 0;
+    }
+    make_move(p, m, u);
+#ifdef TT_PREFETCH
+    tt_prefetch(p->key);
+#endif
+    if (pre == PRETEST_LEGAL) {
+        PINC(g_c_pre_legal);
+#if defined(LEGAL_PRETEST_NO_SKIP)
+        /* level 2 off: the pre-test still rejects, but the post-make test stays */
+        if (in_check(p, p->side ^ 1)) {
+            CINC(*cill);
+            unmake_move(p, m, u);
+            return 0;
+        }
+#endif
+#ifdef LEGAL_PRETEST_VERIFY
+        if (in_check(p, p->side ^ 1)) {
+            fprintf(stderr, "PRETEST MISMATCH: accepted an illegal move %d-%d\n", m->from, m->to);
+            abort();
+        }
+#endif
+        return 1;
+    }
+    PINC(g_c_pre_undec);
+    if (in_check(p, p->side ^ 1)) {
+        CINC(*cill);
+        unmake_move(p, m, u);
+        return 0;
+    }
+    return 1;
+}
+#endif
+
 static int quiesce(Position *p, int alpha, int beta, int ply) {
     if ((S.nodes & 1023) == 0 && check_limits()) S.stopped = 1;
     if (STOPPED) return 0;
@@ -437,6 +508,7 @@ static int quiesce(Position *p, int alpha, int beta, int ply) {
     if (ply >= MAX_PLY - 2) return evaluate(p);
 
     int inChk = in_check(p, p->side);
+    if (inChk) PINC(g_c_inchk_node);
     int best;
     Move list[MAX_MOVES];
     int n, cnt = 0;
@@ -508,17 +580,31 @@ static int quiesce(Position *p, int alpha, int beta, int ply) {
 
     int cidx[MAX_MOVES];
     for (int i = 0; i < cnt; i++) cidx[i] = i;
+#ifdef LEGAL_PRETEST
+    Pretest pt;
+    if (cnt && !inChk) pretest_init(p, &pt);
+#endif
     int legal = 0;
     for (int i = 0; i < cnt; i++) {
 #ifdef PB_Q
         pick_next(caps, scores, cidx, cnt, i);
 #endif
         Undo u;
+#ifdef LEGAL_PRETEST
+        if (!pre_accept(p, &caps[i], inChk, &pt, &u, PRE_CQ)) continue;
+#else
         make_move(p, &caps[i], &u);
 #ifdef TT_PREFETCH
         tt_prefetch(p->key);
 #endif
-        if (in_check(p, p->side ^ 1)) { unmake_move(p, &caps[i], &u); continue; }
+        if (in_check(p, p->side ^ 1)) {
+#ifdef INSTRUMENT
+            CINC(S.c_illegal_q);
+#endif
+            unmake_move(p, &caps[i], &u);
+            continue;
+        }
+#endif
         legal++;
         int sc = -quiesce(p, -beta, -alpha, ply + 1);
         unmake_move(p, &caps[i], &u);
@@ -562,6 +648,7 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
     }
 
     int inChk = in_check(p, p->side);
+    if (inChk) PINC(g_c_inchk_node);
     if (inChk && depth < 8) depth++;
 
     if (depth <= 0) return quiesce(p, alpha, beta, ply);
@@ -656,6 +743,10 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
 
     int cidx[MAX_MOVES];
     for (int i = 0; i < n; i++) cidx[i] = i;
+#ifdef LEGAL_PRETEST
+    Pretest pt;
+    if (n && !inChk) pretest_init(p, &pt);
+#endif
     int best = -INF, legal = 0, origAlpha = alpha;
     Move bestMove;
     memset(&bestMove, 0, sizeof(bestMove));
@@ -686,13 +777,23 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
 #endif
 #endif
         Undo u;
+#ifdef LEGAL_PRETEST
+        if (!pre_accept(p, &list[i], inChk, &pt, &u, PRE_CM)) continue;
+#else
         make_move(p, &list[i], &u);
 #ifdef TT_PREFETCH
         /* the child's key is known now, and the legality check plus the
            recursion setup give the line time to arrive before its probe */
         tt_prefetch(p->key);
 #endif
-        if (in_check(p, p->side ^ 1)) { unmake_move(p, &list[i], &u); continue; }
+        if (in_check(p, p->side ^ 1)) {
+#ifdef INSTRUMENT
+            CINC(S.c_illegal_main);
+#endif
+            unmake_move(p, &list[i], &u);
+            continue;
+        }
+#endif
         legal++;
 #ifdef CHK_EXT
         /* A move that gives check is the one the opponent must answer, and the

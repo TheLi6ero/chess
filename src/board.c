@@ -11,6 +11,13 @@ static const int rookDir[4][2]   = {{1,0},{-1,0},{0,1},{0,-1}};
 
 static int on_board(int f, int r) { return f >= 0 && f < 8 && r >= 0 && r < 8; }
 
+/* The eight king directions, and whether walking one raises the square index.
+   Shared by the pin scan and the ray table it indexes. */
+static const int pre_dir[8][2] = {{1,0},{-1,0},{0,1},{0,-1},{1,1},{1,-1},{-1,1},{-1,-1}};
+/* Square index is rank * 8 + file with a1 = 0, so a step of +1 file and -1 rank
+   moves the index down by 7: E, N, NE and NW raise it, W, S, SE and SW lower it. */
+static const int pre_inc[8]    = {1, 0, 1, 0, 1, 0, 1, 0};
+
 /* ---- Bitboard occupancy and slider attack tables (-DOCC_BB) -------------
    occ and bb[][] are maintained alongside board[] in make_move and
    unmake_move. Slider attacks come from precomputed tables indexed by the
@@ -21,6 +28,10 @@ static int on_board(int f, int r) { return f >= 0 && f < 8 && r >= 0 && r < 8; }
 #include <immintrin.h>
 
 static uint64_t BB_BMASK[64], BB_RMASK[64];
+/* The squares strictly beyond a square in each of the eight king directions,
+   which is what the pin scan walks: the first blocker on the ray, and then the
+   next blocker beyond it. */
+static uint64_t BB_RAY[64][8];
 static const uint64_t *BB_BATT[64];
 static const uint64_t *BB_RATT[64];
 static uint64_t *bb_bpool, *bb_rpool;   /* sized exactly at init */
@@ -128,6 +139,17 @@ static void bb_init(void) {
             rp[idx] = bb_ray_attacks(sq, bb_deposit(idx, rm), rookDir);
         rp += (1ULL << rn);
     }
+    for (int sq = 0; sq < 64; sq++)
+        for (int d = 0; d < 8; d++) {
+            uint64_t a = 0;
+            int f = sq & 7, r = sq >> 3;
+            for (;;) {
+                f += pre_dir[d][0]; r += pre_dir[d][1];
+                if (!on_board(f, r)) break;
+                a |= 1ULL << (r * 8 + f);
+            }
+            BB_RAY[sq][d] = a;
+        }
     bb_ready = 1;
 }
 
@@ -346,6 +368,124 @@ int in_check(const Position *p, int color) {
     if (p->king[color] < 0) return 0;
     return square_attacked(p, p->king[color], color ^ 1);
 }
+
+#ifdef LEGAL_PRETEST
+/* ---- Legality pre-test ---------------------------------------------------
+   The make-then-test loop pays a make, an in_check and an unmake for every
+   pseudo-legal move, and a move that leaves the king in check is thrown away
+   after that cost. Three levels decide a move without making it:
+
+   level 1, pins. A king's eight rays are walked to the first blocker. When that
+   blocker is ours and the next blocker behind it is an enemy rook or queen on a
+   rank or file, or an enemy bishop or queen on a diagonal, the first piece is
+   pinned and may only move along the line through the king and the pinner.
+
+   level 2, check. In check, any of the three escapes may be the answer (move the
+   king, block, capture), and a pin does not by itself forbid a capture of the
+   pinner, so the move is left to make-and-test.
+
+   level 3, king moves. A king may not step onto a square attacked by the enemy
+   once its own square is empty, which is square_attacked on the occupancy
+   without the king. Castling and en passant are left to make-and-test: castling
+   because the generator has already vetted the path, en passant because it
+   empties two squares at once and the pin rays do not describe that.
+
+   A move the pre-test calls legal in a position that is not in check cannot
+   expose the king: it is not a king move, it is not en passant, and if its
+   piece is not pinned nothing it does can uncover an attack on the king. That
+   is what lets the post-make in_check test be skipped, not only the make. */
+unsigned long long g_c_pre_legal = 0, g_c_pre_illegal = 0, g_c_pre_undec = 0;
+unsigned long long g_c_inchk_node = 0;   /* nodes whose side to move is in check */
+
+
+void pretest_init(const Position *p, Pretest *pt) {
+    pt->pinned = 0;
+    int ksq = p->king[p->side];
+    if (ksq < 0) return;
+    int side = p->side, opp = side ^ 1;
+#ifdef OCC_BB
+    /* Bitboards: the first blocker on each ray comes from a bit scan of the ray
+       against the occupancy, and the second from the ray of that blocker, so the
+       whole scan is eight ANDs and up to sixteen scans with no mailbox walk. */
+    if (!bb_ready) bb_init();
+    uint64_t occ = p->occ;
+    for (int d = 0; d < 8; d++) {
+        uint64_t blk = BB_RAY[ksq][d] & occ;
+        if (!blk) continue;
+        int b1 = pre_inc[d] ? __builtin_ctzll(blk) : 63 - __builtin_clzll(blk);
+        int pc1 = p->board[b1];
+        if (!pc1 || PCCOL(pc1) != side) continue;   /* enemy first: no pin here */
+        uint64_t blk2 = BB_RAY[b1][d] & occ;
+        if (!blk2) continue;
+        int b2 = pre_inc[d] ? __builtin_ctzll(blk2) : 63 - __builtin_clzll(blk2);
+        int pc2 = p->board[b2];
+        if (PCCOL(pc2) != opp) continue;
+        int t = PT(pc2);
+        int orth = (pre_dir[d][0] == 0 || pre_dir[d][1] == 0);
+        if ((orth && (t == ROOK || t == QUEEN)) || (!orth && (t == BISHOP || t == QUEEN))) {
+            pt->pinned |= 1ULL << b1;
+            pt->ray[b1] = (BB_RAY[ksq][d] & ~BB_RAY[b2][d]) | (1ULL << ksq);
+        }
+    }
+#else
+    int kf = ksq & 7, kr = ksq >> 3;
+    for (int d = 0; d < 8; d++) {
+        int df = pre_dir[d][0], dr = pre_dir[d][1];
+        int orth = (df == 0 || dr == 0);
+        int f = kf, r = kr, first = -1;
+        uint64_t line = 0;
+        for (;;) {
+            f += df; r += dr;
+            if (!on_board(f, r)) break;
+            int s = r * 8 + f;
+            line |= 1ULL << s;
+            int pc = p->board[s];
+            if (!pc) continue;
+            if (first < 0) {
+                if (PCCOL(pc) == side) { first = s; continue; }
+                break;   /* an enemy piece blocks first: no pin on this ray */
+            }
+            if (PCCOL(pc) == opp) {
+                int t = PT(pc);
+                if ((orth && (t == ROOK || t == QUEEN)) || (!orth && (t == BISHOP || t == QUEEN))) {
+                    pt->pinned |= 1ULL << first;
+                    pt->ray[first] = line | (1ULL << ksq);
+                }
+            }
+            break;
+        }
+    }
+#endif
+}
+
+/* May the king stand on `to` once it has left `from`? */
+static int pretest_king_ok(const Position *p, int from, int to) {
+#ifdef OCC_BB
+    if (!bb_ready) bb_init();
+    Position tmp = *p;
+    tmp.occ &= ~(1ULL << from);
+    return square_attacked(&tmp, to, p->side ^ 1) ? PRETEST_ILLEGAL : PRETEST_LEGAL;
+#else
+    (void)p; (void)from; (void)to;
+    return PRETEST_UNDECIDED;   /* the mailbox walk cannot see the vacated square */
+#endif
+}
+
+int pretest_move(const Position *p, const Move *m, int in_check_now, const Pretest *pt) {
+    if (in_check_now) return PRETEST_UNDECIDED;                    /* level 2 */
+    if (m->flags & (FLAG_EP | FLAG_CASTLE)) return PRETEST_UNDECIDED;
+    int pc = p->board[m->from];
+    if (!pc) return PRETEST_UNDECIDED;
+#ifdef LEGAL_PRETEST_NO_KING
+    if (PT(pc) == KING) return PRETEST_UNDECIDED;   /* level 3 off: measure without it */
+#else
+    if (PT(pc) == KING) return pretest_king_ok(p, m->from, m->to); /* level 3 */
+#endif
+    if (pt->pinned & (1ULL << m->from))                            /* level 1 */
+        return (pt->ray[m->from] & (1ULL << m->to)) ? PRETEST_LEGAL : PRETEST_ILLEGAL;
+    return PRETEST_LEGAL;
+}
+#endif /* LEGAL_PRETEST */
 
 void make_move(Position *p, const Move *m, Undo *u) {
     extern unsigned long long g_c_make;
