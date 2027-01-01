@@ -254,3 +254,29 @@ uint64_t perft(Position *p, int depth) {
     }
     return nodes;
 }
+
+#ifdef LEGAL_PRETEST
+/* The same walk with the legality pre-test in place of the make-and-test. A
+   pre-test that is wrong in either direction changes the count, so equal counts
+   at depth 5 are a differential over every position the walk reaches. */
+uint64_t perft_pre(Position *p, int depth) {
+    if (depth == 0) return 1;
+    Move list[MAX_MOVES];
+    Undo u;
+    int side = p->side;
+    int inChk = in_check(p, side);
+    Pretest pt;
+    if (!inChk) pretest_init(p, &pt);
+    int n = gen_moves(p, list);
+    uint64_t nodes = 0;
+    for (int i = 0; i < n; i++) {
+        int pre = pretest_move(p, &list[i], inChk, &pt);
+        if (pre == PRETEST_ILLEGAL) continue;
+        make_move(p, &list[i], &u);
+        int bad = (pre == PRETEST_UNDECIDED) && in_check(p, side);
+        if (!bad) nodes += (depth == 1) ? 1 : perft_pre(p, depth - 1);
+        unmake_move(p, &list[i], &u);
+    }
+    return nodes;
+}
+#endif

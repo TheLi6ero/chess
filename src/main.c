@@ -374,6 +374,45 @@ static int default_threads(void) {
     return (int)hw;
 }
 
+#ifdef LEGAL_PRETEST
+static int pc_find(Position *p, int depth, char *path, size_t cap) {
+    Move list[MAX_MOVES];
+    Undo u;
+    int side = p->side;
+    int inChk = in_check(p, side);
+    Pretest pt;
+    if (!inChk) pretest_init(p, &pt);
+    int n = gen_moves(p, list);
+    for (int i = 0; i < n; i++) {
+        int pre = pretest_move(p, &list[i], inChk, &pt);
+        if (pre != PRETEST_UNDECIDED) {
+            make_move(p, &list[i], &u);
+            int illegal = in_check(p, side);
+            unmake_move(p, &list[i], &u);
+            if ((pre == PRETEST_ILLEGAL) != (illegal != 0)) {
+                char mv[8];
+                move_to_str(&list[i], mv);
+                printf("MISMATCH at depth-left %d after [%s] move %s: pre=%d illegal=%d\n",
+                       depth, path, mv, pre, illegal);
+                return 1;
+            }
+        }
+        if (depth <= 1) continue;
+        make_move(p, &list[i], &u);
+        int bad = (pre == PRETEST_UNDECIDED) && in_check(p, side);
+        if (!bad) {
+            char mv[8];
+            move_to_str(&list[i], mv);
+            char sub[512];
+            snprintf(sub, sizeof sub, "%s%s ", path, mv);
+            if (pc_find(p, depth - 1, sub, sizeof sub)) { unmake_move(p, &list[i], &u); return 1; }
+        }
+        unmake_move(p, &list[i], &u);
+    }
+    return 0;
+}
+#endif
+
 int main(int argc, char **argv) {
     search_init();
     search_set_threads(default_threads());
@@ -734,6 +773,111 @@ int main(int argc, char **argv) {
         printf("%llu %.3f\n", (unsigned long long)nodes, now_sec() - t0);
         return 0;
     }
+#ifdef LEGAL_PRETEST
+    /* First node in the walk where the pre-test and make-and-test disagree, with
+       the move path from the root so it can be replayed. */
+    if (argc > 3 && !strcmp(argv[1], "pretestfind")) {
+        FILE *f = fopen(argv[2], "r");
+        if (!f) { printf("no file\n"); return 2; }
+        int depth = atoi(argv[3]);
+        char line[512];
+        int found = 0;
+        while (fgets(line, sizeof line, f) && !found) {
+            char *nl = strchr(line, '\n'); if (nl) *nl = 0;
+            if (!line[0] || line[0] == '#') continue;
+            Position p;
+            if (!pos_set_fen(&p, line)) continue;
+            char path[512]; path[0] = 0;
+            found = pc_find(&p, depth, path, sizeof path);
+        }
+        fclose(f);
+        return found ? 1 : 0;
+    }
+    /* Differential over a file of FENs: at every node of the walk, every
+       pseudo-legal move is judged both ways, by the pre-test and by
+       make-and-test, and the two verdicts must agree. Also counts the tree both
+       ways, so a move either path would have accepted or rejected alone changes
+       the total. */
+    if (argc > 3 && !strcmp(argv[1], "pretestcheck")) {
+        extern uint64_t perft_pre(Position *p, int depth);
+        FILE *f = fopen(argv[2], "r");
+        if (!f) { printf("no file\n"); return 2; }
+        int depth = atoi(argv[3]);
+        char line[512];
+        int npos = 0;
+        uint64_t mv = 0, bad = 0, nodes_a = 0, nodes_b = 0, tots = 0;
+        while (fgets(line, sizeof line, f)) {
+            char *nl = strchr(line, '\n'); if (nl) *nl = 0;
+            if (!line[0] || line[0] == '#') continue;
+            Position p;
+            if (!pos_set_fen(&p, line)) continue;
+            npos++;
+            uint64_t a = perft(&p, depth), b = perft_pre(&p, depth);
+            nodes_a += a; nodes_b += b;
+            if (a != b) { printf("NODE MISMATCH %llu vs %llu  %s\n", (unsigned long long)a, (unsigned long long)b, line); bad++; }
+            /* verdict comparison one ply deep at the root of every position */
+            Move list[MAX_MOVES]; Undo u;
+            int side = p.side;
+            int inChk = in_check(&p, side);
+            Pretest pt;
+            if (!inChk) pretest_init(&p, &pt);
+            int n = gen_moves(&p, list);
+            for (int i = 0; i < n; i++) {
+                int pre = pretest_move(&p, &list[i], inChk, &pt);
+                if (pre == PRETEST_UNDECIDED) continue;
+                make_move(&p, &list[i], &u);
+                int illegal = in_check(&p, side);
+                unmake_move(&p, &list[i], &u);
+                mv++;
+                if ((pre == PRETEST_ILLEGAL) != (illegal != 0)) {
+                    char b1[8]; move_to_str(&list[i], b1);
+                    printf("VERDICT MISMATCH %s pre=%d illegal=%d  %s\n", b1, pre, illegal, line);
+                    bad++;
+                }
+            }
+            tots += n;
+        }
+        fclose(f);
+        printf("PRETESTCHECK positions %d depth %d nodes_make %llu nodes_pre %llu moves_judged %llu of %llu pseudo mismatches %llu\n",
+               npos, depth, (unsigned long long)nodes_a, (unsigned long long)nodes_b,
+               (unsigned long long)mv, (unsigned long long)tots, (unsigned long long)bad);
+        return bad ? 1 : 0;
+    }
+    /* The legal move list as the pre-test sees it, one move per line, so it can
+       be diffed against `divide FEN 1` move for move rather than only in total. */
+    if (argc > 2 && !strcmp(argv[1], "legalpre")) {
+        Position p;
+        if (!pos_set_fen(&p, argv[2])) { printf("bad fen\n"); return 2; }
+        Move list[MAX_MOVES];
+        int side = p.side;
+        int inChk = in_check(&p, side);
+        Pretest pt;
+        if (!inChk) pretest_init(&p, &pt);
+        int n = gen_moves(&p, list);
+        for (int i = 0; i < n; i++) {
+            int pre = pretest_move(&p, &list[i], inChk, &pt);
+            if (pre == PRETEST_ILLEGAL) continue;
+            if (pre == PRETEST_UNDECIDED) {
+                Undo u;
+                make_move(&p, &list[i], &u);
+                int bad = in_check(&p, side);
+                unmake_move(&p, &list[i], &u);
+                if (bad) continue;
+            }
+            char b[8];
+            move_to_str(&list[i], b);
+            printf("%s\n", b);
+        }
+        return 0;
+    }
+    if (argc > 3 && !strcmp(argv[1], "perftpre")) {
+        Position p;
+        if (!pos_set_fen(&p, argv[2])) { printf("bad fen\n"); return 2; }
+        uint64_t nodes = perft_pre(&p, atoi(argv[3]));
+        printf("%llu\n", (unsigned long long)nodes);
+        return 0;
+    }
+#endif
     if (argc > 2 && !strcmp(argv[1], "evalshare")) {
         /* evaluations per node, so the cost of one evaluation can be turned into
            its share of the cost of one node instead of being guessed at */
@@ -923,6 +1067,13 @@ int main(int argc, char **argv) {
         printf("PROFC nodes %llu gen %llu make %llu order %llu sort %llu evals %llu store %llu see %llu check %llu timecheck %llu repetition %llu moveiter %llu nulltry %llu\n",
                nodes, g_c_gen, g_c_make, g_c_score, g_c_sort, nn_eval_calls, g_c_store, g_c_see, g_c_check,
                v[26], v[27], v[28], v[23]);
+#ifdef LEGAL_PRETEST
+        printf("PROFC pretest per node legal %.3f illegal %.3f undecided %.3f inchk_nodes %.4f\n",
+               nodes ? (double)v[31] / nodes : 0.0,
+               nodes ? (double)v[32] / nodes : 0.0,
+               nodes ? (double)v[33] / nodes : 0.0,
+               nodes ? (double)v[34] / nodes : 0.0);
+#endif
         printf("PROFC per node gen %.3f make %.3f order %.3f evals %.3f store %.3f see %.3f check %.3f timecheck %.4f repetition %.3f moveiter %.3f nulltry %.3f illegal_main %.3f illegal_q %.3f genfull %.3f gentac %.3f genmoves %.3f  ns_per_node %.1f\n",
                nodes ? (double)g_c_gen / nodes : 0.0, nodes ? (double)g_c_make / nodes : 0.0,
                nodes ? (double)g_c_score / nodes : 0.0, nodes ? (double)nn_eval_calls / nodes : 0.0,

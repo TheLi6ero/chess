@@ -2882,3 +2882,24 @@ separated from zero, and resolving it would need about 5,000 games.
 
 Rows and manifest in `tools/results/plain84_400.jsonl` and `.manifest`.
 
+
+
+## Legality pre-test (king-safety branch)
+
+Pin detection and the post-make in_check exemption, with a king-destination test
+in place of the make for king moves. En passant, castling and every in-check node
+still go through make-and-test.
+
+Tree identical: perft suite clean, gate depth 10 at 6,516,920 nodes with the same
+scores and PVs, a 3,000-position differential over 101,697,186 nodes with 0
+disagreements, and a verify build clean at gate depth 12.
+
+Speed on the network path at depth 11, six positions, alternating, node counts
+identical: 1 to 1.6 percent faster (0.9840 sd 0.0097 over four pairs; 0.9898 sd
+0.0046 over three). Pins without the exemption are 0.9 percent slower, so the
+pin scan costs about what the in_check call it removes costs.
+
+Not released. The 8 to 11 percent the arithmetic predicted is not there: the
+illegal rejections it counted are 0.004 to 0.012 a node outside check, and the
+0.16 to 1.45 a node in the reference sit at in-check nodes, which this change
+leaves alone. Recovering them needs evasion-only generation, not a pre-test.

@@ -12,6 +12,15 @@
 #define OCC_BB
 #endif
 
+/* Legality pre-test: the side to move's pins and a king-destination check decide
+   most moves without making them, and a move the pre-test proves legal skips the
+   post-make in_check test. -DLEGAL_PRETEST_OFF restores the make-then-test path;
+   -DLEGAL_PRETEST_VERIFY runs the old path beside the new one and aborts on the
+   first disagreement. */
+#if !defined(LEGAL_PRETEST_OFF) && !defined(LEGAL_PRETEST)
+#define LEGAL_PRETEST
+#endif
+
 #define WHITE 0
 #define BLACK 1
 
@@ -68,6 +77,27 @@ int pos_set_fen(Position *p, const char *fen);
 void pos_print(const Position *p);
 int square_attacked(const Position *p, int sq, int by);
 int in_check(const Position *p, int color);
+
+#ifdef LEGAL_PRETEST
+/* One node's pin information for the side to move: the pinned pieces, and for
+   each of them the line through the king and the pinner that its move must stay
+   on. Computed once per node, before the move loop. */
+typedef struct {
+    uint64_t pinned;
+    uint64_t ray[64];
+} Pretest;
+
+#define PRETEST_ILLEGAL   0
+#define PRETEST_LEGAL     1
+#define PRETEST_UNDECIDED 2
+
+void pretest_init(const Position *p, Pretest *pt);
+/* perft through the pre-test instead of make-and-test: a full-tree legality
+   differential, since the two must count the same nodes. */
+uint64_t perft_pre(Position *p, int depth);
+int pretest_move(const Position *p, const Move *m, int in_check_now, const Pretest *pt);
+extern unsigned long long g_c_pre_legal, g_c_pre_illegal, g_c_pre_undec, g_c_inchk_node;
+#endif
 
 void make_move(Position *p, const Move *m, Undo *u);
 void unmake_move(Position *p, const Move *m, const Undo *u);

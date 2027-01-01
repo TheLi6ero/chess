@@ -745,3 +745,24 @@ Two targets follow, and they are different work. The scan is the bitboard
 question. Legality is cheaper than that: most rejected moves are not king moves
 and most pieces are not pinned, so a pin and check pre-test before the make would
 skip most of the 0.492.
+
+
+## Legality pre-test
+
+Where the legality cost actually is, from the pre-test's own counters (depth 12,
+three positions, network path):
+
+    nodes whose side to move is in check   2.3 - 8.3 percent
+    moves the pre-test proves legal        0.808 - 0.950 a node
+    moves it rejects as illegal            0.004 - 0.012 a node
+    moves it leaves to make-and-test       0.228 - 1.608 a node
+
+The reference build's own illegal rejections are 0.163 - 0.927 (main) and
+0.032 - 0.518 (quiescence) a node. The two sets are consistent only if nearly all
+of those rejections happen at the 2.3 to 8.3 percent of nodes that are in check,
+where a node has many moves and most of them are illegal. A pre-test that leaves
+in-check nodes alone therefore cannot reach them.
+
+Cost of the pin scan: pins without the in_check exemption measure 1.0093 of the
+reference time, and the exemption alone measures 0.9840 to 0.9898, so the scan
+costs roughly what the 0.8 to 0.95 in_check calls a node cost.
