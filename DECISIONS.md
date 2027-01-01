@@ -1930,3 +1930,61 @@ and 5.3 ns for the leapers, taken from a bench compiled against a stale
 `chess.h` in the scratch directory that shadowed the real header. The true values
 are 38.1 and 6.0. The ratios held, so the decision to skip the leapers and go for
 the sliders stood, but the absolute numbers were about a quarter low.
+
+## 31 December: a measurement records the inputs it was verified against
+
+The manifest used to record build flags and, since yesterday, the binary's own
+option defaults. It now records the inputs as well, because the fifth
+measurement fault in two days was a source-identity fault: a bench compiled in
+the scratch directory included a stale copy of `chess.h` that sat next to it,
+which shadowed the real header and gave that program a different `Position`
+layout from the engine's. The numbers were wrong by a quarter and nothing said
+so.
+
+What exists now:
+
+- `tools/build_guard.py` computes a sha256 over the relative path and content of
+  every `.c` and `.h` under `src/`, so two copies of the same source at different
+  paths give the same stamp and any edit changes it.
+- The stamp is compiled into the binary (`-DBUILD_STAMP`, set by the Makefile)
+  and printed in the `uci` reply, so a binary can say which source it came from.
+- `tools/sprt.py` refuses to start unless the binary's stamp matches the source
+  tree, and records `IDENT_A`, `IDENT_B`, `BINARY_A sha256` and `BINARY_B
+  sha256` in the manifest beside the build flags and defaults.
+- `build_guard.py --check` asks the compiler which headers each source actually
+  includes (`gcc -MM`) and refuses any that resolve outside `src/`, and it scans
+  for copies of a project header sitting in a directory that also holds a `.c`
+  file, which is the arrangement that caused the fault.
+
+The rule this completes, after the shipping-path rule: a measurement records
+what it was built from, what it ran, and what it was configured with. State that
+is assumed rather than verified is how all five faults got through.
+
+## 1 January: the king-move accumulator rebuild is skipped by default
+
+`nnue_push` invalidated the moving side's accumulator on every king move and
+`nn_ensure` rebuilt it at the next evaluation. With `NN_BUCKETS` at 1 the feature
+row index never depends on the king square, so a king move is remove-one,
+add-one, and the rebuild was wasted work. It is skipped unless the bucket actually
+changes, which keeps the guard correct if king buckets are ever turned on.
+`-DNO_KING_REBUILD` restores the old behaviour.
+
+Tree-identical, proven four ways: `NNUE_CHECK` recomputed the accumulator from
+scratch and compared it against the incremental one at every evaluation, 7,419,397
+evaluations over three depth-13 searches with zero mismatches and zero not-ready;
+the network evaluation over 20,000 positions is identical; perft 5 is 4,865,609 on
+both builds; fixed depth 10 over the ten gate positions is identical in nodes,
+scores and PVs at 6,516,920. Rebuilds fall from 106,881 and 536,872 to zero on the
+two measured positions, with push counts and king-move counts unchanged.
+
+Speed on the network path, node counts identical: 1.8 percent at depth 11 (mean
+ratio 0.9819, sd 0.0078, six alternating trials) and 1.6 percent at depth 12
+(0.9844 over three pairs). The profile had predicted 3.1 percent, taking `nn_full`
+at about 240 ns a call; the measured gain of about 10 ns a node implies the
+rebuild is nearer 140 ns. It ships without a match, because an identical tree
+cannot change strength.
+
+**The rule this produced.** A profile has to be taken on the same workload as the
+measurement, not on one position, or the counter has to be split so that per-call
+cost and call count are visible separately. The 3.1 percent came from one
+position's rebuild rate applied to six different positions.

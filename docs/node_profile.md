@@ -497,3 +497,201 @@ figures are 38.1 and 6.0. The ratios were close enough that the conclusion held,
 but the absolute numbers were about a quarter low, and the identity checks were
 never affected because they compare one build against another built the same
 way.
+
+## Re-profile after register blocking, the 64 MB table, the pawn cache and sliders (31 December)
+
+The map had not been redrawn since attack detection was 26 percent of a node
+together with move generation, so it was measured again on the network path, in
+one session, with the current default build.
+
+Cost of one call of each primitive, eight positions, 200,000 iterations, two
+runs (the second within a tenth of a nanosecond except where shown):
+
+    gen_moves        131.3 / 131.4 ns      was 137.3 / 139.9
+    make + unmake     87.6 /  88.0 ns      was  84.5 /  86.4
+    order + sort      75.4 /  75.3 ns      was  85.9 /  88.0
+    tt probe           4.9 /   5.0 ns
+    tt store           7.5 /   7.7 ns
+    see                391 /   404 ns      (not reached in these searches: 0.000 a node)
+    in_check          11.4 /  11.4 ns      was  24.2 /  25.2
+    nnue evaluation  137.0 ns              handcrafted 233.1 ns
+
+Calls per node and the share of the node they account for, middlegame position
+`r2q1rk1/ppp2ppp/2npbn2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQR1K1 w - - 0 8` at
+0.4 s, 561.4 ns a node:
+
+    make + unmake   1.519 a node x  87.6 = 133.1 ns   23.7 %
+    nnue evaluation 0.894 a node x 137.0 = 122.5 ns   21.8 %
+    gen_moves       0.471 a node x 131.3 =  61.8 ns   11.0 %
+    in_check        2.905 a node x  11.4 =  33.1 ns    5.9 %
+    order + sort    0.170 a node x  75.4 =  12.8 ns    2.3 %
+    tt store        0.170 a node x   7.5 =   1.3 ns    0.2 %
+    tt probe        about one a node x 4.9 =  4.9 ns    0.9 %
+    attributed                                    369.5 ns   65.8 %
+    not attributed to a primitive                 191.9 ns   34.2 %
+
+Across four positions the node costs 547.7, 561.4, 690.5 and 492.0 ns against
+588.5, 609.4, 747.0 and 516.6 for the mailbox build, so 4.8 to 7.9 percent, and
+the call counts per node are the same to three decimals on both builds.
+
+What moved: attack detection is 33.1 ns a node where it was 70.2 (2.900 x 24.2),
+move generation is 7 ns a call cheaper because the castling legality test goes
+through the same tables, and ordering is 12 ns a call cheaper. Nothing else in
+the map changed.
+
+What the numbers say the next target is, rather than the old ordering:
+
+- The largest single item is the 34.2 percent that is not a primitive. It is the
+  search's own control flow, and it has never been broken down, so the next
+  useful step is a finer profile of it rather than another micro-optimization.
+- Of the primitives, make and unmake is the largest at 23.7 percent, and it
+  carries the NNUE accumulator push and pop.
+- The network evaluation is 21.8 percent.
+- Move generation is 11.0 percent, and it is the last place the mailbox board
+  costs real time; a bitboard generator is the change that would move it.
+- Attack detection, the bucket that started this week, is down to 5.9 percent and
+  is no longer a target.
+
+## Where the unaccounted third actually goes (31 December)
+
+The components-times-calls arithmetic left 34.2 percent of the node unattributed.
+That was a bookkeeping artefact, not a hidden cost. Two measurements settle it.
+
+A sampled profile (`-pg`, four-second search, 2.97 s of samples, about 5.5
+million nodes) gives, as a share of samples:
+
+    nn_layer2            19.87 %     the network forward pass
+    nnue_push            18.86 %     the accumulator update inside make_move
+    sort_moves           12.46 %     ordering (see the caveat below)
+    gen_tactical         11.11 %
+    gen_moves             8.42 %
+    evaluate_nnue         3.70 %
+    score_moves           3.37 %
+    nn_full               3.37 %     the full rebuild, 5.3 percent of evaluations
+    square_attacked       3.03 %
+    make_move             2.69 %
+    unmake_move           2.69 %
+    quiesce               2.69 %
+    tt_probe              2.36 %
+    bb_slider_bmi2        2.02 %
+    add_pawn_move         1.01 %
+    in_check              0.67 %
+    negamax_inner         0.67 %
+
+Grouped: network evaluation 27 percent, the accumulator 19, move generation 20.5,
+ordering 15.8, attack detection 5.7, make and unmake proper 5.4, search control
+5.7. Attack detection agrees with the 5.9 percent the components method gave,
+which is what makes the rest of the profile credible.
+
+Caveat on the symbol attribution: `-O3` inlines the static functions, so a
+symbol can carry work that is not its own. `sort_moves` is the clear case. In
+this build it is only called at the root, because the two other call sites are
+compiled out by `PB_MAIN` and `PB_Q`, both of which are defined to 1; the profile
+nonetheless credits it with 2.56 million calls. Read that 12.46 percent as
+"ordering", not as "the root sort".
+
+Counters per node, from an instrumented build over four positions:
+
+    time check      0.0014      one per 724 nodes, already throttled by the
+                                `nodes & 1023` test, so the classic per-node
+                                clock read is not present
+    repetition      0.611 to 0.667
+    move iterations 1.34 to 1.38
+    null-move tries 0.013 to 0.014
+    in_check        3.15 to 5.01
+
+The accumulator is inside make and unmake, not beside it: `nnue_push` is the last
+call in `make_move` and `nnue_pop` the first in `unmake_move`, and the components
+bench sets `g_use_nnue = 1` so the pair it times carries them. Stubbing both
+calls measures the split directly: make and unmake costs 88.8 ns a pair with the
+accumulator and 14.7 ns without it, so 74.1 ns of the 88.8, 83 percent, is the
+accumulator. At 1.5 pairs a node that is about 111 ns of a 561.4 ns node.
+
+`nnue_push` does that work per perspective: a 512-byte copy of the 256-entry
+hidden layer into the next ply, then three to six vector passes of the same size
+for the moved piece, the captured piece and any promotion or castling rook, times
+two perspectives. Nothing there is wasteful; there is just a lot of it.
+
+## The NNUE accumulator, measured three ways (31 December)
+
+Before changing it, three questions, each answered by measurement rather than by
+reading the design notes.
+
+**Copy against delta.** `nnue_push` copies the 256-entry hidden layer into the
+next ply (512 bytes) and then applies the delta. Building a variant that skips
+one half at a time separates them, timing a make/unmake pair over the eight bench
+positions, 100,000 iterations:
+
+    full accumulator        87.5 ns a pair
+    copy skipped            41.0
+    delta skipped           46.4
+    push skipped entirely   14.8
+
+So the accumulator is 72.7 ns of the 87.5. The copy is about 31.6 ns of it
+(46.4 - 14.8) and the delta about 26.2 (41.0 - 14.8), with 14.9 ns of bookkeeping
+around them. The two halves are close, and an in-place update trades the copy for
+an equal-sized inverse delta on pop: it saves roughly 31.6 - 26.2 = 5.4 ns a pair,
+about 0.6 percent of a node. Not worth the change on its own.
+
+**Vectorisation.** It is already vectorised. `nnue_push` in the shipped network
+build contains 80 `vpaddw`/`vpsubw`, 80 `vpmovsxbw` and no scalar `addw` or
+`subw` at all, with `nn_add` inlined so there is no call inside the loop. There is
+nothing to gain here.
+
+**The king-move rebuild.** The code does rebuild. `nnue_push` marks the moving
+side's next accumulator invalid whenever the moving piece is a king, and
+`nn_ensure` then calls `nn_full` at the next evaluation. Counted over two
+depth-12 searches:
+
+    middlegame position   pushes 2,194,237  king moves 121,302 (5.53 %)  rebuilds 106,881
+    castling position     pushes 10,718,481 king moves 798,678 (7.45 %)  rebuilds 536,872
+    bucket changes        0 in both
+
+Zero, because `NN_BUCKETS` is 1: the bucket is masked to zero, so the feature row
+index does not depend on the king square and the encoding is the plain 768-feature
+piece-only net. A king move is remove-one, add-one, exactly like a quiet piece
+move, and the rebuild is unnecessary work. From the sampled profile, `nn_full` is
+3.37 percent of runtime at 417,232 calls, about 240 ns each; rebuilds run at about
+0.073 a node, so the rebuild is roughly 17.5 ns of a 561.4 ns node, about 3.1
+percent, and replacing it with two delta passes costs about 0.9 ns of that back.
+
+The same guard is the correct one if king buckets are ever turned on: rebuild only
+when the bucket actually changes, which is what the counter above measures.
+
+## Skipping the king-move accumulator rebuild (31 December, default since 1 January)
+
+`nnue_push` used to invalidate the moving side's accumulator on every king move,
+and `nn_ensure` then rebuilt it from scratch. With `NN_BUCKETS` at 1 the bucket is
+always zero and the feature row index never depends on the king square, so a king
+move is remove-one, add-one like any other move. The delta path is the
+default now; `-DNO_KING_REBUILD` restores the rebuild. The guard compares
+`nn_bucket(persp, m->to)` against the bucket the accumulator was built with, so it
+keeps doing the right thing the day king buckets are turned on.
+
+Mechanism, counted over two depth-12 searches with `NNUE_STATS`:
+
+    middlegame   pushes 2,194,237   king moves 121,302   rebuilds 106,881 -> 0
+    castling     pushes 10,718,481  king moves 798,678   rebuilds 536,872 -> 0
+
+Identity, four ways:
+- `NNUE_CHECK`, which recomputes the accumulator from scratch and compares it
+  against the incremental one at every evaluation: 7,419,397 evaluations over
+  three depth-13 searches, zero mismatches, zero not-ready.
+- the network evaluation over 20,000 positions: identical scores.
+- perft 5: 4,865,609 on both builds.
+- fixed depth 10 over the ten gate positions: nodes, scores and PVs identical,
+  6,516,920 on both.
+
+Speed on the network path, alternating trials in one session, node counts
+identical on every run:
+
+    depth 11, six trials   0.9835 0.9887 0.9706 0.9846 0.9898 0.9744
+                           mean 0.9819, sd 0.0078
+    depth 12, three pairs  0.9875 0.9844 0.9812, mean 0.9844
+
+So 1.8 percent at depth 11 and 1.6 at depth 12, against the 3.1 percent the
+profile predicted. The prediction took `nn_full` at about 240 ns a call from the
+sampled profile and rebuilds at 0.073 a node; the measured gain of about 10 ns a
+node implies the rebuild is closer to 140 ns, or that fewer rebuilds land on the
+measured positions than on the profiled one. The direction and the mechanism are
+both confirmed; the size was overstated.

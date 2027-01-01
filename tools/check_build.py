@@ -18,7 +18,7 @@ def buildinfo(binary):
     cmd = binary.split() + ["nnue"] if binary.endswith(".sh") else binary.split()
     p = subprocess.run(cmd, input="uci\nbuildinfo\nquit\n", capture_output=True, text=True, timeout=60)
     for line in p.stdout.splitlines():
-        if line.startswith("info string build"):
+        if line.startswith("info string build "):
             out = {}
             for tok in line.split()[3:]:
                 if "=" in tok:

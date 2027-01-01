@@ -24,6 +24,7 @@ Example:
 """
 
 import argparse
+import hashlib
 import re
 import subprocess
 import json
@@ -469,6 +470,23 @@ def main():
                                capture_output=True, text=True)
             build_lines.append("BUILD_%s %s" % (tag.upper(), r.stdout.strip().replace("\n", " | ")))
             build_lines.append("DEFAULTS_%s %s" % (tag.upper(), uci_defaults(cmd)))
+            # source and build identity: the binary must report the stamp of the
+            # source in this tree, and every header must resolve inside src/, so a
+            # stale header or a swapped build cannot pass unnoticed
+            exe = cmd.split()[0]
+            g = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                                             "build_guard.py"),
+                                "--check", "--binary", exe], capture_output=True, text=True)
+            build_lines.append("IDENT_%s %s" % (tag.upper(), g.stdout.strip().replace("\n", " | ")))
+            if g.returncode != 0:
+                print("REFUSING TO START: build identity check failed for side %s\n%s"
+                      % (tag, g.stdout))
+                return 2
+            try:
+                build_lines.append("BINARY_%s sha256 %s"
+                                   % (tag.upper(), hashlib.sha256(open(exe, "rb").read()).hexdigest()))
+            except Exception as e:
+                build_lines.append("BINARY_%s unreadable (%s)" % (tag.upper(), e))
             if r.returncode != 0:
                 print("REFUSING TO START: build check failed for side %s\n%s" % (tag, r.stdout))
                 return 2
