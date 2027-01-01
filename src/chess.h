@@ -96,8 +96,15 @@ void pretest_init(const Position *p, Pretest *pt);
    differential, since the two must count the same nodes. */
 uint64_t perft_pre(Position *p, int depth);
 int pretest_move(const Position *p, const Move *m, int in_check_now, const Pretest *pt);
-extern unsigned long long g_c_pre_legal, g_c_pre_illegal, g_c_pre_undec, g_c_inchk_node;
 #endif
+/* Counters that sit inside the per-move and per-node path are compiled out of a
+   release build; `make instrument` and profc read them. */
+#ifdef INSTRUMENT
+#define PINC(x) ((x)++)
+#else
+#define PINC(x) ((void)0)
+#endif
+extern unsigned long long g_c_pre_legal, g_c_pre_illegal, g_c_pre_undec, g_c_inchk_node;
 
 void make_move(Position *p, const Move *m, Undo *u);
 void unmake_move(Position *p, const Move *m, const Undo *u);

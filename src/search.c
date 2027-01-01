@@ -451,7 +451,7 @@ static int pre_accept(Position *p, const Move *m, int inChk, const Pretest *pt,
     (void)cill;
     int pre = pretest_move(p, m, inChk, pt);
     if (pre == PRETEST_ILLEGAL) {
-        g_c_pre_illegal++;
+        PINC(g_c_pre_illegal);
         CINC(*cill);
 #ifdef LEGAL_PRETEST_VERIFY
         {
@@ -472,7 +472,7 @@ static int pre_accept(Position *p, const Move *m, int inChk, const Pretest *pt,
     tt_prefetch(p->key);
 #endif
     if (pre == PRETEST_LEGAL) {
-        g_c_pre_legal++;
+        PINC(g_c_pre_legal);
 #if defined(LEGAL_PRETEST_NO_SKIP)
         /* level 2 off: the pre-test still rejects, but the post-make test stays */
         if (in_check(p, p->side ^ 1)) {
@@ -489,7 +489,7 @@ static int pre_accept(Position *p, const Move *m, int inChk, const Pretest *pt,
 #endif
         return 1;
     }
-    g_c_pre_undec++;
+    PINC(g_c_pre_undec);
     if (in_check(p, p->side ^ 1)) {
         CINC(*cill);
         unmake_move(p, m, u);
@@ -508,7 +508,7 @@ static int quiesce(Position *p, int alpha, int beta, int ply) {
     if (ply >= MAX_PLY - 2) return evaluate(p);
 
     int inChk = in_check(p, p->side);
-    if (inChk) g_c_inchk_node++;
+    if (inChk) PINC(g_c_inchk_node);
     int best;
     Move list[MAX_MOVES];
     int n, cnt = 0;
@@ -648,7 +648,7 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
     }
 
     int inChk = in_check(p, p->side);
-    if (inChk) g_c_inchk_node++;
+    if (inChk) PINC(g_c_inchk_node);
     if (inChk && depth < 8) depth++;
 
     if (depth <= 0) return quiesce(p, alpha, beta, ply);

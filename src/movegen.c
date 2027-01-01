@@ -30,10 +30,18 @@ unsigned long long g_c_gen = 0, g_c_make = 0, g_c_score = 0, g_c_sort = 0;
    moves the generators actually emit, so a per-call cost and a per-node count
    stay separate. */
 unsigned long long g_c_gen_full = 0, g_c_gen_tac = 0, g_c_gen_moves = 0;
+/* These three count inside the generators, so they are compiled out of a release
+   build: a per-call increment in the hottest function is a cost the release line
+   should not carry. `make instrument` and profc read them. */
+#ifdef INSTRUMENT
+#define GINC(x) ((x)++)
+#else
+#define GINC(x) ((void)0)
+#endif
 
 int gen_moves(const Position *p, Move *list) {
     g_c_gen++;
-    g_c_gen_full++;
+    GINC(g_c_gen_full);
     int n = 0;
     int side = p->side, opp = side ^ 1;
 
@@ -144,7 +152,7 @@ int gen_moves(const Position *p, Move *list) {
    and filtering afterwards. */
 int gen_tactical(const Position *p, Move *list) {
     g_c_gen++;
-    g_c_gen_tac++;
+    GINC(g_c_gen_tac);
     int n = 0;
     int side = p->side, opp = side ^ 1;
 

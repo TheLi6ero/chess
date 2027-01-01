@@ -397,6 +397,7 @@ int in_check(const Position *p, int color) {
 unsigned long long g_c_pre_legal = 0, g_c_pre_illegal = 0, g_c_pre_undec = 0;
 unsigned long long g_c_inchk_node = 0;   /* nodes whose side to move is in check */
 
+
 void pretest_init(const Position *p, Pretest *pt) {
     pt->pinned = 0;
     int ksq = p->king[p->side];

@@ -2903,3 +2903,8 @@ Not released. The 8 to 11 percent the arithmetic predicted is not there: the
 illegal rejections it counted are 0.004 to 0.012 a node outside check, and the
 0.16 to 1.45 a node in the reference sit at in-check nodes, which this change
 leaves alone. Recovering them needs evasion-only generation, not a pre-test.
+
+Shipping measurement against `main` itself, counters compiled out of the release
+build: depth 11, six positions, alternating, node counts identical, 0.9786 (sd
+0.0027, three pairs), 2.1 percent faster. `-DLEGAL_PRETEST_OFF` restores
+make-and-test; `-DINSTRUMENT` restores the counters.

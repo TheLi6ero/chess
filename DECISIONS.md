@@ -2033,3 +2033,11 @@ same cost.
 be checked against that mechanism's own count before an estimate is built on it.
 "Legality rejects 8.7 percent" was true and still did not describe the nodes the
 fix could touch.
+
+**Release addendum (2 Jan).** The move-generation counters and the pre-test's own
+counters increment inside the per-move path, so they are compiled out of a release
+build (`-DINSTRUMENT` turns them back on, and `make instrument` builds them). The
+shipping comparison is therefore against `main` itself, not against the
+instrumented branch tip: depth 11, six positions, alternating, node counts
+identical, ratio 0.9786 (sd 0.0027 over three pairs), so 2.1 percent faster than
+`main`. The flag is `-DLEGAL_PRETEST_OFF`, which restores make-and-test.
