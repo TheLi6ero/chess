@@ -766,3 +766,17 @@ in-check nodes alone therefore cannot reach them.
 Cost of the pin scan: pins without the in_check exemption measure 1.0093 of the
 reference time, and the exemption alone measures 0.9840 to 0.9898, so the scan
 costs roughly what the 0.8 to 0.95 in_check calls a node cost.
+
+
+## Evasion generation
+
+The in-check node share, measured rather than assumed, from `g_c_inchk_node` at
+depth 12 on three positions: 8.3, 5.4 and 2.3 percent of nodes. Those nodes carried
+0.163 to 0.927 illegal rejections a node in the main search and 0.032 to 0.518 in
+quiescence, which is the cost the legality pre-test could not reach because it
+leaves in-check nodes to make-and-test.
+
+After the filter, the pre-test's undecided count at those positions falls from
+1.608, 0.576 and 0.228 a node to 0.235, 0.100 and 0.041: most in-check moves no
+longer reach the test at all. Moves dropped by the filter, from the differential
+walk: 3,024,561 over 107,941 in-check nodes, about 28 a node.

@@ -173,6 +173,16 @@ static int bb_slider_scan(const Position *p, int sq, int by) {
 }
 
 static inline uint64_t bb_bit(int sq) { return 1ULL << sq; }
+__attribute__((target("bmi2")))
+static uint64_t bb_att_b_bmi2(int sq, uint64_t occ) { return BB_BATT[sq][_pext_u64(occ, BB_BMASK[sq])]; }
+__attribute__((target("bmi2")))
+static uint64_t bb_att_r_bmi2(int sq, uint64_t occ) { return BB_RATT[sq][_pext_u64(occ, BB_RMASK[sq])]; }
+static uint64_t bb_att_b_scan(int sq, uint64_t occ) { return BB_BATT[sq][bb_compress(occ, BB_BMASK[sq])]; }
+static uint64_t bb_att_r_scan(int sq, uint64_t occ) { return BB_RATT[sq][bb_compress(occ, BB_RMASK[sq])]; }
+static uint64_t bb_att(int sq, uint64_t occ, int bishop) {
+    if (bishop) return bb_bmi2 ? bb_att_b_bmi2(sq, occ) : bb_att_b_scan(sq, occ);
+    return bb_bmi2 ? bb_att_r_bmi2(sq, occ) : bb_att_r_scan(sq, occ);
+}
 
 /* Rebuild occ and bb[][] from the mailbox. The mailbox is the source of truth. */
 static void occ_sync(Position *p) {
@@ -368,6 +378,81 @@ int in_check(const Position *p, int color) {
     if (p->king[color] < 0) return 0;
     return square_attacked(p, p->king[color], color ^ 1);
 }
+
+#ifdef EVASION_GEN
+unsigned long long g_c_evasion_in = 0, g_c_evasion_out = 0, g_c_evasion_drop = 0;
+
+/* Every enemy piece attacking sq. Same checks as square_attacked, but it collects
+   the attackers instead of stopping at the first, because the evasion filter needs
+   to know whether there is one checker or two. */
+uint64_t attackers_to(const Position *p, int sq, int by) {
+    uint64_t a = 0;
+    int f = sq & 7, r = sq >> 3;
+    if (by == WHITE) {
+        if (f > 0 && r > 0 && p->board[sq - 9] == PC(PAWN, WHITE)) a |= 1ULL << (sq - 9);
+        if (f < 7 && r > 0 && p->board[sq - 7] == PC(PAWN, WHITE)) a |= 1ULL << (sq - 7);
+    } else {
+        if (f > 0 && r < 7 && p->board[sq + 7] == PC(PAWN, BLACK)) a |= 1ULL << (sq + 7);
+        if (f < 7 && r < 7 && p->board[sq + 9] == PC(PAWN, BLACK)) a |= 1ULL << (sq + 9);
+    }
+    for (int i = 0; i < 8; i++) {
+        int nf = f + knightOff[i][0], nr = r + knightOff[i][1];
+        if (on_board(nf, nr) && p->board[nr * 8 + nf] == PC(KNIGHT, by)) a |= 1ULL << (nr * 8 + nf);
+    }
+    for (int i = 0; i < 8; i++) {
+        int nf = f + kingOff[i][0], nr = r + kingOff[i][1];
+        if (on_board(nf, nr) && p->board[nr * 8 + nf] == PC(KING, by)) a |= 1ULL << (nr * 8 + nf);
+    }
+#ifdef OCC_BB
+    if (!bb_ready) bb_init();
+    uint64_t bq = p->bb[by][BISHOP] | p->bb[by][QUEEN];
+    if (bq) a |= bq & bb_att(sq, p->occ, 1);
+    uint64_t rq = p->bb[by][ROOK] | p->bb[by][QUEEN];
+    if (rq) a |= rq & bb_att(sq, p->occ, 0);
+#else
+    for (int i = 0; i < 4; i++) {
+        int nf = f, nr = r;
+        for (;;) {
+            nf += bishopDir[i][0]; nr += bishopDir[i][1];
+            if (!on_board(nf, nr)) break;
+            int pc = p->board[nr * 8 + nf];
+            if (!pc) continue;
+            if (PCCOL(pc) == by && (PT(pc) == BISHOP || PT(pc) == QUEEN)) a |= 1ULL << (nr * 8 + nf);
+            break;
+        }
+    }
+    for (int i = 0; i < 4; i++) {
+        int nf = f, nr = r;
+        for (;;) {
+            nf += rookDir[i][0]; nr += rookDir[i][1];
+            if (!on_board(nf, nr)) break;
+            int pc = p->board[nr * 8 + nf];
+            if (!pc) continue;
+            if (PCCOL(pc) == by && (PT(pc) == ROOK || PT(pc) == QUEEN)) a |= 1ULL << (nr * 8 + nf);
+            break;
+        }
+    }
+#endif
+    return a;
+}
+
+/* The squares a piece could interpose on: strictly between two aligned squares.
+   Zero when the two are not on a rank, file or diagonal. */
+uint64_t between_mask(int a, int b) {
+    int af = a & 7, ar = a >> 3, bf = b & 7, br = b >> 3;
+    int df = (bf > af) - (bf < af), dr = (br > ar) - (br < ar);
+    if (df && dr && (bf - af) * (bf - af) != (br - ar) * (br - ar)) return 0;
+    if (!df && !dr) return 0;
+    uint64_t m = 0;
+    int f = af + df, r = ar + dr;
+    while (f != bf || r != br) {
+        if (!on_board(f, r)) return 0;
+        m |= 1ULL << (r * 8 + f);
+        f += df; r += dr;
+    }
+    return m;
+}
+#endif /* EVASION_GEN */
 
 #ifdef LEGAL_PRETEST
 /* ---- Legality pre-test ---------------------------------------------------

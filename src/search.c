@@ -532,6 +532,9 @@ static int quiesce(Position *p, int alpha, int beta, int ply) {
 #else
     n = gen_moves(p, list);
 #endif
+#ifdef EVASION_GEN
+    if (inChk) n = gen_evasions_filter(p, list, n);
+#endif
     for (int i = 0; i < n; i++) {
         int isCap = (list[i].flags & FLAG_CAP);
         if (!inChk && !isCap && !list[i].promo) continue;
@@ -736,6 +739,9 @@ static int negamax_inner(Position *p, int depth, int alpha, int beta, int ply) {
     Move list[MAX_MOVES];
     int scores[MAX_MOVES];
     int n = gen_moves(p, list);
+#ifdef EVASION_GEN
+    if (inChk) n = gen_evasions_filter(p, list, n);
+#endif
     score_moves(p, list, scores, n, ttMove, ply);
 #ifndef PB_MAIN
     sort_moves(list, scores, n);

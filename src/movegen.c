@@ -150,6 +150,35 @@ int gen_moves(const Position *p, Move *list) {
    same order as gen_moves, with the quiet moves not emitted. Order is preserved
    by construction, which is what makes it equivalent to generating everything
    and filtering afterwards. */
+#ifdef EVASION_GEN
+/* In check, keep only the moves that could possibly answer it: king moves, a
+   capture of the checking piece, and a block when there is exactly one checker.
+   Double check leaves king moves alone, which is the only answer to it. En
+   passant is kept and left to make-and-test, because it empties two squares at
+   once and can answer a check in ways this filter does not describe. */
+int gen_evasions_filter(const Position *p, Move *list, int n) {
+    int ksq = p->king[p->side];
+    if (ksq < 0) return n;
+    uint64_t chk = attackers_to(p, ksq, p->side ^ 1);
+    if (!chk) return n;
+    int dbl = (chk & (chk - 1)) != 0;
+    uint64_t block = dbl ? 0 : between_mask(ksq, __builtin_ctzll(chk));
+    g_c_evasion_in++;
+    int m = 0;
+    for (int i = 0; i < n; i++) {
+        const Move *mv = &list[i];
+        if (mv->from == ksq) { list[m++] = *mv; continue; }
+        if (dbl) continue;
+        if (mv->flags & FLAG_EP) { list[m++] = *mv; continue; }
+        if ((1ULL << mv->to) & chk) { list[m++] = *mv; continue; }
+        if (block && ((1ULL << mv->to) & block) && !(mv->flags & FLAG_CAP)) { list[m++] = *mv; continue; }
+    }
+    g_c_evasion_drop += (unsigned long long)(n - m);
+    g_c_evasion_out++;
+    return m;
+}
+#endif
+
 int gen_tactical(const Position *p, Move *list) {
     g_c_gen++;
     GINC(g_c_gen_tac);
