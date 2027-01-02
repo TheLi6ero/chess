@@ -184,6 +184,14 @@ static uint64_t bb_att(int sq, uint64_t occ, int bishop) {
     return bb_bmi2 ? bb_att_r_bmi2(sq, occ) : bb_att_r_scan(sq, occ);
 }
 
+#ifdef MB_BITBOARDS
+uint64_t bb_attacks(int sq, uint64_t occ, int bishop) {
+    if (!bb_ready) bb_init();
+    return bb_att(sq, occ, bishop);
+}
+uint64_t bb_ray_from(int sq, int d) { return BB_RAY[sq][d]; }
+#endif
+
 /* Rebuild occ and bb[][] from the mailbox. The mailbox is the source of truth. */
 static void occ_sync(Position *p) {
     p->occ = 0;

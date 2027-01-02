@@ -374,6 +374,26 @@ static int default_threads(void) {
     return (int)hw;
 }
 
+static void gh_walk(Position *p, int depth, unsigned long long *h,
+                    unsigned long long *lists, unsigned long long *moves) {
+    Move list[MAX_MOVES];
+    Undo u;
+    int side = p->side;
+    int n = gen_moves(p, list);
+    (*lists)++;
+    for (int i = 0; i < n; i++) {
+        *h = (*h ^ (unsigned long long)(list[i].from | (list[i].to << 8) |
+                                        (list[i].promo << 16) | (list[i].flags << 20))) * 1099511628211ULL;
+    }
+    *moves += (unsigned long long)n;
+    if (depth <= 1) return;
+    for (int i = 0; i < n; i++) {
+        make_move(p, &list[i], &u);
+        if (!in_check(p, side)) gh_walk(p, depth - 1, h, lists, moves);
+        unmake_move(p, &list[i], &u);
+    }
+}
+
 #ifdef EVASION_GEN
 static char ec_buf[128];
 static const char *line_of(const Position *p) {
@@ -829,6 +849,28 @@ int main(int argc, char **argv) {
         double t0 = now_sec();
         uint64_t nodes = perft(&p, d);
         printf("%llu %.3f\n", (unsigned long long)nodes, now_sec() - t0);
+        return 0;
+    }
+    /* A hash over every generated move list in a tree walk, so two builds with
+       different generators can be compared for an identical sequence, not only an
+       identical set: from, to, promotion and flags in emission order. */
+    if (argc > 3 && !strcmp(argv[1], "genhash")) {
+        FILE *f = fopen(argv[2], "r");
+        if (!f) { printf("no file\n"); return 2; }
+        int depth = atoi(argv[3]);
+        char line[512];
+        unsigned long long h = 1469598103934665603ULL;
+        unsigned long long lists = 0, moves = 0;
+        while (fgets(line, sizeof line, f)) {
+            char *nl = strchr(line, '\n'); if (nl) *nl = 0;
+            if (!line[0] || line[0] == '#') continue;
+            Position p;
+            if (!pos_set_fen(&p, line)) continue;
+            gh_walk(&p, depth, &h, &lists, &moves);
+        }
+        fclose(f);
+        printf("GENHASH %016llx lists %llu moves %llu depth %d\n",
+               h, lists, moves, depth);
         return 0;
     }
 #ifdef EVASION_GEN

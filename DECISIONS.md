@@ -2073,3 +2073,36 @@ Where the cost was: the side to move is in check at 2.3, 5.4 and 8.3 percent of
 nodes on the three measured positions, and those nodes carried 0.16 to 1.45
 illegal rejections each. This is the share the legality pre-test could not reach,
 and it is now collected.
+
+
+## Move generation over the bitboards (release)
+
+The generator used to visit all 64 squares at every node and read the board once
+per square. It now walks the side's own piece bitboard and dispatches per square
+exactly as the mailbox does, so the emitted list is identical move for move: the
+same order, the same flags. What the bitboards buy is that empty squares are never
+visited and the slider rays come from the attack table instead of a walk. A
+type-grouped generator would be faster still but emits a different order, which
+moves the tree and would need a match rather than an identity proof; it was not
+done.
+
+Identity, four ways. A `genhash` command hashes every generated move list in a
+tree walk, from, to, promotion and flags in emission order: 3,088,441 lists and
+110,625,860 moves over 3,000 positions at depth 3, hash 2ccbcd222f51ac6a in both
+builds. The perft suite is unchanged, the ten gate positions at depth 10 give
+6,516,920 nodes with identical scores and PVs, and the evasioncheck differential
+is clean.
+
+Speed on the network path, six positions, alternating, node counts identical:
+depth 11 gives 0.9680 (sd 0.0019, four pairs) and 0.9737 (sd 0.0036, four pairs)
+in two runs, depth 12 gives 0.9686 (two pairs), so about 3 percent. That is well
+under the 18 to 19 percent the profile attributed to generation, and the reason is
+plain: the mailbox scan was not the expensive part. The board reads were L1 hits,
+and the per-piece work is the same in both generators, so removing the empty
+squares and the ray walks recovers about a sixth of the bucket.
+
+**The rule this produced.** A profile bucket attributes cost to a phase; it does
+not say which part of that phase is expensive. The generation bucket was 18 to 19
+percent, and replacing the scan with bitboards recovered 3 percent of the node,
+which is the difference between "generation costs this" and "generation's work
+costs this".

@@ -29,6 +29,12 @@
 #define EVASION_GEN
 #endif
 
+/* Move generation over the piece bitboards instead of the 64-square mailbox scan.
+   -DMB_BITBOARDS_OFF restores the mailbox generators. */
+#if !defined(MB_BITBOARDS_OFF) && !defined(MB_BITBOARDS)
+#define MB_BITBOARDS
+#endif
+
 #define WHITE 0
 #define BLACK 1
 
@@ -128,6 +134,12 @@ void make_move(Position *p, const Move *m, Undo *u);
 void unmake_move(Position *p, const Move *m, const Undo *u);
 void make_null(Position *p, Undo *u);
 void unmake_null(Position *p, Undo *u);
+
+#ifdef MB_BITBOARDS
+/* Slider attacks and one directional ray from the board's tables. */
+uint64_t bb_attacks(int sq, uint64_t occ, int bishop);
+uint64_t bb_ray_from(int sq, int d);
+#endif
 
 int gen_moves(const Position *p, Move *list);
 int gen_tactical(const Position *p, Move *list);
