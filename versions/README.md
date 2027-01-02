@@ -2908,3 +2908,23 @@ Shipping measurement against `main` itself, counters compiled out of the release
 build: depth 11, six positions, alternating, node counts identical, 0.9786 (sd
 0.0027, three pairs), 2.1 percent faster. `-DLEGAL_PRETEST_OFF` restores
 make-and-test; `-DINSTRUMENT` restores the counters.
+
+
+## Evasion generation
+
+In check, generate only the moves that can answer it: king moves, captures of the
+checking piece, blocks of its line. Double check reduces to king moves; en passant
+is kept and left to make-and-test.
+
+Tree identical: perft unchanged, gate depth 10 at 6,516,920 nodes with the same
+scores and PVs, and an `evasioncheck` differential over 111 million nodes and
+107,941 in-check nodes with 3,024,561 moves dropped and zero disagreements. The
+four edge cases (double check, en passant evasion, castling while in check, a
+pinned piece capturing its pinner) checked against make-and-test.
+
+Speed on the network path at depth 11, six positions, alternating, node counts
+identical: 13.2 percent faster (mean ratio 0.8685, sd 0.017, thirteen pairs across
+three runs). The estimate was 5 to 8 percent; the extra is the ordering and scoring
+work skipped when an in-check node has five moves rather than thirty.
+
+`-DEVASION_GEN_OFF` restores the full list.

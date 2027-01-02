@@ -374,6 +374,64 @@ static int default_threads(void) {
     return (int)hw;
 }
 
+#ifdef EVASION_GEN
+static char ec_buf[128];
+static const char *line_of(const Position *p) {
+    snprintf(ec_buf, sizeof ec_buf, "pos key %016llx side %d", (unsigned long long)p->key, p->side);
+    return ec_buf;
+}
+
+static void ec_walk(Position *p, int depth, uint64_t *tot, uint64_t *inchk,
+                    uint64_t *drop, uint64_t *bad) {
+    Move list[MAX_MOVES], full[MAX_MOVES];
+    Undo u;
+    int side = p->side;
+    int inChk = in_check(p, side);
+    int n = gen_moves(p, list);
+    memcpy(full, list, sizeof(Move) * (size_t)n);
+    int m = n;
+    if (inChk) {
+        (*inchk)++;
+        m = gen_evasions_filter(p, list, n);
+        *drop += (uint64_t)(n - m);
+    }
+    /* legal set from the full list */
+    int la = 0, lb = 0;
+    char sa[MAX_MOVES][8], sb[MAX_MOVES][8];
+    for (int i = 0; i < n; i++) {
+        make_move(p, &full[i], &u);
+        if (!in_check(p, side)) { move_to_str(&full[i], sa[la]); la++; }
+        unmake_move(p, &full[i], &u);
+    }
+    for (int i = 0; i < m; i++) {
+        make_move(p, &list[i], &u);
+        if (!in_check(p, side)) { move_to_str(&list[i], sb[lb]); lb++; }
+        unmake_move(p, &list[i], &u);
+    }
+    if (la != lb) {
+        printf("EVASION SET SIZE MISMATCH %d vs %d in %s\n", la, lb, line_of(p));
+        (*bad)++;
+    } else {
+        for (int i = 0; i < la; i++) {
+            int found = 0;
+            for (int j = 0; j < lb; j++) if (!strcmp(sa[i], sb[j])) { found = 1; break; }
+            if (!found) {
+                printf("EVASION MISSING %s in %s\n", sa[i], line_of(p));
+                (*bad)++;
+                break;
+            }
+        }
+    }
+    tot[0] += (uint64_t)m;
+    if (depth <= 1) return;
+    for (int i = 0; i < m; i++) {
+        make_move(p, &list[i], &u);
+        if (!in_check(p, side)) ec_walk(p, depth - 1, tot, inchk, drop, bad);
+        unmake_move(p, &list[i], &u);
+    }
+}
+#endif
+
 #ifdef LEGAL_PRETEST
 static int pc_find(Position *p, int depth, char *path, size_t cap) {
     Move list[MAX_MOVES];
@@ -773,6 +831,32 @@ int main(int argc, char **argv) {
         printf("%llu %.3f\n", (unsigned long long)nodes, now_sec() - t0);
         return 0;
     }
+#ifdef EVASION_GEN
+    /* Does the evasion filter keep exactly the legal moves? Walks the tree and at
+       every in-check node compares the legal set with and without the filter. */
+    if (argc > 3 && !strcmp(argv[1], "evasioncheck")) {
+        FILE *f = fopen(argv[2], "r");
+        if (!f) { printf("no file\n"); return 2; }
+        int depth = atoi(argv[3]);
+        char line[512];
+        int npos = 0; uint64_t nodes = 0, inchk = 0, drop = 0, bad = 0;
+        while (fgets(line, sizeof line, f)) {
+            char *nl = strchr(line, '\n'); if (nl) *nl = 0;
+            if (!line[0] || line[0] == '#') continue;
+            Position p;
+            if (!pos_set_fen(&p, line)) continue;
+            npos++;
+            uint64_t tot[3] = {0, 0, 0};
+            ec_walk(&p, depth, tot, &inchk, &drop, &bad);
+            nodes += tot[0];
+        }
+        fclose(f);
+        printf("EVASIONCHECK positions %d depth %d nodes %llu in_check_nodes %llu moves_dropped %llu mismatches %llu\n",
+               npos, depth, (unsigned long long)nodes, (unsigned long long)inchk,
+               (unsigned long long)drop, (unsigned long long)bad);
+        return bad ? 1 : 0;
+    }
+#endif
 #ifdef LEGAL_PRETEST
     /* First node in the walk where the pre-test and make-and-test disagree, with
        the move path from the root so it can be replayed. */

@@ -21,6 +21,14 @@
 #define LEGAL_PRETEST
 #endif
 
+/* Evasion generation: in check, only king moves, captures of the checking piece
+   and blocks of its line are kept, so the make-and-test loop at an in-check node
+   stops paying for moves that could never be legal. -DEVASION_GEN_OFF restores
+   the full list. */
+#if !defined(EVASION_GEN_OFF) && !defined(EVASION_GEN)
+#define EVASION_GEN
+#endif
+
 #define WHITE 0
 #define BLACK 1
 
@@ -105,6 +113,16 @@ int pretest_move(const Position *p, const Move *m, int in_check_now, const Prete
 #define PINC(x) ((void)0)
 #endif
 extern unsigned long long g_c_pre_legal, g_c_pre_illegal, g_c_pre_undec, g_c_inchk_node;
+
+#ifdef EVASION_GEN
+/* Every enemy piece attacking sq, as a bitboard. */
+uint64_t attackers_to(const Position *p, int sq, int by);
+/* Squares strictly between two aligned squares, empty when they are not aligned. */
+uint64_t between_mask(int a, int b);
+/* Compact a generated list down to the evasions of the current check. */
+int gen_evasions_filter(const Position *p, Move *list, int n);
+extern unsigned long long g_c_evasion_in, g_c_evasion_out, g_c_evasion_drop;
+#endif
 
 void make_move(Position *p, const Move *m, Undo *u);
 void unmake_move(Position *p, const Move *m, const Undo *u);

@@ -2041,3 +2041,35 @@ shipping comparison is therefore against `main` itself, not against the
 instrumented branch tip: depth 11, six positions, alternating, node counts
 identical, ratio 0.9786 (sd 0.0027 over three pairs), so 2.1 percent faster than
 `main`. The flag is `-DLEGAL_PRETEST_OFF`, which restores make-and-test.
+
+
+## Evasion generation (release)
+
+In check, the search used to generate every pseudo-legal move and throw away the
+ones that did not answer the check. It now keeps only king moves, captures of the
+checking piece and blocks of its line, with double check reduced to king moves and
+en passant kept for make-and-test. The filter compacts the generated list in place,
+so the scoring and ordering work that follows also runs over five moves instead of
+thirty at those nodes.
+
+Identity, four ways. The perft suite is unchanged. The ten gate positions at depth
+10 give 6,516,920 nodes with identical scores and PVs. A differential command
+(`evasioncheck`) walks the tree and at every in-check node compares the legal set
+with and without the filter: 111 million nodes over 3,000 positions at depth 3,
+107,941 in-check nodes, 3,024,561 moves dropped, zero disagreements. And the four
+named edge cases are checked against `divide`, which is make-and-test: double check
+gives exactly four king moves; an en passant capture that takes the checking pawn
+is kept; castling is absent while in check; a pinned rook capturing the rook that
+pins it stays legal.
+
+Speed on the network path, six positions, depth 11, alternating, node counts
+identical: thirteen ratios across three runs in one session, mean 0.8685, sd
+0.017, so 13.2 percent faster (best single run 0.8798, sd 0.0104 over six pairs).
+The estimate was 5 to 8 percent. The extra comes from the ordering and scoring
+work that is skipped when the list is five moves long rather than thirty, not only
+from the make and unmake of moves that could never be legal.
+
+Where the cost was: the side to move is in check at 2.3, 5.4 and 8.3 percent of
+nodes on the three measured positions, and those nodes carried 0.16 to 1.45
+illegal rejections each. This is the share the legality pre-test could not reach,
+and it is now collected.
