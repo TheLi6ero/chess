@@ -780,3 +780,16 @@ After the filter, the pre-test's undecided count at those positions falls from
 1.608, 0.576 and 0.228 a node to 0.235, 0.100 and 0.041: most in-check moves no
 longer reach the test at all. Moves dropped by the filter, from the differential
 walk: 3,024,561 over 107,941 in-check nodes, about 28 a node.
+
+
+## Generation, bitboards against the mailbox scan
+
+Generation was 18 to 19 percent of a node. Replacing the 64-square scan with a
+pass over the side's own piece bitboard, and the slider ray walks with the attack
+tables the attack test already uses, is worth 3.0 percent of the node with the
+tree unchanged. The rest of the bucket is the per-piece work, which both
+generators do.
+
+A type-grouped generator (all pawns, then all knights, and so on) would be faster
+but emits a different order, which changes the tie-breaking in move ordering and
+therefore the tree. That is a match question, not an identity question.

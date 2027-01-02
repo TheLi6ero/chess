@@ -2928,3 +2928,21 @@ three runs). The estimate was 5 to 8 percent; the extra is the ordering and scor
 work skipped when an in-check node has five moves rather than thirty.
 
 `-DEVASION_GEN_OFF` restores the full list.
+
+
+## Move generation over the bitboards
+
+The generator walks the side's own piece bitboard instead of all 64 squares, and
+takes slider rays from the attack table instead of walking them. The emission
+order is unchanged, so the list is identical move for move.
+
+Tree identical: a genhash over every generated list in a depth-3 walk (3,088,441
+lists, 110,625,860 moves) matches between the mailbox and bitboard builds; perft
+unchanged; gate depth 10 at 6,516,920 nodes with identical scores and PVs.
+
+Speed on the network path: 3.0 percent at depth 11 (0.9680 sd 0.0019 and 0.9737
+sd 0.0036 in two runs of four pairs) and 0.9686 at depth 12, node counts
+identical. The profile had attributed 18 to 19 percent to generation; the scan was
+not the expensive part of it.
+
+-DMB_BITBOARDS_OFF restores the mailbox generators.
